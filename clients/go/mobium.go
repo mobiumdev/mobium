@@ -603,6 +603,12 @@ func (d *Device) TapFingers(ctx context.Context, target string, fingers int) err
 	return d.act(ctx, "app_tap", map[string]any{"target": target, "fingers": fingers})
 }
 
+// RightClick right-clicks an element, which opens a context menu on a Mac. A
+// phone returns an error; LongPress opens a context menu there.
+func (d *Device) RightClick(ctx context.Context, target string) error {
+	return d.act(ctx, "app_tap", map[string]any{"target": target, "button": "right"})
+}
+
 // PressTap holds one element with a finger while a second finger taps
 // another, and lifts the first only after the second. Both are resolved
 // before anything is touched. It reports that the gesture was delivered; what
@@ -1816,6 +1822,15 @@ func (d *Device) FollowGPX(ctx context.Context, path string, speedMPS float64) e
 func (d *Device) Press(ctx context.Context, button string) error {
 	var out struct{}
 	return d.data(ctx, "app_press", map[string]any{"button": button}, &out)
+}
+
+// PressKeys presses a key or a shortcut on a Mac: "escape", "cmd+shift+r". A
+// named key or one character, after modifiers joined by + (cmd, shift,
+// option, ctrl). Sent, not confirmed. A phone returns an error; type text
+// with Type or Fill.
+func (d *Device) PressKeys(ctx context.Context, keys string) error {
+	var out struct{}
+	return d.data(ctx, "app_press", map[string]any{"keys": keys}, &out)
 }
 
 // BackResult is what a back did.

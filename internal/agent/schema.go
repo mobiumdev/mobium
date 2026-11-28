@@ -150,6 +150,13 @@ func GetToolSchemas() []Tool {
 							"reach the system instead of the app: three-finger gestures " +
 							"are undo, redo, copy and paste there. Not with double.",
 					},
+					"button": map[string]interface{}{
+						"type": "string",
+						"description": "\"left\" or \"right\". \"right\" sends a secondary click, which opens a " +
+							"context menu: a Mac only. A phone refuses it; app_long_press " +
+							"opens a context menu there. Defaults to \"left\". Not with " +
+							"double or fingers.",
+					},
 				}),
 				"additionalProperties": false,
 			},
@@ -1425,17 +1432,28 @@ func GetToolSchemas() []Tool {
 				"did**: whether it left the app and what is in front now, and on iOS " +
 				"what the navigation bar says — the difference between going back a " +
 				"screen and closing the app. Home reports the launcher coming forward. " +
-				"Any press can move the screen, so the refs from the last app_map are " +
-				"discarded; map again before acting.",
+				"**On a Mac, keys presses a key or a shortcut** instead of a button: " +
+				"\"escape\", \"cmd+shift+r\". Keys are sent, not confirmed: what a " +
+				"shortcut does is the app's. A phone refuses keys; type text with " +
+				"app_type. Any press can move the screen, so the refs from the last " +
+				"app_map are discarded; map again before acting.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
 					"button": map[string]interface{}{
 						"type":        "string",
-						"description": "Which button. Refused with the list of what this platform has.",
+						"description": "Which button. Refused with the list of what this platform has. Not with keys.",
 						"enum": []string{"back", "home", "recents", "volume-up", "volume-down",
 							"dpad-up", "dpad-down", "dpad-left", "dpad-right", "select",
 							"play-pause", "stop", "next", "previous", "rewind", "fast-forward"},
+					},
+					"keys": map[string]interface{}{
+						"type": "string",
+						"description": "On a Mac, a key to press instead of a button: a named key " +
+							"(escape, return, tab, space, delete, up, down, left, right, page-up, " +
+							"page-down, home, end, f1 to f12) or one character, after modifiers " +
+							"joined by + (cmd, shift, option, ctrl) — \"cmd+shift+r\", \"cmd+,\". " +
+							"Not with button.",
 					},
 					"gesture": map[string]interface{}{
 						"type": "boolean",
@@ -1444,7 +1462,6 @@ func GetToolSchemas() []Tool {
 							"refused on an Android device using button navigation.",
 					},
 				}),
-				"required":             []string{"button"},
 				"additionalProperties": false,
 			},
 		},

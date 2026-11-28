@@ -271,6 +271,13 @@ namespace Mobium
             Act("app_tap", Args("target", target, "fingers", fingers));
 
         /// <summary>
+        /// Right-clicks an element, which opens a context menu on a Mac. A
+        /// phone throws; LongPress opens a context menu there.
+        /// </summary>
+        public void RightClick(string target) =>
+            Act("app_tap", Args("target", target, "button", "right"));
+
+        /// <summary>
         /// Holds one element with a finger while a second finger taps another;
         /// the first lifts only after the second. Both are resolved before
         /// anything is touched. Reports that the gesture was delivered; call
@@ -1054,6 +1061,14 @@ namespace Mobium
         /// edge swipe — a different event an app can tell apart.
         /// </summary>
         public void Press(string button) => Act("app_press", Args("button", button));
+
+        /// <summary>
+        /// Presses a key or a shortcut on a Mac: <c>escape</c>,
+        /// <c>cmd+shift+r</c>. A named key or one character, after modifiers
+        /// joined by + (cmd, shift, option, ctrl). Sent, not confirmed. A
+        /// phone throws; type text with Type or Fill.
+        /// </summary>
+        public void PressKeys(string keys) => Act("app_press", Args("keys", keys));
 
         /// <summary>
         /// Goes back and says where it went: <c>foreground</c>, the app in

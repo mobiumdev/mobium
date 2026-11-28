@@ -3,6 +3,8 @@
 package mobiumdriver
 
 import (
+	"time"
+
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
@@ -17,19 +19,22 @@ func errNotMac() error {
 		WithRemedy("run mobium on the Mac whose apps it drives, or reach one with --remote")
 }
 
-func (otherMac) Trusted() bool                                     { return false }
-func (otherMac) InVM() (bool, error)                               { return false, errNotMac() }
-func (otherMac) Front() (int32, string, error)                     { return 0, "", errNotMac() }
-func (otherMac) Tree(int32) (*uitree.AXElement, error)             { return nil, errNotMac() }
-func (otherMac) ElementAt(float64, float64) (int32, string, error) { return 0, "", errNotMac() }
-func (otherMac) Click(float64, float64) error                      { return errNotMac() }
-func (otherMac) Key(uint16, uint64) error                          { return errNotMac() }
-func (otherMac) Text(string) error                                 { return errNotMac() }
-func (otherMac) Focus(int32, axTarget) error                       { return errNotMac() }
-func (otherMac) Value(int32, axTarget) (string, error)             { return "", errNotMac() }
-func (otherMac) Caret(int32, axTarget) (int, error)                { return 0, errNotMac() }
-func (otherMac) Scale() float64                                    { return 1 }
-func (otherMac) Screen() (float64, float64)                        { return 0, 0 }
-func (otherMac) Screenshot(int32) ([]byte, error)                  { return nil, errNotMac() }
-func (otherMac) Open(...string) error                              { return errNotMac() }
-func (otherMac) Quit(string) error                                 { return errNotMac() }
+func (otherMac) Trusted() bool                                                 { return false }
+func (otherMac) InVM() (bool, error)                                           { return false, errNotMac() }
+func (otherMac) Front() (int32, string, error)                                 { return 0, "", errNotMac() }
+func (otherMac) Tree(int32) (*uitree.AXElement, error)                         { return nil, errNotMac() }
+func (otherMac) ElementAt(float64, float64) (int32, string, error)             { return 0, "", errNotMac() }
+func (otherMac) RightClick(float64, float64) error                             { return errNotMac() }
+func (otherMac) Click(float64, float64) error                                  { return errNotMac() }
+func (otherMac) Wheel(float64, float64, float64, float64, time.Duration) error { return errNotMac() }
+func (otherMac) Press(float64, float64, time.Duration) error                   { return errNotMac() }
+func (otherMac) Key(uint16, uint64) error                                      { return errNotMac() }
+func (otherMac) Text(string) error                                             { return errNotMac() }
+func (otherMac) Focus(int32, axTarget) error                                   { return errNotMac() }
+func (otherMac) Value(int32, axTarget) (string, error)                         { return "", errNotMac() }
+func (otherMac) Caret(int32, axTarget) (int, error)                            { return 0, errNotMac() }
+func (otherMac) Scale() float64                                                { return 1 }
+func (otherMac) Screen() (float64, float64)                                    { return 0, 0 }
+func (otherMac) Screenshot(int32) ([]byte, error)                              { return nil, errNotMac() }
+func (otherMac) Open(...string) error                                          { return errNotMac() }
+func (otherMac) Quit(string) error                                             { return errNotMac() }

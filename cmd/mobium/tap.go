@@ -14,6 +14,7 @@ import (
 // duplicated all of that to change which driver method gets the coordinates.
 func newTapCmd() *cobra.Command {
 	var fingers int
+	var button string
 	cmd := &cobra.Command{
 		Use:   "tap <@ref | locator | x y>",
 		Short: "Tap an element or a point",
@@ -21,12 +22,16 @@ func newTapCmd() *cobra.Command {
   mobium tap text="Sign In"      # tap by visible text
   mobium tap testid=submit_btn   # tap by resource-id
   mobium tap 540 1200            # tap raw device coordinates
-  mobium tap @e2 --fingers 2     # a two-finger tap`,
+  mobium tap @e2 --fingers 2     # a two-finger tap
+  mobium tap @e2 --button right  # a right-click, on a Mac`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			call := map[string]interface{}{}
 			if cmd.Flags().Changed("fingers") {
 				call["fingers"] = fingers
+			}
+			if cmd.Flags().Changed("button") {
+				call["button"] = button
 			}
 			if len(args) == 2 {
 				x, err := strconv.Atoi(args[0])
@@ -46,6 +51,8 @@ func newTapCmd() *cobra.Command {
 	}
 	cmd.Flags().IntVar(&fingers, "fingers", 1,
 		"how many fingers tap at once, side by side (1 to 5)")
+	cmd.Flags().StringVar(&button, "button", "left",
+		"right for a secondary click, which opens a context menu (a Mac only)")
 	return cmd
 }
 

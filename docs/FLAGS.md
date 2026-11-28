@@ -213,6 +213,7 @@ command mentions them.
 | `app_press` | `device` | string | _global_ --device |
 | `app_press` | `driver` | string | _global_ --driver |
 | `app_press` | `gesture` | boolean | press |
+| `app_press` | `keys` | string | press |
 | `app_press_drag` | `device` | string | _global_ --device |
 | `app_press_drag` | `driver` | string | _global_ --driver |
 | `app_press_drag` | `duration_ms` | integer | press-drag |
@@ -309,6 +310,7 @@ command mentions them.
 | `app_swipe` | `x2` | integer | swipe |
 | `app_swipe` | `y1` | integer | swipe |
 | `app_swipe` | `y2` | integer | swipe |
+| `app_tap` | `button` | string | tap |
 | `app_tap` | `device` | string | _global_ --device |
 | `app_tap` | `double` | boolean | double-tap |
 | `app_tap` | `driver` | string | _global_ --driver |
@@ -428,7 +430,7 @@ arguments and the two global flags.
 | `open` | app_open_url | — | url |
 | `orientation` | app_orientation | — | orientation |
 | `pipe` | — | — | — |
-| `press` | app_press | --gesture | button, gesture |
+| `press` | app_press | --gesture | button, gesture, keys |
 | `press-drag` | app_press_drag | --duration-ms --lead-ms | duration_ms, from, hold, lead_ms, to, x1, x2, x3, y1, y2, y3 |
 | `press-tap` | app_press_tap | --lead-ms | hold, lead_ms, tap, x1, x2, y1, y2 |
 | `record` | app_record | --output | action, path |
@@ -454,7 +456,7 @@ arguments and the two global flags.
 | `stop` | — | — | status |
 | `storage` | app_storage, app_storage, app_storage | --output | action, state |
 | `swipe` | app_swipe | --duration | direction, duration_ms, target, x1, x2, y1, y2 |
-| `tap` | app_tap, app_tap | --fingers | fingers, target, x, y |
+| `tap` | app_tap, app_tap | --button --fingers | button, fingers, target, x, y |
 | `terminate` | app_terminate | — | app |
 | `test` | — | --config --debug --grep --last-failed --list --no-screenshots --open --output --project --reporter --retries --timeout --trace --ui --ui-port --workers | list |
 | `text` | app_text | — | target |

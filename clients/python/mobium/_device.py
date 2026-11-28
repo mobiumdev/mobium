@@ -417,15 +417,19 @@ class Device:
         x: int | None = None,
         y: int | None = None,
         fingers: int | None = None,
+        button: str | None = None,
     ) -> None:
         """Tap a ref, a locator, or a point in device pixels.
 
         fingers taps with several at once, side by side: 2 for a two-finger
         tap, 3 for three (up to 5). On iOS three fingers can reach the system
         instead of the app — three-finger gestures are undo, redo, copy and
-        paste there.
+        paste there. button="right" is a right-click, which opens a context
+        menu on a Mac; a phone raises.
         """
         extra = {} if fingers is None else {"fingers": fingers}
+        if button is not None:
+            extra["button"] = button
         if target is not None:
             self._call("app_tap", {"target": target, **extra})
         elif x is not None and y is not None:
@@ -1201,6 +1205,15 @@ class Device:
         screen, so the refs from the last map are discarded.
         """
         self._data("app_press", {"button": button})
+
+    def press_keys(self, keys: str) -> None:
+        """Press a key or a shortcut on a Mac: "escape", "cmd+shift+r".
+
+        A named key or one character, after modifiers joined by + (cmd,
+        shift, option, ctrl). Sent, not confirmed: what a shortcut does is
+        the app's. A phone raises; type text with type or fill.
+        """
+        self._data("app_press", {"keys": keys})
 
     def back(self, gesture: bool = False) -> dict:
         """Go back, and say where it went.

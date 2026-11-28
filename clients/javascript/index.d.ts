@@ -258,8 +258,9 @@ export class Device {
   scrollTo(target: string, options?: { direction?: 'down' | 'up' | 'left' | 'right' }): Promise<Element | null>
 
   // acting
-  tap(target: string, options?: { fingers?: number }): Promise<void>
-  tap(point: Point, options?: { fingers?: number }): Promise<void>
+  /** `button: 'right'` right-clicks, on a Mac; left is the default. */
+  tap(target: string, options?: { fingers?: number; button?: 'right' }): Promise<void>
+  tap(point: Point, options?: { fingers?: number; button?: 'right' }): Promise<void>
   doubleTap(target: string | Point): Promise<void>
   drag(from: string, to: string, options?: { holdMs?: number }): Promise<Data>
   pressTap(hold: string, tap: string, options?: { leadMs?: number }): Promise<Data>
@@ -364,6 +365,8 @@ export class Device {
     | 'back' | 'home' | 'recents' | 'volume-up' | 'volume-down'
     | 'dpad-up' | 'dpad-down' | 'dpad-left' | 'dpad-right' | 'select'
     | 'play-pause' | 'stop' | 'next' | 'previous' | 'rewind' | 'fast-forward'): Promise<void>
+  /** Press a key or a shortcut on a Mac: "escape", "cmd+shift+r". A phone throws. */
+  pressKeys(keys: string): Promise<void>
   /** Go back and say where it went; `gesture` swipes in from the left edge instead of the key. */
   back(options?: { gesture?: boolean }): Promise<{ foreground?: string; left?: string; title?: string; confirmed: boolean }>
   screenLocked(): Promise<boolean>

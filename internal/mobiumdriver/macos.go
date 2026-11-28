@@ -25,6 +25,11 @@ type macSystem interface {
 	// ElementAt is the process and role of what a click at a point would reach.
 	ElementAt(x, y float64) (pid int32, role string, err error)
 	Click(x, y float64) error
+	RightClick(x, y float64) error
+	// Wheel scrolls at a point by dx, dy points, in steps over d.
+	Wheel(x, y, dx, dy float64, d time.Duration) error
+	// Press holds the left button at a point for d.
+	Press(x, y float64, d time.Duration) error
 	// Key sends one key with modifiers; text sends characters to the focus.
 	Key(code uint16, flags uint64) error
 	Text(s string) error
@@ -124,23 +129,42 @@ func (m *Mac) Screenshot(context.Context) ([]byte, error) {
 // Tap clicks at a point in pixels. A click reaches the window on top, so it
 // is refused when another app's window is there.
 func (m *Mac) Tap(_ context.Context, x, y int) error {
+	px, py, err := m.reach(x, y)
+	if err != nil {
+		return err
+	}
+	return m.sys.Click(px, py)
+}
+
+// RightTap is a secondary click, which opens a context menu.
+func (m *Mac) RightTap(_ context.Context, x, y int) error {
+	px, py, err := m.reach(x, y)
+	if err != nil {
+		return err
+	}
+	return m.sys.RightClick(px, py)
+}
+
+// reach converts a point to points and refuses it when a click there would
+// reach another app's window.
+func (m *Mac) reach(x, y int) (float64, float64, error) {
 	s := m.sys.Scale()
 	px, py := float64(x)/s, float64(y)/s
 	front, bundle, err := m.sys.Front()
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	pid, role, err := m.sys.ElementAt(px, py)
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	if pid != front {
-		return mobiumerr.New(mobiumerr.ElementNotReachable, "a click at (%d, %d) would reach another app's %s, "+
+		return 0, 0, mobiumerr.New(mobiumerr.ElementNotReachable, "a click at (%d, %d) would reach another app's %s, "+
 			"not %s", x, y, role, bundle).
 			WithRemedy("app_launch the app to bring its window to the front, then try again").
 			WithDetail("role", role)
 	}
-	return m.sys.Click(px, py)
+	return px, py, nil
 }
 
 const (
@@ -332,4 +356,31 @@ func (m *Mac) AnswerAlert(context.Context, bool) error {
 func (m *Mac) SendAlertText(context.Context, string) error {
 	return mobiumerr.New(mobiumerr.Unsupported, "a Mac dialog's field is an ordinary text field").
 		WithRemedy("app_type into the field, by its ref from app_map")
+}
+
+// wheelSign turns a finger's travel into a wheel delta that moves the content
+// the same way, as a swipe on a phone does.
+const wheelSign = 1
+
+// Swipe scrolls with the wheel at the start point: a drag on a Mac selects,
+// it does not scroll. Coordinates are pixels.
+func (m *Mac) Swipe(_ context.Context, x1, y1, x2, y2 int, d time.Duration) error {
+	s := m.sys.Scale()
+	dx, dy := float64(x2-x1)/s, float64(y2-y1)/s
+	return m.sys.Wheel(float64(x1)/s, float64(y1)/s, wheelSign*dx, wheelSign*dy, d)
+}
+
+// LongPress holds the left button.
+func (m *Mac) LongPress(_ context.Context, x, y int, d time.Duration) error {
+	s := m.sys.Scale()
+	return m.sys.Press(float64(x)/s, float64(y)/s, d)
+}
+
+// PressKeys presses a key, with its modifiers held as keys of their own.
+func (m *Mac) PressKeys(_ context.Context, k KeyCombo) error {
+	code, flags, err := macKey(k)
+	if err != nil {
+		return err
+	}
+	return m.sys.Key(code, flags)
 }

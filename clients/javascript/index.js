@@ -663,10 +663,12 @@ export class Device {
    * `{ fingers }` taps with several at once, side by side: 2 for a two-finger
    * tap, 3 for three (up to 5). On iOS three fingers can reach the system
    * instead of the app — three-finger gestures are undo, redo, copy and paste
-   * there.
+   * there. `{ button: 'right' }` is a right-click, which opens a context menu
+   * on a Mac; a phone throws.
    */
-  async tap(target, { fingers } = {}) {
+  async tap(target, { fingers, button } = {}) {
     const extra = fingers === undefined ? {} : { fingers }
+    if (button !== undefined) extra.button = button
     if (typeof target === 'string') {
       return void (await this.#text('app_tap', { target, ...extra }))
     }
@@ -1474,6 +1476,16 @@ export class Device {
    */
   async press(button) {
     await this.#data('app_press', { button })
+  }
+
+  /**
+   * Press a key or a shortcut on a Mac: "escape", "cmd+shift+r". A named key
+   * or one character, after modifiers joined by + (cmd, shift, option,
+   * ctrl). Sent, not confirmed. A phone throws; type text with `type` or
+   * `fill`.
+   */
+  async pressKeys(keys) {
+    await this.#data('app_press', { keys })
   }
 
   /**

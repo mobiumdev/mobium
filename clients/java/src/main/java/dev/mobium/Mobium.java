@@ -533,6 +533,16 @@ public final class Mobium implements AutoCloseable {
     }
 
     /**
+     * Right-clicks an element, which opens a context menu on a Mac. A phone
+     * throws; {@code longPress} opens a context menu there.
+     *
+     * @param target a ref from {@link #map()} such as {@code "@e5"}, or a locator such as {@code "text=Sign in"}
+     */
+    public void rightClick(String target) {
+        act("app_tap", args("target", target, "button", "right"));
+    }
+
+    /**
      * Holds one element with a finger while a second finger taps another; the
      * first lifts only after the second. Both are resolved before anything is
      * touched. Reports that the gesture was delivered; call {@code map} again
@@ -1669,6 +1679,16 @@ public final class Mobium implements AutoCloseable {
      * @param button a button name, as listed above
      */
     public void press(String button) { data("app_press", args("button", button)); }
+
+    /**
+     * Presses a key or a shortcut on a Mac: {@code "escape"},
+     * {@code "cmd+shift+r"}. A named key or one character, after modifiers
+     * joined by + (cmd, shift, option, ctrl). Sent, not confirmed. A phone
+     * throws; type text with {@code type} or {@code fill}.
+     *
+     * @param keys the key, with its modifiers
+     */
+    public void pressKeys(String keys) { data("app_press", args("keys", keys)); }
 
     /**
      * Goes back with the key and says where it went.
