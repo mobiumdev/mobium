@@ -435,9 +435,11 @@ As built (`mobium assistant "Open Calculator" --app com.google.android.calculato
 - **The answer** is new text the assistant shows that is not one of its own
   controls. Google Assistant's calculator card has none, so a sum asked
   there answers with no text, and says so.
-- **Refused**: a request that acts for the owner (call, text, message,
-  send, email, pay, buy, order, book, post, share, delete, transfer) unless
-  `app` names the app it is for; Siri on a simulator, which answers nothing
+- **Refused**: a request that acts for the owner (call, dial, text,
+  message, send, email, mail, pay, buy, order, purchase, book, post, tweet,
+  share, delete, transfer, venmo, or tell someone other than "me" or "us"),
+  wherever the word is in it — "Can you text Alex" as much as "Text Alex" —
+  unless `app` names the app it is for; Siri on a simulator, which answers nothing
   (CHALLENGES 351); a TV's assistant.
 
 `assistant.sh` passes on the emulator (Google Assistant, signed out) and

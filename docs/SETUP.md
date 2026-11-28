@@ -80,7 +80,7 @@ sdkmanager --install "emulator" "platform-tools" \
 avdmanager create avd -n mobium-test -d pixel_7 \
   -k "system-images;android-35;google_apis;arm64-v8a"
 
-emulator -avd mobium-test -no-snapshot-save -no-boot-anim &
+emulator -avd mobium-test -no-snapshot-load -no-boot-anim -no-audio &
 adb wait-for-device
 ```
 
@@ -117,7 +117,7 @@ sdkmanager --install "emulator" "platform-tools" \
 avdmanager create avd -n mobium-test -d pixel_7 \
   -k "system-images;android-35;google_apis;x86_64"
 
-emulator -avd mobium-test -no-snapshot-save -no-boot-anim &
+emulator -avd mobium-test -no-snapshot-load -no-boot-anim -no-audio &
 adb wait-for-device
 ```
 
@@ -143,7 +143,7 @@ Add `-no-window`. Everything mobium does works unchanged, screenshots
 included — `adb exec-out screencap` reads the framebuffer, not the window:
 
 ```sh
-emulator -avd mobium-test -no-window -no-snapshot-save -no-boot-anim -no-audio &
+emulator -avd mobium-test -no-window -no-snapshot-load -no-boot-anim -no-audio &
 ```
 
 **Unlike an iOS simulator, the window cannot be attached afterwards.** `simctl

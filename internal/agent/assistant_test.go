@@ -6,14 +6,20 @@ import (
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
-// A request that acts for the device's owner is refused without an app;
-// asking something, or opening an app, is not.
+// A request that acts for the device's owner is refused without an app,
+// wherever its verb is; asking something, or opening an app, is not.
 func TestActsForSomeone(t *testing.T) {
 	for req, want := range map[string]string{
 		"Text Mom that I am late":      "text",
 		"Hey Google, call Alex":        "call",
 		"OK Siri please send an email": "send",
 		"Buy more milk":                "buy",
+		"Can you text Alex I'm late":   "text",
+		"Tell Alex I'm late":           "tell",
+		"Remind me to call Alex":       "call",
+		"Hey Siri, I want to pay Sam":  "pay",
+		"Tell me a joke":               "",
+		"Tell me to call Alex later":   "call",
 		"Open Clock":                   "",
 		"What is 15 times 3":           "",
 		"Show my texts":                "",
