@@ -11,6 +11,10 @@
 #   - a wrong password is refused by the app before the right one passes;
 #   - under a sheet a tap is refused and the counter does not move, then
 #     app_alert and a dialog rule answer it (CHALLENGES 414);
+#   - a row out of view is scrolled to with the wheel, down and back up,
+#     and a tap lands on it;
+#   - an open menu's item resets the counter, a tap outside the menu is
+#     refused and not counted, and its title closes it (CHALLENGES 418);
 #   - a screenshot is the window's PNG.
 #
 # The Mac MUST be a virtual machine, or MOBIUM_DESKTOP_HOST=1 must be set:
@@ -103,6 +107,31 @@ $M dialogs --clear >/dev/null
 echo "$out" | grep -qF 'pressed "Dismiss"' || fail "the tap does not say the rule answered: $out"
 [ "$(count)" = "$((before + 1))" ] || fail "the tap after the rule moved Count from $before to $(count)"
 row "rule" "a dialog rule answered the sheet on the way, and the tap counted"
+
+$M map | grep -qF "Row 35" && fail "Row 35 is in map before any scroll"
+$M scroll-to "text=Row 35" >/dev/null || fail "scroll-to did not bring Row 35 into view"
+$M map | grep -qF "Row 35 (button)" || fail "Row 35 is not in map after scroll-to"
+$M tap "text=Row 35" >/dev/null || fail "a tap on Row 35 was refused"
+$M scroll-to "text=Row 2" --direction up >/dev/null || fail "scroll-to up did not bring Row 2 back"
+$M map | grep -qF "Row 35" && fail "Row 35 is still in map after scrolling back up"
+row "scroll" "the wheel brought Row 35 in and Row 2 back, and a tap landed"
+
+[ "$(count)" != 0 ] || $M tap testid=increment >/dev/null
+before=$(count)
+[ "$before" != 0 ] || fail "no count to reset"
+$M tap label=Probe >/dev/null
+$M wait "label=Reset Counter" --timeout 5s >/dev/null || fail "the Probe menu did not open"
+if out=$($M tap testid=increment 2>&1); then fail "a tap outside the open menu was not refused: $out"; fi
+echo "$out" | grep -qF '"Probe" menu is open' || fail "the refusal does not name the menu: $out"
+$M tap "label=Reset Counter" >/dev/null || fail "Reset Counter was refused"
+$M wait "text=Count: 0" --timeout 5s >/dev/null || fail "Reset Counter did not reset Count from $before"
+$M tap label=Probe >/dev/null
+$M wait "label=Reset Counter" --timeout 5s >/dev/null || fail "the Probe menu did not open again"
+$M tap label=Probe >/dev/null
+$M wait "label=Reset Counter" --for hidden --timeout 5s >/dev/null || fail "the menu's title did not close it"
+$M tap testid=increment >/dev/null
+[ "$(count)" = 1 ] || fail "a tap after the menu closed moved Count to $(count), want 1"
+row "menu" "its item acted, a tap outside it refused, and its title closed it"
 
 $M screenshot -o "$WORK/shot.png" >/dev/null || fail "screenshot was refused"
 file "$WORK/shot.png" | grep -q "PNG image data" || fail "the screenshot is not a PNG"

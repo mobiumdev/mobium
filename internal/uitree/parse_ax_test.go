@@ -151,3 +151,50 @@ func TestParseMacSheet(t *testing.T) {
 		t.Error("Unlock must be on the dialog and Sign In under it")
 	}
 }
+
+func TestParseMacOpenMenu(t *testing.T) {
+	app := &AXElement{Role: "AXApplication", Enabled: true, Children: []*AXElement{
+		{Role: "AXWindow", Frame: []float64{62, 143, 900, 452}, Enabled: true, Children: []*AXElement{
+			{Role: "AXButton", Identifier: "increment", Title: "Increment", Frame: []float64{78, 319, 85, 24}, Enabled: true},
+		}},
+		{Role: "AXMenuBar", Frame: []float64{0, 0, 1024, 30}, Enabled: true, Children: []*AXElement{
+			{Role: "AXMenuBarItem", Title: "File", Frame: []float64{200, 0, 40, 30}, Enabled: true},
+			{Role: "AXMenuBarItem", Title: "Probe", Frame: []float64{276, 0, 54, 30}, Selected: true, Enabled: true, Children: []*AXElement{
+				{Role: "AXMenu", Frame: []float64{272, 31, 178, 34}, Enabled: true, Children: []*AXElement{
+					{Role: "AXMenuItem", Identifier: "menuAction:", Title: "Reset Counter", Frame: []float64{272, 36, 178, 24}, Enabled: true},
+				}},
+			}},
+		}},
+	}}
+	tree := ParseMac(app, "dev.mobium.desk", 1, Rect{X2: 1024, Y2: 768})
+	menu := tree.OpenMenu()
+	if menu == nil {
+		t.Fatal("OpenMenu() = nil with the Probe menu open")
+	}
+	var item, inc, file *Node
+	tree.Walk(func(n *Node) bool {
+		switch n.Label {
+		case "Reset Counter":
+			item = n
+		case "Increment":
+			inc = n
+		case "File":
+			file = n
+		}
+		return true
+	})
+	if !Actionable(item) || !item.Within(menu) {
+		t.Error("Reset Counter is on the open menu and was not actionable")
+	}
+	if Actionable(inc) {
+		t.Error("Increment is behind an open menu, where a click only closes it, and was actionable")
+	}
+	if !Actionable(file) || !InMenuBar(file) {
+		t.Error("another menu's title stays reachable with a menu open")
+	}
+
+	app.Children[1].Children[1].Children[0].Frame = []float64{0, 768, 0, 0}
+	if tree := ParseMac(app, "dev.mobium.desk", 1, Rect{X2: 1024, Y2: 768}); tree.OpenMenu() != nil {
+		t.Error("a closed menu, with no size, was taken as open")
+	}
+}

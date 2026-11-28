@@ -57,7 +57,47 @@ func ParseMac(app *AXElement, bundle string, scale float64, screen Rect) *Tree {
 		n := macNodeFrom(app, root, 0, bundle, scale, screen, screen)
 		root.Children = []*Node{n}
 	}
+	if tree.OpenMenu() != nil {
+		hideOutsideMenuBar(root)
+	}
 	return tree
+}
+
+// OpenMenu is a Mac menu that is open, or nil. A closed menu's frame has no
+// size; an open one's does.
+func (t *Tree) OpenMenu() *Node {
+	var open *Node
+	t.Walk(func(n *Node) bool {
+		if open == nil && n.Class == "AXMenu" && n.Displayed && !n.Bounds.Empty() {
+			open = n
+		}
+		return open == nil
+	})
+	return open
+}
+
+// InMenuBar reports whether n is the menu bar or inside it.
+func InMenuBar(n *Node) bool {
+	for p := n; p != nil; p = p.Parent {
+		if p.Class == "AXMenuBar" {
+			return true
+		}
+	}
+	return false
+}
+
+// hideOutsideMenuBar hides what an open menu makes unreachable: a click
+// outside the menu bar only closes the menu (CHALLENGES 418).
+func hideOutsideMenuBar(n *Node) {
+	if n.Class == "AXMenuBar" {
+		return
+	}
+	if n.Class != "hierarchy" && n.Class != "AXApplication" {
+		n.Displayed = false
+	}
+	for _, c := range n.Children {
+		hideOutsideMenuBar(c)
+	}
 }
 
 // clip is what of the screen the parent's window and scroll areas show.

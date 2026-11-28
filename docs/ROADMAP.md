@@ -9,10 +9,12 @@ this is what is not.
 - **Desktop apps.** The `macos` driver drives a SwiftUI app in a macOS
   virtual machine since 2026-11-27 (`desktop.sh`, CHALLENGES 411–417). In
   order, what is left:
-  1. Scrolling and `scroll-to`. A row out of view is hidden and cannot yet
-     be brought into view.
-  2. Menus: the menu bar's items are mapped, but an open menu has not been
-     driven, nor a context menu, right-click, hover or a shortcut.
+  1. ~~Scrolling and `scroll-to`.~~ Done 2026-11-27: a swipe is the scroll
+     wheel at its start point, and `scroll-to` reaches a row out of view
+     both ways.
+  2. Menus. ~~The menu bar's menus~~ done 2026-11-27 (CHALLENGES 418).
+     Left: a context menu, right-click, hover and keyboard shortcuts, which
+     need vocabulary `app_press` and `app_tap` do not have yet.
   3. Electron apps, through the CDP path WebViews use: launch with a
      debugging port, read over CDP, click natively.
   4. A third-party native app and a third-party Electron app.

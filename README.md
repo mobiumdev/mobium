@@ -228,12 +228,13 @@ real headset, and not immersive apps, which publish no accessibility tree
 **Mac apps** are driven through Accessibility, from Go with no cgo, since
 2026-11-27 on a SwiftUI app in a macOS 26.6.2 virtual machine
 ([docs/checks/desktop.sh](docs/checks/desktop.sh)): `map`, taps, typing
-read back, a sheet treated as a dialog, and the front window's screenshot.
+read back, a sheet treated as a dialog, scrolling with the wheel, the menu
+bar's menus, and the front window's screenshot.
 Mobium refuses to drive a Mac that is not a virtual machine unless
 `MOBIUM_DESKTOP_HOST=1` is set, because it moves the real pointer and
 keyboard. The process that runs it needs Accessibility and, for screenshots,
-Screen Recording. Not yet: scrolling, gestures, menus, Electron apps, or any
-app but the check's own ([docs/SETUP.md](docs/SETUP.md#a-mac-in-a-virtual-machine)).
+Screen Recording. Not yet: context menus, keyboard shortcuts, drag and double
+click, Electron apps, or any app but the check's own ([docs/SETUP.md](docs/SETUP.md#a-mac-in-a-virtual-machine)).
 
 **Windows is not declared supported yet.** Everything that
 needs no device, the named-pipe daemon transport included, passes in CI on a

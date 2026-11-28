@@ -1380,6 +1380,23 @@ func dialogOver(dialog string, loc uitree.Locator, covered bool) error {
 		WithDetail("dialog", dialog)
 }
 
+// menuOver refuses a target outside an open Mac menu: a click there only
+// closes the menu, and was reported done (CHALLENGES 418). The menu's title
+// closes it when clicked again, which a point outside it may not: it can
+// lie over another app's window, which a click is refused on.
+func menuOver(loc uitree.Locator, menu *uitree.Node) error {
+	title := ""
+	if menu.Parent != nil {
+		title = menu.Parent.Label
+	}
+	return failedCheck(mobiumerr.ElementNotReachable, loc, checkReceivesEvents,
+		fmt.Sprintf("the %q menu is open, and a click outside it only closes it", title),
+		"choose one of its items, or close it first").
+		WithRemedy(fmt.Sprintf("app_tap one of the menu's items from app_map, or app_tap label=%q to close it", title)).
+		WithDetail("locator", loc.String()).
+		WithDetail("menu", title)
+}
+
 // dialogName is what a dialog is called in a refusal: its label, or its first
 // words when it has none, as a Mac sheet does not.
 func dialogName(d *uitree.Node) string {
@@ -1623,6 +1640,9 @@ func pickOne(loc uitree.Locator, tree *uitree.Tree) (*uitree.Node, error) {
 		// the tree, so this is the only way a locator finds out.
 		if d := tree.Dialog(); d != nil && !matches[0].Within(d) {
 			return nil, dialogOver(dialogName(d), loc, true)
+		}
+		if m := tree.OpenMenu(); m != nil && !uitree.InMenuBar(matches[0]) {
+			return nil, menuOver(loc, m)
 		}
 		// The keyboard is the same case one layer over: on iOS what it covers
 		// stays in the tree, marked not visible, and a locator resolved it —

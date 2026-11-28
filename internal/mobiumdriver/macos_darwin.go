@@ -65,6 +65,7 @@ type darwinMac struct {
 	cgEventSetIntegerValueField     func(ev uintptr, field uint32, v int64)
 	cgEventSetFlags                 func(ev uintptr, flags uint64)
 	cgEventPost                     func(tap uint32, ev uintptr)
+	cgEventCreateScrollWheelEvent2  func(src uintptr, units uint32, count uint32, w1, w2, w3 int32) uintptr
 	cgPreflightScreenCaptureAccess  func() bool
 }
 
@@ -136,6 +137,7 @@ func (d *darwinMac) load() error {
 		{as, &d.cgEventSetIntegerValueField, "CGEventSetIntegerValueField"},
 		{as, &d.cgEventSetFlags, "CGEventSetFlags"},
 		{as, &d.cgEventPost, "CGEventPost"},
+		{as, &d.cgEventCreateScrollWheelEvent2, "CGEventCreateScrollWheelEvent2"},
 		{as, &d.cgPreflightScreenCaptureAccess, "CGPreflightScreenCaptureAccess"},
 	} {
 		purego.RegisterLibFunc(f.fn, f.lib, f.name)
@@ -424,6 +426,44 @@ var macModifiers = []struct {
 // releases the modifiers. A key event that only carries a modifier's flag
 // leaves the system holding that modifier: Command stayed down after ⌘A,
 // and every letter typed after it arrived as a shortcut.
+// Wheel moves the pointer to the point, then scrolls by pixels in steps.
+func (d *darwinMac) Wheel(x, y, dx, dy float64, dur time.Duration) error {
+	if err := d.lock(); err != nil {
+		return err
+	}
+	defer d.mu.Unlock()
+	d.post(d.cgEventCreateMouseEvent(0, 5, cgPoint{x, y}, 0)) // mouseMoved
+	time.Sleep(30 * time.Millisecond)
+	const steps = 10
+	var sentX, sentY int32
+	for i := 1; i <= steps; i++ {
+		wantX, wantY := int32(dx*float64(i)/steps), int32(dy*float64(i)/steps)
+		d.post(d.cgEventCreateScrollWheelEvent2(0, 0, 2, wantY-sentY, wantX-sentX, 0)) // kCGScrollEventUnitPixel
+		sentX, sentY = wantX, wantY
+		time.Sleep(dur / steps)
+	}
+	return nil
+}
+
+// Press holds the left button at a point.
+func (d *darwinMac) Press(x, y float64, dur time.Duration) error {
+	if err := d.lock(); err != nil {
+		return err
+	}
+	defer d.mu.Unlock()
+	p := cgPoint{x, y}
+	d.post(d.cgEventCreateMouseEvent(0, 5, p, 0))
+	time.Sleep(30 * time.Millisecond)
+	down := d.cgEventCreateMouseEvent(0, 1, p, 0)
+	d.cgEventSetIntegerValueField(down, 1, 1)
+	d.post(down)
+	time.Sleep(dur)
+	up := d.cgEventCreateMouseEvent(0, 2, p, 0)
+	d.cgEventSetIntegerValueField(up, 1, 1)
+	d.post(up)
+	return nil
+}
+
 func (d *darwinMac) Key(code uint16, flags uint64) error {
 	if err := d.lock(); err != nil {
 		return err

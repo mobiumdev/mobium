@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-417 defects, 335 were found only by running against a real device. Eighteen
+418 defects, 336 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-two — 4, 5, 6, 14, 23,
@@ -9012,6 +9012,22 @@ on it.
 reading the tree, and refuses with the AXError, naming the app and the
 remedy of relaunching it. The refusal has not yet been seen on a device: no
 run since has reproduced the launch.
+
+### 418. A click outside an open Mac menu closed it and was reported done
+
+**Found by:** opening MobiumDesk's Probe menu and tapping Increment. The tap
+reported success, the count did not move, and the menu was gone. While a
+menu is open, AppKit takes a click outside it as closing the menu and
+nothing else. The rest of the app stays in the tree with real frames, and
+the hit test names the app's own window, so nothing refused the tap.
+
+**Fixed:** a menu whose frame has a size is open. While one is, `map` lists
+the menu bar and the open menu only, and a target elsewhere is refused,
+naming the menu, with two remedies that work: one of its items, or its title,
+which closes it. Not a point outside it, as on iOS: on a desktop that point
+may lie over another app's window, where a click is refused. A closed menu
+stays in the tree about 0.4 seconds while it animates shut. `desktop.sh`
+asserts the refused tap is not counted.
 
 ## Findings that were not defects
 

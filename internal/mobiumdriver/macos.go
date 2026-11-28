@@ -25,6 +25,10 @@ type macSystem interface {
 	// ElementAt is the process and role of what a click at a point would reach.
 	ElementAt(x, y float64) (pid int32, role string, err error)
 	Click(x, y float64) error
+	// Wheel scrolls at a point by dx, dy points, in steps over d.
+	Wheel(x, y, dx, dy float64, d time.Duration) error
+	// Press holds the left button at a point for d.
+	Press(x, y float64, d time.Duration) error
 	// Key sends one key with modifiers; text sends characters to the focus.
 	Key(code uint16, flags uint64) error
 	Text(s string) error
@@ -332,4 +336,22 @@ func (m *Mac) AnswerAlert(context.Context, bool) error {
 func (m *Mac) SendAlertText(context.Context, string) error {
 	return mobiumerr.New(mobiumerr.Unsupported, "a Mac dialog's field is an ordinary text field").
 		WithRemedy("app_type into the field, by its ref from app_map")
+}
+
+// wheelSign turns a finger's travel into a wheel delta that moves the content
+// the same way, as a swipe on a phone does.
+const wheelSign = 1
+
+// Swipe scrolls with the wheel at the start point: a drag on a Mac selects,
+// it does not scroll. Coordinates are pixels.
+func (m *Mac) Swipe(_ context.Context, x1, y1, x2, y2 int, d time.Duration) error {
+	s := m.sys.Scale()
+	dx, dy := float64(x2-x1)/s, float64(y2-y1)/s
+	return m.sys.Wheel(float64(x1)/s, float64(y1)/s, wheelSign*dx, wheelSign*dy, d)
+}
+
+// LongPress holds the left button.
+func (m *Mac) LongPress(_ context.Context, x, y int, d time.Duration) error {
+	s := m.sys.Scale()
+	return m.sys.Press(float64(x)/s, float64(y)/s, d)
 }
