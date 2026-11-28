@@ -163,7 +163,8 @@ Verified on a Pixel 7 AVD (Android 15), 2026-09-13: identical maps, plus
 `launch`, `terminate`, `tap`, `scroll-to` (2 swipes to reach *About emulated
 device*), `screenshot` (a real 1080x2400 PNG) and `apps`. Both capabilities it
 does not advertise were refused with a message naming the backend, and its own
-diagnosis of an unreadable screen reached the user verbatim:
+diagnosis of an unreadable screen reached the user verbatim. That run's output,
+from before CHALLENGES 363:
 
 ```
 $ mobium type 'text=Search settings' hello --driver adb
@@ -172,6 +173,13 @@ error: the adb backend cannot type into an element — use the uiautomator2 back
 $ mobium map --driver adb          # on Settings > About, which ticks
 error: adb/uiautomator (reference driver): uiautomator dump gave up waiting for
 the screen to stop changing (ERROR: could not get idle state.) …
+```
+
+Since then, the first refusal names no built-in backend, because a driver may
+drive something none of them reaches:
+
+```
+error: the adb driver cannot type into an element: it does not list the `text` capability — a driver types by listing it and answering `setText` (examples/drivers/PROTOCOL.md)
 ```
 
 It imports the Python standard library and nothing from Mobium. That is the

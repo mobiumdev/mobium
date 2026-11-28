@@ -17,7 +17,10 @@ a setting of that tool, not a tool of its own.
 
 ## The shape
 
-Two layers, the second opt-in.
+Two layers, the second opt-in. This is the design: of it, only the setting in
+the first layer is built (the status above). The certificate and the whole of
+the second layer are planned, not built, and `--proxy charles` is refused today,
+since it is not host:port.
 
 - **A proxy, any proxy.** `mobium network --proxy <host:port>` points the
   device at a proxy and reads it back; `--no-proxy` takes it off; the end of

@@ -51,6 +51,8 @@ CLIENTS = [
                          "has the JSON. From then on, ask the agent for what you want "
                          "done on the device, and it calls the tools below itself.",
         "save_where": "",
+        "run_note": "The output below was captured when Mobium had 75 tools. It has 78 "
+        "now ([API.md](../API.md)), so the count line you see will differ.",
         "code_intro": "The calls an agent makes, made by a script instead: start the "
                       "server, open with the handshake, then one `tools/call` per step. "
                       "Every tool is an `app_` name with JSON arguments, and every answer "
@@ -239,6 +241,8 @@ def page(c):
         f"## {n + 1}. Run it",
         "",
     ]
+    if c.get("run_note"):
+        lines += [c["run_note"], ""]
     for p in ("android", "ios"):
         out = (HERE / "output" / f"{c['slug']}-{p}.txt").read_text().rstrip()
         lines += [

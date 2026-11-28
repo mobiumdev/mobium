@@ -454,8 +454,11 @@ On a simulator the capture is of the app alone, through a process tap on
 the Mac: nothing else the Mac or the simulator plays is in it, and the app
 is muted on the Mac's speakers while it is tapped. The tap needs macOS's
 System Audio Recording allowed for the terminal or app that runs mobium
-(System Settings › Privacy & Security › Screen & System Audio Recording);
-without it the stop is refused, naming it, rather than answering silence.
+(System Settings › Privacy & Security › Screen & System Audio Recording,
+under System Audio Recording Only); without it the stop is refused, naming
+it, rather than answering silence. After allowing it, run
+`mobium daemon stop` and capture again, as the refusal says: a daemon
+started before the change is refused again.
 An app that never opened audio while the capture ran is said to have
 never opened it. The helper behind the tap is built with Xcode's `swiftc`
 the first time, in about two seconds, and kept.
@@ -485,8 +488,11 @@ its sound: `expect` is refused there, and `interruptions` is the answer.
   matches.
 - **Answer the dialogs a platform raises** with a rule in `beforeEach`:
   `{"name": "app_dialogs", "arguments": {"when": "Save Password", "press":
-  "Not Now"}}` answers iOS's offer to save a password, and never fires on
-  Android, where it never comes.
+  "Not Now"}}` answers iOS's offer to save a password. The match ignores
+  case, so on an Android phone with Google Password Manager it answers that
+  "Save password" sheet too: it presses "Not now" where the sheet has it, and
+  is refused, naming the sheet's buttons, where a later login offers Never
+  instead.
 - **Keep platform differences out of the steps.** Pressing enter in
   MobiumApp's password field submits the form on iOS and not on Android; a
   test that pressed it signed in twice on one platform. Tap the button.

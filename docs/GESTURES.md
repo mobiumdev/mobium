@@ -29,7 +29,7 @@ multi-finger taps.
 | Gesture | Mobium | Witness in MobiumApp (Gestures ▸) | Android | iOS |
 | --- | --- | --- | --- | --- |
 | **Tap** | `tap` | Tap and Press — the app says which gesture arrived | yes | yes |
-| **Press** (touch and hold, long press) | `long-press` | Tap and Press; a 50ms hold must read as a tap | yes | yes |
+| **Press** (touch and hold, long press) | `long-press`, held 800ms unless `--duration` | Tap and Press; a 50ms hold must read as a tap | yes | yes |
 | **Double tap** | `double-tap` | Double Tap — the page's own `dblclick` | yes, `dblclick` fired | two presses ~200ms apart on a React Native control, as a person's double tap (CHALLENGES 149); a WKWebView gets WebDriverAgent's own double tap, two clicks and no `dblclick` for injected touches, though WebKit's double-tap zoom does fire |
 | **Drag** (tap and drag, touch and drag) | `drag` | Drag — a native drop zone that records the holds and the travel | yes | yes |
 | **Flick** | `swipe`, fast | Flick and Pan — how far the list coasts after the lift | yes, 120ms coasts ~1560dp | yes, 120ms coasts ~1370pt |

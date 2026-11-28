@@ -296,15 +296,15 @@ this is what is not.
   PyPI, npm, NuGet and the Maven Central Portal (the `dev.mobium` namespace is
   verified by a TXT record on `mobium.dev`), a GPG key for Maven Central, and a
   tag — `v0.1.0`, and `clients/go/v0.1.0` for the Go module. All four names
-  were unclaimed on 2026-09-27.
-- **Prebuilt `mobium` binaries — built, waiting on the first tag.**
+  were unclaimed on 2026-09-27, and still were on 2026-11-26.
+- **Prebuilt `mobium` binaries — released as `v0.1.0-rc1`, 2026-10-28.**
   `make dist` builds all six platforms, static and without build paths, into
   archives with the license, notices and README and a `SHA256SUMS`; the
   release workflow runs it on a `v*` tag, checks every archive and the Linux
   binary's `--version`, and attaches them to the release, and on a pull
-  request does all of that but the release. What is left: the tag, which is
-  a decision, not a step; a Homebrew tap; and notarizing the macOS binaries,
-  which needs an Apple Developer Program membership — until then
+  request does all of that but the release. `v0.1.0-rc1` was the first tag,
+  a prerelease. What is left: the final `v0.1.0`; a Homebrew tap; and
+  notarizing the macOS binaries, which needs an Apple Developer Program membership — until then
   [SETUP.md](SETUP.md#installing-a-release) says to download with `curl`.
 - **Video walkthroughs** of the quick start, one per client, once the clients'
   `start` and `quit` (the CLI's `session start` and `session end`) have

@@ -67,6 +67,10 @@ easy. Neither is here, for one reason: **a device test that runs unattended
 tells you it failed, not what the screen looked like.** Every defect in
 [CHALLENGES.md](CHALLENGES.md) was diagnosed by reading a hierarchy or
 comparing a computed point against a screenshot, which is a human activity.
+The one hosted emulator job,
+[`linux-quickstart.yml`](../.github/workflows/linux-quickstart.yml), is run by
+hand and never on a push: it ran the quick start once on 2026-09-28, and is
+parked until Linux support is decided.
 
 That is a judgment, not a law. Revisit it when there is a suite worth running
 unattended — a regression pack of screens with known-correct maps would be the

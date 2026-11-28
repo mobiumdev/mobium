@@ -151,10 +151,11 @@ with start() as device:
 ```
 
 The program names no device; `start()` takes the only one running, and
-`start(device=...)` names one. A step the table cannot write exactly — a
-two-finger tap, a wait for a count — is refused when you download, naming
-the step, rather than written as a different one: download the test file
-for that recording. [`docs/checks/codegen.sh`](../checks/codegen.sh)
+`start(device=...)` names one. Every step the page's controls make is one
+the table writes. A step that reaches the inspector another way and cannot be
+written exactly, such as a two-finger tap, is refused when you download,
+naming the step, rather than written as a different one: download the test
+file for that recording. [`docs/checks/codegen.sh`](../checks/codegen.sh)
 records this flow, downloads it in all five languages and runs each on the
 device; it passed on the Android 15 emulator and the iPhone 17 Pro
 simulator on 2026-10-22.
