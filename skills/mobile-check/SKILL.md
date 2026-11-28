@@ -219,8 +219,11 @@ mobium download --app com.example.Shop --device-path Library/Caches -o caches   
   the network is really gone or back; an emulator or a real Android phone
 - `mobium network --latency 300 --download 1600 --upload 750` — shape the
   traffic, replacing any shaping before; an emulator only (it needs root)
-- `mobium network --reset` — no shaping, airplane mode off. The end of the
-  session does this for you, back to how it found the device
+- `mobium network --proxy 127.0.0.1:8888` / `--no-proxy` — point the device's
+  HTTP proxy at a debugging proxy, or take it off; `127.0.0.1` is this
+  machine's, reached through `adb reverse`. Android only
+- `mobium network --reset` — no shaping, no proxy, airplane mode off. The end
+  of the session does this for you, back to how it found the device
 - iOS refuses all of it: nothing outside it controls its network
 
 ### Light and dark

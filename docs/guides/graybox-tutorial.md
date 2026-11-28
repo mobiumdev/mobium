@@ -177,7 +177,10 @@ if (activity.intent.getBooleanExtra("MobiumGrayBox", false)) {
 ```
 
 Write `MOBIUM-GRAYBOX on` once at start, `busy=<n> tag=<what>` at every
-change of the count of work in flight, and `lift` whenever a finger comes up
-— Mobium counts its grace from the lift, so work a tap starts is never
-missed. [The gray box guide](graybox.md#what-the-app-writes) has the lines in
-full, and MobiumApp's module is a complete example of all four.
+change of the count of work in flight, `still busy=<n>` every half second
+while it is above zero, and `lift` whenever a finger comes up — Mobium counts
+its grace from the lift, so work a tap starts is never missed. Without
+`still busy`, a count unrestated for 1.5 seconds is taken as stale and Mobium
+stops waiting for it, so any work longer than that is not waited for.
+[The gray box guide](graybox.md#what-the-app-writes) has the lines in full,
+and MobiumApp's module is a complete example of all four.

@@ -39,8 +39,10 @@ The driver replies with its name and what it can do:
 `Driver` and every driver must implement them. Everything else is optional and
 must be advertised. **Mobium wires up only the capabilities named**, so a
 driver that does not list `text` is a driver Mobium knows cannot type — and the
-user is told to use a different backend, rather than the driver being asked and
-failing. This mirrors the Go interfaces exactly: `Gesturer`, `TextEntry`,
+user is told the driver does not list `text`, and that a driver types by listing
+it and answering `setText`, rather than the driver being asked and failing.
+The refusal never names a built-in backend: a driver may drive something no
+built-in one reaches (CHALLENGES 363). This mirrors the Go interfaces exactly: `Gesturer`, `TextEntry`,
 `AppControl`, `Appearance`, `AppInventory`, `Permissions`, `PermissionReader`,
 `Health`. A capability Mobium does not recognize is ignored, so a driver may
 advertise ahead of a Mobium release.

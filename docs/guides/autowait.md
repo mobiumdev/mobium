@@ -38,6 +38,11 @@ Five checks, each with a name that a refusal carries:
 | `receivesEvents` | would a finger reach it — no dialog, keyboard or other control over it? | waits for a transient cover (a toast), aims around one over its center, refuses one over all of it |
 | `editable` | for `type` and `fill`: is it a text field? | refuses at once |
 
+The 2-second implicit wait is fixed, and no option lengthens it. It covers
+an animation finishing, not a network round trip: wait for that with
+[`mobium wait`](#5-waiting-on-purpose-mobium-wait), whose timeout and failure
+say what was awaited.
+
 A refusal always reads `<target> failed check <check>: <reason> — <what to do>`,
 and carries the check in its details, so code decides by the check, not by the
 wording ([section 6](#6-reading-a-refusal-from-code)).
