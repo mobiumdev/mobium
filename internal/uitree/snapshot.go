@@ -718,7 +718,9 @@ func (t *Tree) Dialog() *Node {
 		if found != nil {
 			return false
 		}
-		if n.Displayed && (n.Class == "XCUIElementTypeAlert" || n.Class == "XCUIElementTypeSheet") {
+		// AppKit nests a sheet in a zero-size one; the dialog is the inner.
+		macSheet := n.Class == "AXSheet" && !n.Bounds.Empty()
+		if n.Displayed && (n.Class == "XCUIElementTypeAlert" || n.Class == "XCUIElementTypeSheet" || macSheet) {
 			found = n
 			return false
 		}

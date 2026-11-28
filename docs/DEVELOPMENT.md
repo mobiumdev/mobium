@@ -22,7 +22,8 @@ Every command here was run from a fresh clone of `main`: `make build`,
 
 | For | You need | CI uses |
 | --- | --- | --- |
-| the binary and the Go client | Go 1.24 or later | the version in `go.mod` |
+| the binary | Go 1.25 or later | the version in `go.mod` |
+| the Go client | Go 1.24 or later | the version in `clients/go/go.mod` |
 | linting | golangci-lint 2.13.2 — `make lint-install` fetches it and checks its checksum | the same |
 | the JavaScript client | Node.js 18 or later | 22 |
 | the Python client | Python 3.9 or later | the runner's |

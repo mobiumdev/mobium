@@ -142,8 +142,11 @@ func TraceSavedMessage(path string, v TraceView) string {
 }
 
 func platformOf(s *session) string {
-	if s.backend == BackendWDA {
+	switch s.backend {
+	case BackendWDA:
 		return "ios"
+	case BackendMac:
+		return "macos"
 	}
 	return "android"
 }

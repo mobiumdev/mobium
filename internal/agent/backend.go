@@ -27,6 +27,8 @@ const (
 	BackendDump Backend = "uiautomator"
 	// BackendWDA is WebDriverAgent on an iOS simulator or a real iPhone.
 	BackendWDA Backend = "wda"
+	// BackendMac is Accessibility on the Mac mobium runs on.
+	BackendMac Backend = "macos"
 )
 
 // DefaultBackend is UiAutomator2, on the same reasoning as vibium downloading
@@ -37,7 +39,7 @@ const DefaultBackend = BackendUIA2
 // builtinBackends is every backend compiled into this binary. Any other name
 // is looked for on PATH as `mobium-driver-<name>`, which is how a third party
 // adds a platform without forking — see examples/drivers/PROTOCOL.md.
-var builtinBackends = []Backend{BackendUIA2, BackendDump, BackendWDA}
+var builtinBackends = []Backend{BackendUIA2, BackendDump, BackendWDA, BackendMac}
 
 // ParseBackend validates a backend name.
 //
@@ -71,8 +73,8 @@ func ParseBackend(s string) (Backend, error) {
 		return "", mobiumerr.New(mobiumerr.InvalidArgument, "the iOS driver is called %q (WebDriverAgent)", BackendWDA)
 	}
 	if strings.ContainsAny(string(name), " /\\") {
-		return "", mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a driver name (want %q, %q, %q, or the name of a "+
-			"driver installed as mobium-driver-<name>)", s, BackendUIA2, BackendDump, BackendWDA)
+		return "", mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a driver name (want %q, %q, %q, %q, or the name of a "+
+			"driver installed as mobium-driver-<name>)", s, BackendUIA2, BackendDump, BackendWDA, BackendMac)
 	}
 	return name, nil
 }
@@ -344,6 +346,9 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 		s, err := h.iosSessionFor(ctx, serial)
 		return s, onOtherPlatform(ctx, serial, err, false)
 	}
+	if backend == BackendMac || serial == macSerial {
+		return h.macSessionFor(ctx)
+	}
 	if !backend.isBuiltin() {
 		// Before adb: an external driver may be for a platform adb has never
 		// heard of, and requiring a connected Android device to use one would
@@ -362,7 +367,15 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 			return h.iosSessionFor(ctx, serial)
 		}
 		if s, ok, ierr := h.onlyIOS(ctx, args, serial, err); ok {
+			if mobiumerr.CodeOf(ierr) == mobiumerr.NoDevice {
+				if ms, mok, merr := h.onlyMac(ctx, args, serial); mok {
+					return ms, merr
+				}
+			}
 			return s, ierr
+		}
+		if ms, mok, merr := h.onlyMac(ctx, args, serial); mok {
+			return ms, merr
 		}
 		return nil, onOtherPlatform(ctx, serial, err, true)
 	}
@@ -493,6 +506,27 @@ func (h *Handlers) externalSessionFor(ctx context.Context, backend Backend, ref 
 	return s, nil
 }
 
+// macSerial is the device name of the Mac mobium runs on.
+const macSerial = "macos"
+
+// macSessionFor opens the session for this Mac's apps.
+func (h *Handlers) macSessionFor(ctx context.Context) (*session, error) {
+	if s, ok := h.sessions[macSerial]; ok && s.healthy(ctx) {
+		return s, nil
+	}
+	d := mobiumdriver.NewMac()
+	if err := d.Start(ctx, h.progress); err != nil {
+		return nil, err
+	}
+	s := &session{
+		dev:     &device.Device{Serial: macSerial, Model: "Mac"},
+		driver:  d,
+		backend: BackendMac,
+	}
+	h.adopt(macSerial, s)
+	return s, nil
+}
+
 // closeSessions tears down every cached driver.
 func (h *Handlers) closeSessions() {
 	for serial, s := range h.sessions {
@@ -598,6 +632,25 @@ func (h *Handlers) onlyIOS(ctx context.Context, args map[string]interface{}, ser
 		return nil, true, err
 	}
 }
+
+// onlyMac opens this Mac's session when nothing was named and the Mac is the
+// only device: in a macOS virtual machine there is no adb and no simulator.
+func (h *Handlers) onlyMac(ctx context.Context, args map[string]interface{}, serial string) (*session, bool, error) {
+	if serial != "" || stringArg(args, "driver") != "" || h.backend != DefaultBackend || runtime.GOOS != "darwin" {
+		return nil, false, nil
+	}
+	if state, _ := macState(); state != "ready" {
+		return nil, false, nil
+	}
+	if _, err := selectIOSDevice(ctx, ""); mobiumerr.CodeOf(err) != mobiumerr.NoDevice {
+		return nil, false, nil
+	}
+	s, err := h.macSessionFor(ctx)
+	return s, true, err
+}
+
+// macState is mobiumdriver.MacState, replaceable in tests.
+var macState = mobiumdriver.MacState
 
 // selectIOSDevice is device.SelectIOS, replaceable in tests, which have no
 // simulators or phones to list.

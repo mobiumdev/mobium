@@ -1495,9 +1495,9 @@ func GetToolSchemas() []Tool {
 					},
 					"platform": map[string]interface{}{
 						"type": "string",
-						"description": "\"android\" or \"ios\". With start, \"ios\" picks " +
-							"wda, so a driver need not be named.",
-						"enum": []string{"android", "ios"},
+						"description": "\"android\", \"ios\" or \"macos\". With start, \"ios\" picks " +
+							"wda and \"macos\" picks macos, so a driver need not be named.",
+						"enum": []string{"android", "ios", "macos"},
 					},
 					"app": map[string]interface{}{
 						"type":        "string",

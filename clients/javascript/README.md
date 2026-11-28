@@ -28,7 +28,7 @@ simulator or iPhone the same way.
 
 - Node.js 18 or later.
 - **The `mobium` binary**, on your `PATH` or named by `MOBIUM_BIN_PATH`. This
-  package is a client for it. Install it with Go 1.24+:
+  package is a client for it. Install it with Go 1.25+:
 
   ```sh
   go install github.com/mobiumdev/mobium/cmd/mobium@latest

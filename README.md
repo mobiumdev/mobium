@@ -5,9 +5,9 @@
 *Mutatis mutandis.*
 
 **Mobile app automation for AI agents and people.** Android emulators, Android
-phones, iOS simulators and iPhones — and TVs, Wear OS, Android Automotive and
-Meta Quest's 2D app panels — driven through one tool layer from a single Go binary with no runtime
-dependencies.
+phones, iOS simulators and iPhones — and TVs, Wear OS, Android Automotive,
+Meta Quest's 2D app panels and, inside a virtual machine, Mac apps — driven
+through one tool layer from a single Go binary with no runtime dependencies.
 
 ```sh
 mobium launch com.example.shop && mobium map && mobium tap @e5 && mobium map
@@ -39,7 +39,7 @@ Requirements:
 
 - **A prebuilt binary** for macOS, Linux or Windows, amd64 or arm64, from a
   release — v0.1.0-rc1 is the first, a release candidate
-  ([SETUP.md](docs/SETUP.md#installing-a-release)) — or **Go 1.24+** to
+  ([SETUP.md](docs/SETUP.md#installing-a-release)) — or **Go 1.25+** to
   install it with `go install`
 - **Android:** platform-tools on `PATH` (or `ANDROID_HOME`, or
   `MOBIUM_ADB_PATH`), and an emulator or a phone with USB debugging on
@@ -173,14 +173,14 @@ are below. The end-to-end flows in
 [docs/checks/](docs/checks/) each drive a real device and assert on what
 happened rather than on an exit code.
 
-| | `uiautomator2` | `uiautomator` | `wda` |
-| --- | --- | --- | --- |
-| platform | Android (default) | Android | iOS simulator and iPhone |
-| installs on the device | two APKs, once | nothing | one runner, once |
-| `map` on an emulator | 0.04s | 1.96s | — |
-| type into an element | yes | no | yes |
-| two fingers, drag, double tap | yes | no | yes |
-| a screen that never stops moving | fine | cannot read it | fine |
+| | `uiautomator2` | `uiautomator` | `wda` | `macos` |
+| --- | --- | --- | --- | --- |
+| platform | Android (default) | Android | iOS simulator and iPhone | Mac apps, in a VM |
+| installs on the device | two APKs, once | nothing | one runner, once | nothing |
+| `map` on an emulator | 0.04s | 1.96s | — | — |
+| type into an element | yes | no | yes | yes |
+| two fingers, drag, double tap | yes | no | yes | not yet |
+| a screen that never stops moving | fine | cannot read it | fine | not measured |
 
 **Android** uses the [UiAutomator2 server](https://github.com/appium/appium-uiautomator2-server)
 directly over HTTP, with no Node in between. Pick `--driver uiautomator` when you cannot install anything on the
@@ -224,6 +224,16 @@ backends drive the panels on the Meta Spatial Simulator, Meta's Horizon OS
 emulator, where every app is a panel and every panel stays open. Not yet a
 real headset, and not immersive apps, which publish no accessibility tree
 ([docs/HORIZON-OS.md](docs/HORIZON-OS.md)).
+
+**Mac apps** are driven through Accessibility, from Go with no cgo, since
+2026-11-27 on a SwiftUI app in a macOS 26.6.2 virtual machine
+([docs/checks/desktop.sh](docs/checks/desktop.sh)): `map`, taps, typing
+read back, a sheet treated as a dialog, and the front window's screenshot.
+Mobium refuses to drive a Mac that is not a virtual machine unless
+`MOBIUM_DESKTOP_HOST=1` is set, because it moves the real pointer and
+keyboard. The process that runs it needs Accessibility and, for screenshots,
+Screen Recording. Not yet: scrolling, gestures, menus, Electron apps, or any
+app but the check's own ([docs/SETUP.md](docs/SETUP.md#a-mac-in-a-virtual-machine)).
 
 **Windows is not declared supported yet.** Everything that
 needs no device, the named-pipe daemon transport included, passes in CI on a
@@ -371,8 +381,8 @@ JSON so a test harness forces no library version onto the app under test. See
 
 ## Drivers for other platforms
 
-Anything Mobium does not drive itself — a TV, a desktop app, a platform nobody
-has written yet — is a **driver**: an executable named `mobium-driver-<name>`
+Anything Mobium does not drive itself — a Roku, a Windows or Linux desktop
+app, a platform nobody has written yet — is a **driver**: an executable named `mobium-driver-<name>`
 on your `PATH`, in any language, speaking JSON-RPC on stdio.
 
 ```sh

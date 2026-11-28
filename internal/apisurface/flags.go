@@ -2,7 +2,6 @@ package apisurface
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strconv"
@@ -163,7 +162,7 @@ func dedupe(in []string) []string {
 // argument keys it sends.
 func collectCommandFlags(dir string) ([]CommandFlags, error) {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, nil, 0)
+	pkgs, err := ParseDir(fset, dir, nil, 0)
 	if err != nil {
 		return nil, err
 	}

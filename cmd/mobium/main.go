@@ -67,7 +67,7 @@ func main() {
 		"Target device serial or UDID (default: the only running device — an Android one, when any is connected)")
 	root.PersistentFlags().StringVar(&backendName, "driver", "",
 		"Driver: uiautomator2 (default, Android), uiautomator (Android, installs nothing), "+
-			"wda (WebDriverAgent: iOS simulators and iPhones), or the name of a third-party driver "+
+			"wda (WebDriverAgent: iOS simulators and iPhones), macos (apps on this Mac), or the name of a third-party driver "+
 			"installed as mobium-driver-<name>")
 	root.PersistentFlags().BoolVar(&jsonOutput, "json", false, "Emit JSON instead of text")
 	root.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "Log what mobium is doing to stderr")

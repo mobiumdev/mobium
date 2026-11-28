@@ -652,6 +652,14 @@ func (h *Handlers) devices(ctx context.Context) (*ToolsCallResult, error) {
 			Model: p.Model, Runtime: "iOS " + p.OSVersion,
 		})
 	}
+	if state, ok := macState(); ok {
+		note := "this Mac, driven through Accessibility"
+		if state == "refused" {
+			note = "this Mac is not a virtual machine; set " + mobiumdriver.HostOptIn + "=1 to drive it"
+		}
+		lines = append(lines, fmt.Sprintf("%-38s %-10s (macos, %s)", macSerial, state, note))
+		view.Devices = append(view.Devices, DeviceView{ID: macSerial, Platform: "macos", State: state, Model: "Mac"})
+	}
 	view.Notes = notes
 
 	if len(lines) == 0 {
@@ -1372,6 +1380,15 @@ func dialogOver(dialog string, loc uitree.Locator, covered bool) error {
 		WithDetail("dialog", dialog)
 }
 
+// dialogName is what a dialog is called in a refusal: its label, or its first
+// words when it has none, as a Mac sheet does not.
+func dialogName(d *uitree.Node) string {
+	if d.Label != "" {
+		return d.Label
+	}
+	return strings.SplitN(uitree.DialogWords(d), "\n", 2)[0]
+}
+
 // screenOver refuses a target on a screen of the app that another screen is
 // in front of. There is no dialog to answer, so the remedy is what closes
 // the screen in front: one of its own controls, which map lists — or, for
@@ -1605,7 +1622,7 @@ func pickOne(loc uitree.Locator, tree *uitree.Tree) (*uitree.Node, error) {
 		// for: the tap lands on the dialog. iOS keeps the covered screen in
 		// the tree, so this is the only way a locator finds out.
 		if d := tree.Dialog(); d != nil && !matches[0].Within(d) {
-			return nil, dialogOver(d.Label, loc, true)
+			return nil, dialogOver(dialogName(d), loc, true)
 		}
 		// The keyboard is the same case one layer over: on iOS what it covers
 		// stays in the tree, marked not visible, and a locator resolved it —

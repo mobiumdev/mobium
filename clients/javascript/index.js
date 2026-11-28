@@ -237,8 +237,8 @@ function toElements(data) {
  * Connect and open the session on the device: the device-side server is started now and, given an app, it is launched and
  * in front when this resolves. End it with `quit()`.
  *
- * `platform` is "android" or "ios"; "ios" picks the wda driver, so none need
- * be named. `device`, `driver`, `binary` and `callTimeoutMs` are as for
+ * `platform` is "android", "ios" or "macos"; "ios" picks the wda driver and
+ * "macos" the macos driver, so none need be named. `device`, `driver`, `binary` and `callTimeoutMs` are as for
  * `connect()`. Nothing requires it — every call opens a session on first use —
  * but it puts the slow first start (installing UiAutomator2, building
  * WebDriverAgent on an iPhone) where it was asked for.

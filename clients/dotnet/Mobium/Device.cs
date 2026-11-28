@@ -1633,8 +1633,9 @@ namespace Mobium
         public DeviceBuilder Session(string name) { _session = name ?? ""; return this; }
 
         /// <summary>
-        /// The platform for <see cref="Start"/>: <c>android</c> or <c>ios</c>.
-        /// <c>ios</c> picks the wda driver, so none need be named.
+        /// The platform for <see cref="Start"/>: <c>android</c>, <c>ios</c> or
+        /// <c>macos</c>. <c>ios</c> picks the wda driver and <c>macos</c> the macos
+        /// driver, so none need be named.
         /// </summary>
         public DeviceBuilder Platform(string name) { _platform = name ?? ""; return this; }
 

@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-410 defects, 328 were found only by running against a real device. Eighteen
+417 defects, 335 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-two — 4, 5, 6, 14, 23,
@@ -8927,6 +8927,92 @@ speakers. The Linux and headless commands in `SETUP.md` passed
 `-no-snapshot-save`, which 186 there warns brings an old snapshot back; they
 pass `-no-snapshot-load` and `-no-audio`, as `mobium boot` does.
 
+### 411. The app in front of a Mac could not be asked for
+
+**Found by:** running `map` through the daemon in a macOS 26.6.2 virtual
+machine. `AXFocusedApplication` on the system-wide element failed with
+kAXErrorCannotComplete (-25204), in the daemon and in a fresh Swift script
+alike. `NSWorkspace`'s `frontmostApplication` answered, but only a process
+with a run loop keeps it current, and the daemon has none.
+
+**Fixed:** the app in front is the owner of the frontmost window in Quartz's
+window list, which is ordered front to back. Across six switches between
+three apps it agreed with `lsappinfo front` every time.
+
+### 412. ⌘A left Command held, and typing became shortcuts
+
+**Found by:** `fill` reading back an empty field in the virtual machine after
+it had worked. The system's modifier state showed Command down (flags
+0x20100000) with no key held. Select-all was one key event carrying the
+Command flag. The system took the flag as the key being held, and every
+character typed after it arrived as a shortcut. Releasing Command by its
+key-up made typing work again.
+
+**Fixed:** a modifier is pressed and released as a key of its own around the
+key it modifies, and typed text carries no modifier flags. `desktop.sh` fills
+twice in a row; the second fill fails while a modifier is held.
+
+### 413. A system alert over a Mac app was not in front
+
+**Found by:** typing lost while `map` listed the app's fields. An Automation
+prompt ("… wants access to control …") was up at window level 8, and the app
+in front was taken from level 0 only. The prompt held the keyboard.
+
+**Fixed:** the app in front owns the frontmost window below the Dock's level.
+Measured levels: an app's windows 0, a modal alert 8, the Dock 20,
+Notification Center 21, the menu bar 24, its status items 25. `map` then
+listed the prompt's buttons, and a tap on Don't Allow answered it. The prompt
+came from `osascript` in the test itself (Environment traps).
+
+### 414. A tap under a Mac sheet was swallowed and reported done
+
+**Found by:** Sign In tapped and "Signed out" still showing. SwiftUI's
+password AutoFill had put a "Passwords Is Locked" sheet over the window.
+AppKit reports a sheet inside its window, nested in a zero-size `AXSheet`,
+and keeps the rest of the window in the tree with real frames. A click
+elsewhere in the window is swallowed while the sheet is up. The hit test
+named the app's own window, so nothing refused the tap.
+
+**Fixed:** an `AXSheet` with a size is a dialog, as an iOS sheet is. A
+locator under it is refused, naming it. `map` lists only what is on it,
+`app_alert` reads it and presses its buttons by caption, and `app_dialogs`
+rules answer it. `desktop.sh` asserts the refused tap is not counted.
+
+### 415. A Mac field was found again by a path the AutoFill popup had moved
+
+**Found by:** `fill` focusing an element that was not the field. The driver
+found a mapped element again by its child indices. Focusing a password field
+adds an AutoFill window to the app's children, and losing focus removes it,
+so between the read and the action every index after it moved.
+
+**Fixed:** an element is found again by its role, its identifier and a point
+inside its frame.
+
+### 416. The first Mac screenshot put a prompt in front of the app
+
+**Found by:** `app_launch` timing out after a screenshot. `screencapture`, run
+by a process without Screen Recording permission, raised "mobium is
+requesting to bypass the system private window picker", which stayed in front
+of every app until answered.
+
+**Fixed:** the driver asks `CGPreflightScreenCaptureAccess`, which never
+prompts, and refuses the screenshot naming the setting to change.
+
+### 417. A Mac app that answered no accessibility mapped as an empty screen
+
+**Found by:** `desktop.sh` failing at its first step, 2 runs in 22. MobiumDesk's
+window was up and drawn, and every attribute of its application element,
+asked from the probe or from Mobium, failed with kAXErrorAPIDisabled
+(-25211). TextEdit answered at the same moment, and MobiumDesk answered
+again once relaunched. Why that launch did not answer is not known. `map`
+said "No actionable elements found", which reads as a screen with nothing
+on it.
+
+**Fixed:** the driver asks the application element for its role before
+reading the tree, and refuses with the AXError, naming the app and the
+remedy of relaunching it. The refusal has not yet been seen on a device: no
+run since has reproduced the launch.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.
@@ -9386,5 +9472,14 @@ its cause.
   `dialogs.sh` reports the step NOT CHECKED on that log line only, and
   fails on any other missing prompt. A real iPhone is not measured: its
   clipboard cannot be seeded from outside, and the step is skipped there.
+
+- **Overwriting a binary in place on macOS gets it killed.** Copying a new
+  `mobium` over the old file in a macOS virtual machine made the next launch
+  exit 137: the kernel's cached code signature no longer matched, and the
+  crash report said "Code Signature Invalid". Remove the file, then copy.
+- **`osascript` driving another app over SSH waits for a prompt nobody sees.**
+  "sshd-keygen-wrapper wants access to control TextEdit" came up on the
+  virtual machine's screen, `osascript` waited on it with no timeout, and the
+  prompt took the keyboard (413). `desktop.sh` sends no Apple Events.
 
 ---

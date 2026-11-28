@@ -142,10 +142,10 @@ def start(
 ) -> "Device":
     """Connect and open the session on the device.
 
-    platform: "android" or "ios"; "ios" picks wda, so the driver
-        need not be named.
+    platform: "android", "ios" or "macos"; "ios" picks wda and "macos"
+        picks macos, so the driver need not be named.
     device: serial or UDID, when more than one is running.
-    app: a package name (Android) or bundle id (iOS) to launch once the
+    app: a package name (Android) or bundle id (iOS, macOS) to launch once the
         session is up; start returns when it is in front.
     driver, binary, call_timeout, session: as for connect().
 

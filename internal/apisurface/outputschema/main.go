@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/mobiumdev/mobium/internal/apisurface"
 	"go/ast"
 	"go/format"
 	"go/importer"
@@ -40,7 +41,7 @@ func main() {
 	}
 	dir := filepath.Join(root, "internal", "agent")
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, func(fi os.FileInfo) bool {
+	pkgs, err := apisurface.ParseDir(fset, dir, func(fi os.FileInfo) bool {
 		return !strings.HasSuffix(fi.Name(), "_test.go") && fi.Name() != "outputschema_gen.go"
 	}, parser.ParseComments)
 	check(err)

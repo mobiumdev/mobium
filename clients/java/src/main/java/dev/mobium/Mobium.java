@@ -81,10 +81,11 @@ public final class Mobium implements AutoCloseable {
         private String session;
 
         /**
-         * The platform for {@link #start()}: {@code "android"} or {@code "ios"}.
-         * {@code "ios"} picks the wda driver, so none need be named.
+         * The platform for {@link #start()}: {@code "android"}, {@code "ios"} or
+         * {@code "macos"}. {@code "ios"} picks the wda driver and {@code "macos"}
+         * the macos driver, so none need be named.
          *
-         * @param name {@code "android"} or {@code "ios"}
+         * @param name {@code "android"}, {@code "ios"} or {@code "macos"}
          * @return this builder
          */
         public Builder platform(String name) { this.platform = name; return this; }

@@ -26,7 +26,7 @@ with start(platform="android", app="com.android.settings") as device:
 
 - Python 3.9 or later.
 - **The `mobium` binary**, on your `PATH` or named by `MOBIUM_BIN_PATH`. This
-  package is a client for it. Install it with Go 1.24+:
+  package is a client for it. Install it with Go 1.25+:
 
   ```sh
   go install github.com/mobiumdev/mobium/cmd/mobium@latest
