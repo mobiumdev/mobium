@@ -15,6 +15,9 @@
 #     and a tap lands on it;
 #   - an open menu's item resets the counter, a tap outside the menu is
 #     refused and not counted, and its title closes it (CHALLENGES 418);
+#   - a right-click opens Increment's context menu, a tap behind it is
+#     refused and not counted, its item adds ten, and escape closes it;
+#   - cmd+shift+r, the Probe menu's shortcut, resets the counter;
 #   - a screenshot is the window's PNG.
 #
 # The Mac MUST be a virtual machine, or MOBIUM_DESKTOP_HOST=1 must be set:
@@ -34,6 +37,12 @@ APP=dev.mobium.desk
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf "  %-10s ok — %s\n" "$1" "$2"; }
 count() { $M text | sed -n 's/^Count: //p'; }
+# want_count N MESSAGE waits for the app to show Count: N. An action returns
+# when it is sent, before SwiftUI redraws.
+want_count() {
+  $M wait "text=Count: $1" --timeout 5s >/dev/null || fail "$2 (Count is $(count), want $1):
+$($M map 2>&1)"
+}
 
 WORK="$CHECK_TMP"
 BUNDLE="$WORK/MobiumDesk.app"
@@ -72,7 +81,7 @@ before=$(count)
 [ -n "$before" ] || fail "no count to compare"
 $M tap testid=increment >/dev/null
 $M tap testid=increment >/dev/null
-[ "$(count)" = "$((before + 2))" ] || fail "two taps on Increment moved Count from $before to $(count)"
+want_count $((before + 2)) "two taps on Increment did not count"
 row "tap" "two taps, counted by the app"
 
 $M fill testid=username mobium >/dev/null || fail "fill username was not confirmed"
@@ -95,7 +104,7 @@ echo "$out" | grep -qF '"A sheet"' || fail "the refusal does not name the sheet:
 $M alert | grep -qF '"Dismiss"' || fail "app_alert does not list the sheet's Dismiss"
 $M alert --button Dismiss >/dev/null || fail "app_alert could not press Dismiss"
 $M alert | grep -qF "no dialog" || fail "the sheet is still up after Dismiss"
-[ "$(count)" = "$before" ] || fail "a refused tap moved Count from $before to $(count)"
+want_count "$before" "a refused tap moved Count"
 row "sheet" "a tap under it refused and not counted; app_alert read and answered it"
 
 before=$(count)
@@ -105,14 +114,15 @@ $M dialogs --when "A sheet" --press Dismiss >/dev/null
 out=$($M tap testid=increment) || fail "the rule did not clear the way: $out"
 $M dialogs --clear >/dev/null
 echo "$out" | grep -qF 'pressed "Dismiss"' || fail "the tap does not say the rule answered: $out"
-[ "$(count)" = "$((before + 1))" ] || fail "the tap after the rule moved Count from $before to $(count)"
+want_count $((before + 1)) "the tap after the rule did not count"
 row "rule" "a dialog rule answered the sheet on the way, and the tap counted"
 
 $M map | grep -qF "Row 35" && fail "Row 35 is in map before any scroll"
-$M scroll-to "text=Row 35" >/dev/null || fail "scroll-to did not bring Row 35 into view"
+out=$($M scroll-to "text=Row 35" 2>&1) || fail "scroll-to did not bring Row 35 into view: $out
+$($M map 2>&1)"
 $M map | grep -qF "Row 35 (button)" || fail "Row 35 is not in map after scroll-to"
 $M tap "text=Row 35" >/dev/null || fail "a tap on Row 35 was refused"
-$M scroll-to "text=Row 2" --direction up >/dev/null || fail "scroll-to up did not bring Row 2 back"
+out=$($M scroll-to "text=Row 2" --direction up 2>&1) || fail "scroll-to up did not bring Row 2 back: $out"
 $M map | grep -qF "Row 35" && fail "Row 35 is still in map after scrolling back up"
 row "scroll" "the wheel brought Row 35 in and Row 2 back, and a tap landed"
 
@@ -124,14 +134,32 @@ $M wait "label=Reset Counter" --timeout 5s >/dev/null || fail "the Probe menu di
 if out=$($M tap testid=increment 2>&1); then fail "a tap outside the open menu was not refused: $out"; fi
 echo "$out" | grep -qF '"Probe" menu is open' || fail "the refusal does not name the menu: $out"
 $M tap "label=Reset Counter" >/dev/null || fail "Reset Counter was refused"
-$M wait "text=Count: 0" --timeout 5s >/dev/null || fail "Reset Counter did not reset Count from $before"
+want_count 0 "Reset Counter did not reset Count from $before"
 $M tap label=Probe >/dev/null
 $M wait "label=Reset Counter" --timeout 5s >/dev/null || fail "the Probe menu did not open again"
 $M tap label=Probe >/dev/null
 $M wait "label=Reset Counter" --for hidden --timeout 5s >/dev/null || fail "the menu's title did not close it"
 $M tap testid=increment >/dev/null
-[ "$(count)" = 1 ] || fail "a tap after the menu closed moved Count to $(count), want 1"
+want_count 1 "a tap after the menu closed did not count"
 row "menu" "its item acted, a tap outside it refused, and its title closed it"
+
+before=$(count)
+$M tap testid=increment --button right >/dev/null || fail "the right-click was refused"
+$M wait "label=Add Ten" --timeout 5s >/dev/null || fail "the context menu did not open"
+if out=$($M tap testid=show-sheet 2>&1); then fail "a tap behind the context menu was not refused: $out"; fi
+echo "$out" | grep -qF "context menu is open" || fail "the refusal does not say a context menu is open: $out"
+$M tap "label=Add Ten" >/dev/null || fail "Add Ten was refused"
+want_count $((before + 10)) "Add Ten did not add ten to $before"
+$M tap testid=increment --button right >/dev/null
+$M wait "label=Add Ten" --timeout 5s >/dev/null || fail "the context menu did not open again"
+$M press escape >/dev/null || fail "escape was refused"
+$M wait "label=Add Ten" --for hidden --timeout 5s >/dev/null || fail "escape did not close the context menu"
+row "context" "a right-click opened it, a tap behind it refused, Add Ten counted, escape closed it"
+
+[ "$(count)" != 0 ] || fail "no count for the shortcut to reset"
+$M press cmd+shift+r >/dev/null || fail "cmd+shift+r was refused"
+want_count 0 "cmd+shift+r did not reset the counter"
+row "shortcut" "cmd+shift+r, the menu's shortcut, reset the counter"
 
 $M screenshot -o "$WORK/shot.png" >/dev/null || fail "screenshot was refused"
 file "$WORK/shot.png" | grep -q "PNG image data" || fail "the screenshot is not a PNG"

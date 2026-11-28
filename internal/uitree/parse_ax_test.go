@@ -198,3 +198,45 @@ func TestParseMacOpenMenu(t *testing.T) {
 		t.Error("a closed menu, with no size, was taken as open")
 	}
 }
+
+func TestParseMacContextMenu(t *testing.T) {
+	app := &AXElement{Role: "AXApplication", Enabled: true, Children: []*AXElement{
+		{Role: "AXWindow", Frame: []float64{62, 143, 900, 452}, Enabled: true, Children: []*AXElement{
+			{Role: "AXButton", Identifier: "increment", Title: "Increment", Frame: []float64{78, 319, 85, 24}, Enabled: true},
+		}},
+		{Role: "AXMenuBar", Frame: []float64{0, 0, 1024, 30}, Enabled: true},
+	}}
+	// As measured: the menu inside the window's hosting group, with a
+	// disabled, untitled item at its one item's frame.
+	app.Children[0].Children = append(app.Children[0].Children, &AXElement{Role: "AXGroup",
+		Frame: []float64{62, 143, 900, 452}, Enabled: true, Children: []*AXElement{
+			{Role: "AXMenu", Frame: []float64{121, 359, 84, 34}, Enabled: true, Children: []*AXElement{
+				{Role: "AXMenuItem", Identifier: "add-ten", Title: "Add Ten", Frame: []float64{121, 364, 84, 24}, Enabled: true},
+				{Role: "AXMenuItem", Frame: []float64{121, 364, 84, 24}},
+			}},
+		}})
+	tree := ParseMac(app, "dev.mobium.desk", 1, Rect{X2: 1024, Y2: 768})
+	m := tree.OpenMenu()
+	if m == nil || m.Parent.Class == "AXMenuBarItem" {
+		t.Fatalf("OpenMenu() = %+v, want the context menu", m)
+	}
+	var add, inc *Node
+	tree.Walk(func(n *Node) bool {
+		switch n.Label {
+		case "Add Ten":
+			add = n
+		case "Increment":
+			inc = n
+		}
+		return true
+	})
+	if !Actionable(add) {
+		t.Error("the context menu's item was not actionable")
+	}
+	if a := tree.AimAt(add); a.Blocker != nil || a.Over != nil {
+		t.Errorf("Add Ten is aimed at with %+v: a separator takes no click", a)
+	}
+	if Actionable(inc) {
+		t.Error("Increment is behind an open context menu and was actionable")
+	}
+}

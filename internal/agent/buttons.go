@@ -24,12 +24,30 @@ func (h *Handlers) press(ctx context.Context, args map[string]interface{}) (*Too
 }
 
 func (h *Handlers) pressOn(ctx context.Context, s *session, args map[string]interface{}) (*ToolsCallResult, error) {
+	if keys := strings.TrimSpace(stringArg(args, "keys")); keys != "" {
+		if stringArg(args, "button") != "" {
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "give button or keys, not both")
+		}
+		k, ok := mobiumdriver.ParseKeys(keys)
+		if !ok {
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a key: a named key (%s) or one "+
+				"character, after modifiers joined by + (cmd, shift, option, ctrl), such as cmd+shift+r",
+				keys, mobiumdriver.KeyNames())
+		}
+		return h.pressKeys(ctx, s, k, args)
+	}
+	button := strings.ToLower(strings.TrimSpace(stringArg(args, "button")))
+	if _, isKeys := s.driver.(mobiumdriver.Keys); isKeys && button != "" && !isButtonName(button) {
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%q is neither a button nor a key: a key is a "+
+			"named key (%s) or one character, after modifiers joined by + (cmd, shift, option, ctrl)",
+			button, mobiumdriver.KeyNames()).
+			WithRemedy("app_press with keys, such as escape or cmd+shift+r")
+	}
 	ctrl, ok := mobiumdriver.AsButtons(s.driver)
 	if !ok {
 		return nil, cannot(s, mobiumdriver.CapButtons, "press hardware buttons")
 	}
 
-	button := strings.ToLower(strings.TrimSpace(stringArg(args, "button")))
 	if button == "" {
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "app_press needs a button — this device has %s",
 			mobiumdriver.ButtonNames(ctrl.SupportedButtons()))
@@ -47,8 +65,12 @@ func (h *Handlers) pressOn(ctx context.Context, s *session, args map[string]inte
 		}
 	}
 	if !known {
-		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "there is no %q button — mobium knows %s",
+		err := mobiumerr.New(mobiumerr.InvalidArgument, "there is no %q button — mobium knows %s",
 			button, mobiumdriver.ButtonNames(mobiumdriver.AllButtons()))
+		if _, isKey := mobiumdriver.ParseKeys(button); isKey {
+			err = err.WithRemedy("it is a key: give it as keys, which a Mac presses")
+		}
+		return nil, err
 	}
 
 	// Home and back have outcomes worth checking. Home brings the launcher
@@ -291,4 +313,44 @@ type LockView struct {
 	Locked   bool   `json:"locked"`
 	Previous *bool  `json:"previous,omitempty"`
 	Device   string `json:"device"`
+}
+
+// pressKeys is app_press for a key or a chord, on a device with a keyboard.
+// It is sent, not confirmed: a shortcut's effect is the app's own.
+func (h *Handlers) pressKeys(ctx context.Context, s *session, k mobiumdriver.KeyCombo, args map[string]interface{}) (*ToolsCallResult, error) {
+	if boolArg(args, "gesture") {
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "only back has a gesture; press %s without one", k)
+	}
+	kd, ok := s.driver.(mobiumdriver.Keys)
+	if !ok {
+		return nil, mobiumerr.New(mobiumerr.Unsupported, "%q is a key, and only a Mac has a keyboard Mobium "+
+			"presses keys on", k.String()).
+			WithRemedy("app_type to type text, or app_press with a button this device has")
+	}
+	if err := kd.PressKeys(ctx, k); err != nil {
+		return nil, err
+	}
+	delete(h.refs, s.dev.Serial)
+	return Result("pressed "+k.String(), PressView{Button: k.String(), Device: s.dev.Serial}), nil
+}
+
+func isButtonName(s string) bool {
+	for _, b := range mobiumdriver.AllButtons() {
+		if b == s {
+			return true
+		}
+	}
+	return false
+}
+
+// PressIsKeys reports whether what a person typed after `press` is keys
+// rather than a button. A name that is both, home, is the button.
+func PressIsKeys(arg string) bool {
+	for _, b := range mobiumdriver.AllButtons() {
+		if strings.EqualFold(b, strings.TrimSpace(arg)) {
+			return false
+		}
+	}
+	_, ok := mobiumdriver.ParseKeys(arg)
+	return ok
 }

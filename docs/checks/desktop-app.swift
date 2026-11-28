@@ -1,5 +1,5 @@
 // MobiumDesk: the macOS app desktop.sh drives. A login (mobium / hunter2),
-// a counter, a sheet, a 40-row list and a menu command. desktop.sh builds it
+// a counter with a context menu, a sheet, a 40-row list and a menu command. desktop.sh builds it
 // with swiftc; it needs no Xcode project.
 import SwiftUI
 
@@ -36,6 +36,9 @@ struct Root: View {
             Button("Show Sheet") { showSheet = true }.accessibilityIdentifier("show-sheet")
             HStack {
                 Button("Increment") { count += 1 }.accessibilityIdentifier("increment")
+                    .contextMenu {
+                        Button("Add Ten") { count += 10 }.accessibilityIdentifier("add-ten")
+                    }
                 Text("Count: \(count)").accessibilityIdentifier("count")
             }
             List(1...40, id: \.self) { i in

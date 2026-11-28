@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -282,8 +283,12 @@ func (d *darwinMac) lock() error {
 }
 
 // pool runs f inside an autorelease pool: the daemon has no run loop to
-// drain one, and every Objective-C call below autoreleases.
+// drain one, and every Objective-C call below autoreleases. A pool belongs
+// to the thread that made it, and Go may move a goroutine between threads:
+// a pool drained on another thread crashed the daemon (CHALLENGES 419).
 func pool(f func()) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	p := objc.ID(objc.GetClass("NSAutoreleasePool")).Send(objc.RegisterName("new"))
 	defer p.Send(objc.RegisterName("drain"))
 	f()
@@ -426,6 +431,24 @@ var macModifiers = []struct {
 // releases the modifiers. A key event that only carries a modifier's flag
 // leaves the system holding that modifier: Command stayed down after ⌘A,
 // and every letter typed after it arrived as a shortcut.
+// RightClick sends a secondary click at a point.
+func (d *darwinMac) RightClick(x, y float64) error {
+	if err := d.lock(); err != nil {
+		return err
+	}
+	defer d.mu.Unlock()
+	p := cgPoint{x, y}
+	d.post(d.cgEventCreateMouseEvent(0, 5, p, 0)) // mouseMoved
+	time.Sleep(30 * time.Millisecond)
+	for _, t := range []uint32{3, 4} { // rightMouseDown, rightMouseUp
+		ev := d.cgEventCreateMouseEvent(0, t, p, 1) // kCGMouseButtonRight
+		d.cgEventSetIntegerValueField(ev, 1, 1)
+		d.post(ev)
+		time.Sleep(50 * time.Millisecond)
+	}
+	return nil
+}
+
 // Wheel moves the pointer to the point, then scrolls by pixels in steps.
 func (d *darwinMac) Wheel(x, y, dx, dy float64, dur time.Duration) error {
 	if err := d.lock(); err != nil {

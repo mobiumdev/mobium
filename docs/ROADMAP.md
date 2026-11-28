@@ -12,9 +12,10 @@ this is what is not.
   1. ~~Scrolling and `scroll-to`.~~ Done 2026-11-27: a swipe is the scroll
      wheel at its start point, and `scroll-to` reaches a row out of view
      both ways.
-  2. Menus. ~~The menu bar's menus~~ done 2026-11-27 (CHALLENGES 418).
-     Left: a context menu, right-click, hover and keyboard shortcuts, which
-     need vocabulary `app_press` and `app_tap` do not have yet.
+  2. ~~Menus~~ done 2026-11-27: the menu bar's menus (CHALLENGES 418), a
+     context menu by `tap --button right`, and keys and shortcuts by
+     `press` (`escape`, `cmd+shift+r`). Left: hover. Recording as code
+     writes neither a right-click nor several fingers yet: it emits a tap.
   3. Electron apps, through the CDP path WebViews use: launch with a
      debugging port, read over CDP, click natively.
   4. A third-party native app and a third-party Electron app.
@@ -23,9 +24,8 @@ this is what is not.
   7. Windows, through UI Automation, on the Windows laptop and the ARM VM.
   Unexplained, each seen and not reproduced: in the probe before the driver,
   the first three clicks of a session landed nowhere (15 later clicks all
-  did); a launch of MobiumDesk answered no accessibility (417, twice); and the
-  daemon closed a connection without answering, twice, not reproduced in
-  five restarts under a foreground daemon or three redeploys.
+  did); and a launch of MobiumDesk answered no accessibility (417, twice).
+  The daemon closing a connection without answering was a crash, 419.
 
 - **Found reviewing the docs evaluation's golden set** (written down
   2026-10-12, read from the code, not yet run on a device):

@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-418 defects, 336 were found only by running against a real device. Eighteen
+419 defects, 337 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-two — 4, 5, 6, 14, 23,
@@ -9028,6 +9028,21 @@ which closes it. Not a point outside it, as on iOS: on a desktop that point
 may lie over another app's window, where a click is refused. A closed menu
 stays in the tree about 0.4 seconds while it animates shut. `desktop.sh`
 asserts the refused tap is not counted.
+
+### 419. An autorelease pool drained on another thread crashed the daemon
+
+**Found by:** `desktop.sh` failing about one run in five, at a different step
+each time, often with "daemon closed the connection without responding".
+The daemon's standard error is thrown away when the CLI starts it, so a
+debugging build sent it to a file. The next failure left a SIGSEGV
+(address 0x10) in the driver's autorelease pool, draining it inside
+`bundleOf`. An autorelease pool belongs to the thread that made it, and Go
+may move a goroutine to another thread between two calls. The two daemon
+drops in 411's work, put down as unexplained, are explained by this.
+
+**Fixed:** the goroutine is held to its thread for the pool's life.
+`desktop.sh` then passed 15 runs in 15 with the daemon's standard error
+logged, and nothing was logged. Before the fix it failed 4 runs in 10.
 
 ## Findings that were not defects
 

@@ -184,6 +184,10 @@ func toolSchema(name string) (map[string]interface{}, bool) {
 // called "up". They have no shorthand, as before they took a target.
 var targetNeedsMore = map[string]bool{"app_swipe": true}
 
+// shorthandArg names the main argument where the schema cannot: press takes a
+// button or a Mac's keys, neither required, and {"press": "back"} is a button.
+var shorthandArg = map[string]string{"app_press": "button"}
+
 // mainArgument is what a string in the shorthand fills: target when the tool
 // has one, else its one required string, else its only argument — read from
 // the schema, so a tool added later needs nothing here. A tool with no single
@@ -199,6 +203,9 @@ func mainArgument(tool string, schema map[string]interface{}) (string, error) {
 	sort.Strings(own)
 	if _, ok := props["target"]; ok && !targetNeedsMore[tool] {
 		return "target", nil
+	}
+	if name, ok := shorthandArg[tool]; ok {
+		return name, nil
 	}
 	var strs []string
 	if req, ok := schema["required"].([]interface{}); ok {

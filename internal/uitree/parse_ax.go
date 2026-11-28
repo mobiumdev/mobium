@@ -57,8 +57,8 @@ func ParseMac(app *AXElement, bundle string, scale float64, screen Rect) *Tree {
 		n := macNodeFrom(app, root, 0, bundle, scale, screen, screen)
 		root.Children = []*Node{n}
 	}
-	if tree.OpenMenu() != nil {
-		hideOutsideMenuBar(root)
+	if m := tree.OpenMenu(); m != nil {
+		hideOutsideMenuBar(root, m)
 	}
 	return tree
 }
@@ -87,16 +87,17 @@ func InMenuBar(n *Node) bool {
 }
 
 // hideOutsideMenuBar hides what an open menu makes unreachable: a click
-// outside the menu bar only closes the menu (CHALLENGES 418).
-func hideOutsideMenuBar(n *Node) {
-	if n.Class == "AXMenuBar" {
+// outside it and the menu bar only closes it (CHALLENGES 418). A context
+// menu is open outside the menu bar.
+func hideOutsideMenuBar(n, open *Node) {
+	if n.Class == "AXMenuBar" || n == open {
 		return
 	}
-	if n.Class != "hierarchy" && n.Class != "AXApplication" {
+	if n.Class != "hierarchy" && n.Class != "AXApplication" && !open.Within(n) {
 		n.Displayed = false
 	}
 	for _, c := range n.Children {
-		hideOutsideMenuBar(c)
+		hideOutsideMenuBar(c, open)
 	}
 }
 
@@ -160,6 +161,10 @@ func macNodeFrom(e *AXElement, parent *Node, sibling int, bundle string, scale f
 	if n.Text != "" && n.Text == e.Placeholder {
 		n.ShowingHint = true
 	}
+	// A disabled menu item with no title is a separator, shown as nothing.
+	// SwiftUI's context menu put one at its item's frame, and map called the
+	// item covered by it.
+	separator := e.Role == "AXMenuItem" && e.Title == "" && !e.Enabled
 	// An element with no frame, the application itself, is as shown as its
 	// parent. What a hidden element holds is hidden too.
 	n.Displayed = parent.Displayed
@@ -168,7 +173,7 @@ func macNodeFrom(e *AXElement, parent *Node, sibling int, bundle string, scale f
 		var on bool
 		n.Bounds, on = macBounds(e.Frame, scale, screen)
 		x, y := n.Bounds.Center()
-		n.Displayed = n.Displayed && on && contains(clip, x, y)
+		n.Displayed = n.Displayed && on && contains(clip, x, y) && !separator
 	}
 	switch {
 	case e.Role == "AXSheet" && !n.Bounds.Empty():
@@ -179,6 +184,9 @@ func macNodeFrom(e *AXElement, parent *Node, sibling int, bundle string, scale f
 	}
 	// A scroll bar's arrows and pages are driven by scrolling, not by name.
 	if e.Role == "AXScrollBar" || parent.Class == "AXScrollBar" {
+		n.Clickable = false
+	}
+	if separator {
 		n.Clickable = false
 	}
 	for i, c := range e.Children {
