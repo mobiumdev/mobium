@@ -6,6 +6,25 @@ this is what is not.
 
 ## Next
 
+- **Desktop apps.** The `macos` driver drives a SwiftUI app in a macOS
+  virtual machine since 2026-11-27 (`desktop.sh`, CHALLENGES 411–417). In
+  order, what is left:
+  1. Scrolling and `scroll-to`. A row out of view is hidden and cannot yet
+     be brought into view.
+  2. Menus: the menu bar's items are mapped, but an open menu has not been
+     driven, nor a context menu, right-click, hover or a shortcut.
+  3. Electron apps, through the CDP path WebViews use: launch with a
+     debugging port, read over CDP, click natively.
+  4. A third-party native app and a third-party Electron app.
+  5. Gestures: drag, double click, scroll wheel. Refused until built.
+  6. `doctor` naming the Accessibility and Screen Recording grants.
+  7. Windows, through UI Automation, on the Windows laptop and the ARM VM.
+  Unexplained, each seen and not reproduced: in the probe before the driver,
+  the first three clicks of a session landed nowhere (15 later clicks all
+  did); a launch of MobiumDesk answered no accessibility (417, twice); and the
+  daemon closed a connection without answering, twice, not reproduced in
+  five restarts under a foreground daemon or three redeploys.
+
 - **Found reviewing the docs evaluation's golden set** (written down
   2026-10-12, read from the code, not yet run on a device):
   1. ~~**On an Apple TV, a dialog of three or more buttons named a remedy

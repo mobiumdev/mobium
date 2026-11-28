@@ -218,7 +218,7 @@ func Collect(root string) (*Surface, error) {
 // the tool it dispatches.
 func collectCLI(dir string) (map[string]string, ExtraCommands, int, error) {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, nil, 0)
+	pkgs, err := ParseDir(fset, dir, nil, 0)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -327,7 +327,7 @@ func collectTopLevel(path string) (int, error) {
 // collectHidden names the commands registered but not shown in help.
 func collectHidden(dir string) ([]string, error) {
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, nil, 0)
+	pkgs, err := ParseDir(fset, dir, nil, 0)
 	if err != nil {
 		return nil, err
 	}

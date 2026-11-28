@@ -62,7 +62,7 @@ On macOS, download with `curl`, not a browser: the binaries are not
 notarized, and macOS blocks one a browser saved.
 [SETUP.md](../SETUP.md#installing-a-release) has that in full, and Windows.
 
-Or install it with **Go 1.24 or later** ([go.dev/dl](https://go.dev/dl/)):
+Or install it with **Go 1.25 or later** ([go.dev/dl](https://go.dev/dl/)):
 
 ```sh
 go install github.com/mobiumdev/mobium/cmd/mobium@latest

@@ -194,8 +194,7 @@ starting point, not a complete inventory.
 A named pipe through `github.com/Microsoft/go-winio`, as Vibium does it. It
 adds the project's second and third dependencies after `gorilla/websocket`:
 go-winio and `golang.org/x/sys`, both pure Go, so the single-binary property
-survives. `x/sys` is held at v0.41.0, the last release that asks for Go 1.24;
-anything newer raises the module's `go` line.
+survives. `x/sys` is at v0.41.0.
 
 Three things differ from the sketch this document used to carry:
 
@@ -368,7 +367,7 @@ emulator, so it is not a substitute.
 
 ```powershell
 winget install GoLang.Go Git.Git
-go version                      # needs 1.24+
+go version                      # needs 1.25+
 ```
 
 ### 2. Android

@@ -149,10 +149,15 @@ kill_matching() {
 check_platform() {
   case "$2" in
     ????????-????????????????|*-*-*-*-*) _check_kind=ios ;;
+    macos) _check_kind=macos ;;
     *) _check_kind=android ;;
   esac
   [ "$_check_kind" = "$1" ] && return 0
-  if [ "$1" = ios ]; then _check_want="an iOS device"; else _check_want="an Android device"; fi
+  case "$1" in
+    ios) _check_want="an iOS device" ;;
+    macos) _check_want="this Mac (macos)" ;;
+    *) _check_want="an Android device" ;;
+  esac
   echo "$(basename "$0") is for $_check_want, and $2 is not one" >&2
   exit 2
 }

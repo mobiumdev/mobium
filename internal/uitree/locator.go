@@ -419,6 +419,10 @@ func hasNamedRole(n *Node, role string, clickableFallback bool) bool {
 		return true
 	}
 
+	if IsMac(n) {
+		return macHasRole(n, role)
+	}
+
 	if IsIOS(n) {
 		// iOS types are exact, not a hierarchy of subclasses, so the type
 		// name after the prefix is compared directly. No clickable-fallback

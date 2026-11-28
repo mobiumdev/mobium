@@ -181,9 +181,9 @@ export interface ConnectOptions {
 }
 
 export interface StartOptions extends ConnectOptions {
-  /** `"android"` or `"ios"`; `"ios"` picks the wda driver. */
-  platform?: 'android' | 'ios'
-  /** A package name (Android) or bundle id (iOS) to launch fresh once the session is up. */
+  /** `"android"`, `"ios"` or `"macos"`; `"ios"` picks the wda driver and `"macos"` the macos driver. */
+  platform?: 'android' | 'ios' | 'macos'
+  /** A package name (Android) or bundle id (iOS, macOS) to launch fresh once the session is up. */
   app?: string
 }
 
