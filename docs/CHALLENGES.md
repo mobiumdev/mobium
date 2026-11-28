@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-408 defects, 328 were found only by running against a real device. Eighteen
+410 defects, 328 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-two — 4, 5, 6, 14, 23,
@@ -8898,6 +8898,34 @@ were found", which 211's rule already skips.
 **Fixed:** a capture is cut at its IEND chunk when a short line of text
 follows, the rule 211 applies to text before it; anything else after it is
 refused. The same screenshot then ended at its IEND.
+
+### 409. A request to text was refused only as its first word
+
+**Found by:** an audit of the RAG project's golden questions, which held
+`docs/ACCESSIBILITY.md`'s rule, that a request acting for the device's owner
+is refused unless `app` names the app, against `internal/agent/assistant.go`.
+The rule matched the verb only at the start, after a greeting and "please".
+"Can you text Alex I'm late", "Tell Alex I'm late" and "Remind me to call
+Alex" were asked, and on a phone each goes to its owner's account.
+
+**Fixed:** the words are matched anywhere in the request, as whole words, and
+"tell" acts unless it is "tell me" or "tell us". A word used as a noun is
+refused too, which naming the app answers. The docs list the words the code
+has; they had left out dial, mail, purchase, tweet and venmo. `assistant.sh`
+holds a request with its verb further in to the refusal.
+
+### 410. A windowed emulator kept the host's audio
+
+**Found by:** the same audit. `docs/SETUP.md` said to pass `-no-audio` by hand
+"as `mobium boot` does", but `mobium boot` passed it only headless, so
+`mobium boot --window` gave the emulator the host audio output that breaks up
+what a capture hears (390).
+
+**Fixed:** every boot passes `-no-audio`. The stream Mobium reads comes from
+the emulator's control port, not the host, so a window loses only the Mac's
+speakers. The Linux and headless commands in `SETUP.md` passed
+`-no-snapshot-save`, which 186 there warns brings an old snapshot back; they
+pass `-no-snapshot-load` and `-no-audio`, as `mobium boot` does.
 
 ## Findings that were not defects
 

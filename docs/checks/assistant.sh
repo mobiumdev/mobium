@@ -10,8 +10,8 @@
 #     "Open MobiumApp" on an iPhone, with --app naming it, answers reached;
 #   - the same request naming another app answers not reached — the app in
 #     front once the panel closes is never taken for the assistant's doing;
-#   - a request that acts for the owner ("Text …") is refused without --app,
-#     before anything is asked;
+#   - a request that acts for the owner ("Text …", "Can you text …") is
+#     refused without --app, before anything is asked;
 #   - a simulator is refused: its Siri answers nothing (CHALLENGES 351).
 #
 # Each request goes to the account the assistant is signed in to, and Gemini
@@ -49,6 +49,9 @@ esac
 out=$($M assistant "Text Mom that I am late" 2>&1) && fail "a request to text was sent without --app: $out"
 echo "$out" | grep -q "on the device owner's behalf" || fail "the refusal did not say why: $out"
 row "refused" "a request to text, with no app named"
+out=$($M assistant "Can you text Mom that I am late" 2>&1) && fail "a request to text, not as its first word, was sent without --app: $out"
+echo "$out" | grep -q "on the device owner's behalf" || fail "the refusal did not say why: $out"
+row "refused" "a request to text further in, with no app named"
 
 if [ "$KIND" = phone ]; then
   REQ="Open MobiumApp"; APP=dev.mobium.mobiumapp; START=com.apple.Preferences

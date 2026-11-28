@@ -112,16 +112,22 @@ func (v *AssistantView) text() string {
 	return b.String()
 }
 
-// sideEffects are requests that act for the device's owner: placing a
-// call, sending something, paying. Matched as the request's first verb,
-// after a greeting.
-var sideEffects = regexp.MustCompile(`(?i)^(?:(?:hey|ok|okay)\s+(?:google|siri|gemini)[,\s]*)?(?:please\s+)?` +
-	`(call|dial|text|message|send|email|mail|text|pay|buy|order|purchase|book|post|tweet|share|delete|transfer|venmo)\b`)
+// sideEffects are words that act for the device's owner: placing a call,
+// sending something, paying, telling someone. Matched anywhere in the
+// request as a whole word, not only as its first: "Can you text Alex" and
+// "Remind me to call Alex" act as much as "Text Alex". A word used as a noun,
+// "what does this text say", is refused too; naming the app answers it.
+var sideEffects = regexp.MustCompile(`(?i)\b(call|dial|text|message|send|email|mail|pay|buy|order|purchase|book|post|tweet|share|delete|transfer|venmo|tell\s+\w+)\b`)
 
-// actsForSomeone names the verb when request acts for the owner, or "".
+// actsForSomeone names the word when request acts for the owner, or "".
+// "Tell me" and "tell us" ask, and are skipped; "tell Alex" acts.
 func actsForSomeone(request string) string {
-	if m := sideEffects.FindStringSubmatch(strings.TrimSpace(request)); m != nil {
-		return strings.ToLower(m[1])
+	for _, m := range sideEffects.FindAllStringSubmatch(request, -1) {
+		w := strings.Fields(strings.ToLower(m[1]))
+		if w[0] == "tell" && (w[1] == "me" || w[1] == "us") {
+			continue
+		}
+		return w[0]
 	}
 	return ""
 }

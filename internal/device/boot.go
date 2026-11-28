@@ -115,6 +115,18 @@ type Booted struct {
 	Note string `json:"note,omitempty"`
 }
 
+// emulatorArgs cold-boots avd with no host audio, headless unless window.
+// -no-audio goes on a window too: the host's audio output breaks up what a
+// capture hears (CHALLENGES 390), and the stream Mobium reads is not the
+// host's, so a window loses only the Mac's speakers.
+func emulatorArgs(avd string, window bool) []string {
+	args := []string{"-avd", avd, "-no-snapshot-load", "-no-boot-anim", "-no-audio"}
+	if !window {
+		args = append(args, "-no-window")
+	}
+	return args
+}
+
 // BootEmulator starts the AVD named avd and waits until Android has booted:
 // adb sees it and sys.boot_completed is 1. It cold-boots: the quick-boot
 // snapshot has brought back an app days older than the one installed
@@ -139,10 +151,7 @@ func BootEmulator(ctx context.Context, avd string, window bool, log string) (Boo
 			before[d.Serial] = true
 		}
 	}
-	args := []string{"-avd", avd, "-no-snapshot-load", "-no-boot-anim"}
-	if !window {
-		args = append(args, "-no-window", "-no-audio")
-	}
+	args := emulatorArgs(avd, window)
 	if err := os.MkdirAll(filepath.Dir(log), 0o755); err != nil {
 		return Booted{}, err
 	}
