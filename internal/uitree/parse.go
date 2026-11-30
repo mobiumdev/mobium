@@ -161,6 +161,10 @@ type Tree struct {
 	// windowed display and take touches with it: a car's top and bottom bars.
 	// They are never the app in front (CHALLENGES 394).
 	SystemBars []string
+	// StatusBar is the status bar's height in pixels on a phone, or 0 when the
+	// device did not say. An app not drawn edge to edge has its window start
+	// below it, and that window is no dialog (CHALLENGES 428).
+	StatusBar int
 	// KeyboardPackage is the package of the input method, whose window covers the
 	// app beneath it but is not mapped, as a phone's hierarchy never holds it.
 	KeyboardPackage string

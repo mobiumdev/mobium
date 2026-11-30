@@ -806,6 +806,16 @@ func (t *Tree) wearAlert() *Node {
 func encloses(outer, inner Rect) bool {
 	return outer.X1 <= inner.X1 && outer.Y1 <= inner.Y1 && outer.X2 >= inner.X2 && outer.Y2 >= inner.Y2
 }
+
+// belowStatusBar reports whether b is an app's window laid out below the
+// status bar: as wide as the screen, from the status bar's bottom to the
+// screen's (CHALLENGES 428).
+func (t *Tree) belowStatusBar(b Rect) bool {
+	s := t.Screen
+	return t.StatusBar > 0 && b.X1 <= s.X1 && b.X2 >= s.X2 &&
+		b.Y1 > s.Y1 && b.Y1 <= s.Y1+t.StatusBar && b.Y2 >= s.Y2
+}
+
 func (t *Tree) floatingWindow() *Node {
 	if t.Screen.Empty() || t.Root == nil {
 		return nil
@@ -819,7 +829,7 @@ func (t *Tree) floatingWindow() *Node {
 		}
 		// Covers, not equals: a device can report the display without its
 		// navigation bar, 1080x2201, under an app window of 1080x2400.
-		if !encloses(w.Bounds, t.Screen) {
+		if !encloses(w.Bounds, t.Screen) && !t.belowStatusBar(w.Bounds) {
 			return w
 		}
 		return nil

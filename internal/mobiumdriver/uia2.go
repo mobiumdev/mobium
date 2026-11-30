@@ -57,6 +57,11 @@ type UIA2 struct {
 	// uitree.KeyboardPackage.
 	bars     []string
 	keyboard string
+	// statusBar is the status bar's height for the rotation in statusBarRot,
+	// read once per session and rotation (uitree.Tree.StatusBar).
+	statusBar    int
+	statusBarRot int
+	statusBarSet bool
 }
 
 // carSystemBars is the package that draws a car's top and bottom bars, on
@@ -144,6 +149,7 @@ func (u *UIA2) Start(ctx context.Context, progress func(string)) error {
 	}
 	u.windowed = horizon || car
 	u.bars, u.keyboard = nil, ""
+	u.statusBarSet = false
 	if car {
 		u.bars, u.keyboard = carSystemBars, u.adb.InputMethodPackage(ctx)
 	}
@@ -334,8 +340,25 @@ func (u *UIA2) Snapshot(ctx context.Context) (*uitree.Tree, error) {
 	if u.windowed {
 		tree.MarkWindows()
 		tree.SystemBars, tree.KeyboardPackage = u.bars, u.keyboard
+	} else {
+		tree.StatusBar = u.statusBarHeight(ctx, tree.Rotation)
 	}
 	return hideTree(tree, u.phone.is(ctx, u.adb), androidPrivate, false), nil
+}
+
+// statusBarHeight is the status bar's height for rotation, or 0 when the
+// server does not say. A failed read is kept too, so it costs one request.
+func (u *UIA2) statusBarHeight(ctx context.Context, rotation int) int {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if !u.statusBarSet || u.statusBarRot != rotation {
+		h, err := u.w3c.statusBarHeight(ctx)
+		if err != nil {
+			h = 0
+		}
+		u.statusBar, u.statusBarRot, u.statusBarSet = h, rotation, true
+	}
+	return u.statusBar
 }
 
 // Source is the hierarchy as the UiAutomator2 server sent it, in pixels.

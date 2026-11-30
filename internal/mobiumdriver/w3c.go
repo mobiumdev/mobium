@@ -482,6 +482,20 @@ func (c *w3cClient) setClipboard(ctx context.Context, text string) error {
 	return c.do(ctx, http.MethodPost, c.sessionPath("/appium/device/set_clipboard"), body, nil)
 }
 
+// statusBarHeight is the status bar's height in pixels, as the UiAutomator2
+// server reports it.
+func (c *w3cClient) statusBarHeight(ctx context.Context) (int, error) {
+	var resp struct {
+		Value struct {
+			StatusBar float64 `json:"statusBar"`
+		} `json:"value"`
+	}
+	if err := c.do(ctx, http.MethodGet, c.sessionPath("/appium/device/system_bars"), nil, &resp); err != nil {
+		return 0, err
+	}
+	return int(resp.Value.StatusBar), nil
+}
+
 func (c *w3cClient) findElement(ctx context.Context, strategy, selector string) (string, error) {
 	var resp struct {
 		Value map[string]string `json:"value"`
