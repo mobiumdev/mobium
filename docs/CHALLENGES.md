@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-436 defects, 344 were found only by running against a real device. Twenty-one
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434 and 436 — were met while
+437 defects, 344 were found only by running against a real device. Twenty-two
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436 and 437 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9359,6 +9359,20 @@ cannot say before the link opens and keeps the wait. Measured on the
 emulator: the bug link 3.1 s to 1.3 s; the reset 1.3 s to 0.55–1.1 s, the
 empty cart on screen at the answer 8 of 8; a web link still waited for
 Chrome and named it.
+
+### 437. A link nothing opens failed in the platform's words, with no remedy
+
+**Found by:** the same timing work as 436, trying a link with an unknown
+scheme. `open nosuchapp://x` failed, as it should, but on the Android 17
+emulator as adb's "Error: Activity not started, unable to resolve Intent
+{ … }" and on the iOS 27 simulator as four lines of simctl ending
+"LSApplicationWorkspaceErrorDomain error 115", neither with a code an agent
+could act on nor a remedy.
+
+**Fixed:** both are read as what they are, and refused alike as
+`invalid_argument`: "no app on the device opens nosuchapp://x", with a
+remedy to check the scheme or install the app that handles it. Measured on
+both devices.
 
 ## Findings that were not defects
 
