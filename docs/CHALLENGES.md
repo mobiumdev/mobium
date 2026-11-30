@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-434 defects, 343 were found only by running against a real device. Twenty
+435 defects, 344 were found only by running against a real device. Twenty
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430 and 434 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9313,6 +9313,31 @@ is refused. Measured on the emulator: `https://` resolved to Chrome,
 iOS and the other drivers cannot say before the link opens, so every link
 is refused under a list there. `app-list.sh` passed on the emulator and the
 iOS 27 simulator, and failed with the binary from main.
+
+### 435. A locator built from what map shows found nothing on a Compose button
+
+**Found by:** writing one test for Morpho Market on both platforms. On the
+Android 17 emulator, map lists the cart's Checkout as `Checkout (button)`,
+yet `text="Checkout",role=button` found nothing, and so did
+`label="Checkout",role=button`; on the iOS 27 simulator both found it. A
+Compose button carries no words: they are a child TextView's, and map names
+the button by them. The text node matched the words and not the role, the
+button the role and not the words. And `label=+`, the cart's two plus
+buttons, was told the screen may have changed and to map again, which
+changed nothing: the words were their text, but `text="+"` matched two, and
+the hint naming the locator that works was given only for exactly one.
+
+**Fixed:** a `text=` locator with a role finds the control its words name —
+the nearest actionable ancestor with that role and no words of its own,
+within the three levels map reads a name from — as map does. A miss whose
+words find several elements of another kind names them and how many, with a
+remedy that finds one: `text="+",nth=1`, or `within`. It counts only what is
+shown, and not at all on a screen iOS reports whole, where scrolling is the
+answer (CHALLENGES 258). An ambiguous locator's remedy, a ref from map, is
+gone with the screen it came from, so it also names `,nth=1` and `within`,
+which a test file can keep. Measured on the emulator: Checkout found as map's
+`@e7`, and the same test file passed on both platforms; Morpho Market's own
+suite still passes on both.
 
 ## Findings that were not defects
 

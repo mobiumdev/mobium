@@ -208,11 +208,11 @@ func TestANearMissIsTheWholeWords(t *testing.T) {
 		t.Fatal(err)
 	}
 	card, _ := uitree.ParseLocator("label=Card 8")
-	if alt := nearMiss(card, tree); alt != nil {
+	if alt, _ := nearMiss(card, tree); alt != nil {
 		t.Errorf("label=Card 8 was offered %s, a note that only contains the words", alt)
 	}
 	url, _ := uitree.ParseLocator("label=URL")
-	if alt := nearMiss(url, tree); alt == nil || alt.Kind != uitree.KindText {
+	if alt, _ := nearMiss(url, tree); alt == nil || alt.Kind != uitree.KindText {
 		t.Errorf("label=URL, whose words are a field's whole text, was offered %v", alt)
 	}
 }
@@ -547,5 +547,64 @@ func TestTheScreenIsTheDisplayNotAPopupsWindow(t *testing.T) {
 	off := &uitree.Node{Bounds: uitree.Rect{X1: 42, Y1: 2450, X2: 336, Y2: 2550}}
 	if on, above := centerOnScreen(tree, off); on || above {
 		t.Errorf("a point below the display: on %v, above %v", on, above)
+	}
+}
+
+// A near miss that finds several still names them, with a remedy that finds
+// one. In Morpho Market's cart on the Android 17 emulator, each "+" is a
+// Compose button's text; label=+ was told the screen may have changed.
+// CHALLENGES 435.
+func TestANearMissOfSeveralNamesAWayToOne(t *testing.T) {
+	data, err := os.ReadFile("../uitree/testdata/morpho-cart-compose-uia2.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := uitree.ParseAndroid(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, _ := uitree.ParseLocator("label=+")
+	_, err = pickOne(loc, tree)
+	e, ok := err.(*mobiumerr.Error)
+	if !ok || e.Code != mobiumerr.NoSuchElement || !strings.Contains(e.Message, `text="+" matches 2`) {
+		t.Fatalf("label=+: %v", err)
+	}
+	if strings.Contains(e.Message, "may have changed") {
+		t.Errorf("still blames a changed screen: %s", e.Message)
+	}
+	const first = `text="+",nth=1`
+	if !strings.Contains(e.Remedy, first) {
+		t.Fatalf("remedy names no way to one: %s", e.Remedy)
+	}
+	l, _ := uitree.ParseLocator(first)
+	if got := l.Resolve(tree); len(got) != 1 {
+		t.Errorf("the remedy's %s finds %d", first, len(got))
+	}
+}
+
+// An ambiguous locator's remedy names one a script can keep: a ref is gone
+// with its screen. Morpho Market's cart has two "+". CHALLENGES 435.
+func TestAnAmbiguousLocatorNamesOneAScriptCanKeep(t *testing.T) {
+	data, err := os.ReadFile("../uitree/testdata/morpho-cart-compose-uia2.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := uitree.ParseAndroid(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, _ := uitree.ParseLocator(`text="+"`)
+	_, err = pickOne(loc, tree)
+	e, ok := err.(*mobiumerr.Error)
+	if !ok || e.Code != mobiumerr.AmbiguousLocator {
+		t.Fatalf(`text="+": %v`, err)
+	}
+	const first = `text="+",nth=1`
+	if !strings.Contains(e.Remedy, first) || !strings.Contains(e.Remedy, "use a ref from app_map") {
+		t.Fatalf("remedy: %s", e.Remedy)
+	}
+	l, _ := uitree.ParseLocator(first)
+	if got := l.Resolve(tree); len(got) != 1 {
+		t.Errorf("the remedy's %s finds %d", first, len(got))
 	}
 }

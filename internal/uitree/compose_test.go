@@ -85,3 +85,40 @@ func TestAWindowBelowTheStatusBarIsNoDialog(t *testing.T) {
 		}
 	}
 }
+
+// A Compose button carries no text: its words are a child's. map names the
+// button by them, and a locator with the role it shows must find the button,
+// as it does on iOS. Morpho Market's cart on the Android 17 emulator
+// (CHALLENGES 435).
+func TestTextWithARoleFindsTheComposeButtonItNames(t *testing.T) {
+	tree := loadFixture(t, "morpho-cart-compose-uia2.xml")
+	for loc, want := range map[string]string{
+		`text="Checkout",role=button`:                        "checkoutBtn",
+		`text=Checkout,role=button`:                          "checkoutBtn",
+		`text="+",role=button within text="Wait For It Mug"`: "linePlus_mug",
+		`text="+",role=button,nth=2`:                         "linePlus_mug",
+	} {
+		l, err := ParseLocator(loc)
+		if err != nil {
+			t.Fatalf("%s: %v", loc, err)
+		}
+		got := l.Resolve(tree)
+		if len(got) != 1 || got[0].ShortTestID() != want {
+			var ids []string
+			for _, n := range got {
+				ids = append(ids, n.ShortTestID()+"/"+n.Class)
+			}
+			t.Errorf("%s: found %v, want %s", loc, ids, want)
+		}
+	}
+	// Without a role, the text is found as before: the text node itself.
+	l, _ := ParseLocator(`text="Checkout"`)
+	if got := l.Resolve(tree); len(got) != 1 || got[0].Text != "Checkout" {
+		t.Errorf(`text="Checkout": %d found`, len(got))
+	}
+	// A role the button does not have still finds nothing.
+	l, _ = ParseLocator(`text="Checkout",role=input`)
+	if got := l.Resolve(tree); len(got) != 0 {
+		t.Errorf(`text="Checkout",role=input: %d found, want none`, len(got))
+	}
+}
