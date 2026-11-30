@@ -35,6 +35,12 @@ type Actionability struct {
 	H  float64 `json:"h"`
 	PX float64 `json:"px"`
 	PY float64 `json:"py"`
+	// OX and OY are where the visible area started when PX, PY was chosen,
+	// after the check's own scroll, which in a zoomed Chrome pans it; View
+	// says they were read (CHALLENGES 433).
+	OX   float64 `json:"ox"`
+	OY   float64 `json:"oy"`
+	View bool    `json:"view"`
 	// Moved says the center was covered and PX, PY is a clear point instead;
 	// Cover names what was over the center.
 	Moved bool   `json:"moved,omitempty"`
@@ -49,9 +55,8 @@ const actionableScript = `(() => {
   const fail = (check, reason) => JSON.stringify({status:'failed', check, reason});
 
   let rect = __mobiumRect(el);
-  const vw = window.innerWidth, vh = window.innerHeight;
-  if (rect.top < 0 || rect.left < 0 || rect.bottom > vh || rect.right > vw) {
-    el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+  if (__mobiumOutOfView(rect)) {
+    __mobiumReveal(el);
     rect = __mobiumRect(el);
   }
 
@@ -69,8 +74,9 @@ const actionableScript = `(() => {
   }
 
   // The part of the element inside the viewport, where a touch can land.
-  const il = Math.max(0, rect.x), it = Math.max(0, rect.y);
-  const ir = Math.min(vw, rect.x + rect.width), ib = Math.min(vh, rect.y + rect.height);
+  const view = __mobiumView();
+  const il = Math.max(view.left, rect.x), it = Math.max(view.top, rect.y);
+  const ir = Math.min(view.right, rect.x + rect.width), ib = Math.min(view.bottom, rect.y + rect.height);
   if (ir <= il || ib <= it) return fail('visible', 'outside the viewport');
 
   // What is on top at a point, through shadow roots and frames.
@@ -96,7 +102,8 @@ const actionableScript = `(() => {
     if (!best) return fail('receivesEvents', 'covered by "' + cover + '"');
     [px, py] = best; moved = true;
   }
-  return JSON.stringify({status: 'ok', x: rect.x, y: rect.y, w: rect.width, h: rect.height, px, py, moved, cover});
+  return JSON.stringify({status: 'ok', x: rect.x, y: rect.y, w: rect.width, h: rect.height, px, py, moved, cover,
+    ox: view.left, oy: view.top, view: true});
 })()`
 
 // CheckActionable runs the checks against an element of the map.
@@ -129,6 +136,8 @@ func CheckActionable(ctx context.Context, p Page, e Element) (*Actionability, er
 		return &Actionability{Status: "not_found"}, nil
 	}
 	a.X, a.Y, a.PX, a.PY = a.X+off.X, a.Y+off.Y, a.PX+off.X, a.PY+off.Y
+	// The frame's own visible area is not the page's.
+	a.OX, a.OY = off.OX, off.OY
 	over, err := p.Evaluate(ctx, fmt.Sprintf(frameHitScript, jsString(e.box), a.PX, a.PY))
 	if err != nil {
 		return nil, err
@@ -170,14 +179,15 @@ const frameBoxScript = `(() => {
   const f = __mobiumFrameAt(%s);
   if (!f) return 'null';
   let r = __mobiumRect(f);
-  if (%t && (r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth)) {
-    f.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+  if (%t && __mobiumOutOfView(r)) {
+    __mobiumReveal(f);
     r = __mobiumRect(f);
   }
-  return JSON.stringify({x: r.x + f.clientLeft, y: r.y + f.clientTop});
+  const v = __mobiumView();
+  return JSON.stringify({x: r.x + f.clientLeft, y: r.y + f.clientTop, ox: v.left, oy: v.top});
 })()`
 
-type offset struct{ X, Y float64 }
+type offset struct{ X, Y, OX, OY float64 }
 
 func frameBox(ctx context.Context, p evaluator, path string, scroll bool) (*offset, error) {
 	raw, err := p.Evaluate(ctx, fmt.Sprintf(frameBoxScript, jsString(path), scroll))
@@ -234,8 +244,8 @@ const fillScript = `(() => {
   if (!el) return JSON.stringify({status:'not_found'});
   const fail = (check, reason) => JSON.stringify({status:'failed', check, reason});
   let rect = __mobiumRect(el);
-  if (rect.top < 0 || rect.left < 0 || rect.bottom > window.innerHeight || rect.right > window.innerWidth) {
-    el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+  if (__mobiumOutOfView(rect)) {
+    __mobiumReveal(el);
     rect = __mobiumRect(el);
   }
   if (rect.width === 0 || rect.height === 0) return fail('visible', 'zero size');
@@ -320,8 +330,8 @@ const rangeScript = `(() => {
   if (!el) return JSON.stringify({status:'not_found'});
   const fail = (check, reason) => JSON.stringify({status:'failed', check, reason});
   let rect = __mobiumRect(el);
-  if (rect.top < 0 || rect.left < 0 || rect.bottom > window.innerHeight || rect.right > window.innerWidth) {
-    el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+  if (__mobiumOutOfView(rect)) {
+    __mobiumReveal(el);
     rect = __mobiumRect(el);
   }
   if (rect.width === 0 || rect.height === 0) return fail('visible', 'zero size');
@@ -362,8 +372,8 @@ const ariaSliderScript = `(() => {
   if (!el) return JSON.stringify({status:'not_found'});
   const fail = (check, reason) => JSON.stringify({status:'failed', check, reason});
   let rect = __mobiumRect(el);
-  if (rect.top < 0 || rect.left < 0 || rect.bottom > window.innerHeight || rect.right > window.innerWidth) {
-    el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+  if (__mobiumOutOfView(rect)) {
+    __mobiumReveal(el);
     rect = __mobiumRect(el);
   }
   if (rect.width === 0 || rect.height === 0) return fail('visible', 'zero size');

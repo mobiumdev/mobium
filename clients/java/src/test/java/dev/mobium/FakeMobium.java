@@ -129,6 +129,13 @@ final class FakeMobium {
             Map<String, Object> structured = new LinkedHashMap<>();
             structured.put("tool", name);
             structured.put("echo", arguments);
+            if (name.equals("app_install") || name.equals("app_notifications") || name.equals("app_launch")) {
+                // The arguments sent, where the method reads its answer: the
+                // path and the one notification's package.
+                String sent = Json.write(arguments);
+                structured.put("path", sent);
+                structured.put("notifications", List.of(Map.of("package", sent, "key", "k")));
+            }
             if (name.equals("app_download")) {
                 // Answers as the daemon does: no name lists the folder, a
                 // name with no path carries the file, base64, and an empty

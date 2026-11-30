@@ -60,6 +60,14 @@ async function handle(msg) {
     send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: args.action || 'status' }], structuredContent: view } })
     return
   }
+  if (['app_install', 'app_notifications', 'app_launch'].includes(name)) {
+    // The arguments sent, where the method reads its answer: the path, the
+    // one notification's package, and the launch state.
+    const sent = JSON.stringify(Object.fromEntries(Object.entries(args).sort()))
+    send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: name }], structuredContent: {
+      device: 'fake-device', echo: args, path: sent, launch_state: sent, notifications: [{ package: sent, key: 'k' }] } } })
+    return
+  }
   if (name === 'app_map' && mode === 'ok') {
     send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'map' }], structuredContent: { elements: [
       { ref: '@e1', label: 'Accept terms', role: 'checkbox', checked: true },

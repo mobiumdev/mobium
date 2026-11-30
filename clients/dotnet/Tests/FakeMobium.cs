@@ -131,6 +131,14 @@ namespace Mobium.Tests
                     ["echo"] = args?.DeepClone(),
                     ["argv"] = new JsonArray(Environment.GetCommandLineArgs()[1..].Select(a => (JsonNode?)JsonValue.Create(a)).ToArray()),
                 };
+                if (name is "app_install" or "app_notifications" or "app_launch")
+                {
+                    // The arguments sent, where the method reads its answer: the
+                    // path and the one notification's package.
+                    var sent = (args ?? new JsonObject()).ToJsonString();
+                    structured["path"] = sent;
+                    structured["notifications"] = new JsonArray(new JsonObject { ["package"] = sent, ["key"] = "k" });
+                }
                 if (name == "app_download") Download(structured, args);
                 if (name == "app_map") MapDiff(structured, args, ref maps);
                 if (name == "app_trace") Trace(structured, args);

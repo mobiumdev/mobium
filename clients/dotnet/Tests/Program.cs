@@ -71,6 +71,7 @@ namespace Mobium.Tests
             DownloadSavesDecodesOrLists();
             MapDiffSendsDiffAndReadsWhatChanged();
             TraceSendsOnlyWhatWasGiven();
+            LaunchInstallAndNotificationsSendTheirOptions();
 
             Console.WriteLine();
             Console.WriteLine($"{_checks} checks, {_failures} failed");
@@ -661,6 +662,24 @@ namespace Mobium.Tests
 
         private static string Keys(IDictionary<string, object?> m) =>
             string.Join(",", m.Keys.OrderBy(k => k, StringComparer.Ordinal));
+
+        private static void LaunchInstallAndNotificationsSendTheirOptions()
+        {
+            using var d = Fake("ok");
+            var echo = Json.AsObject(d.LaunchWith("com.example",
+                new Dictionary<string, object?> { ["activity"] = ".Cart", ["timed"] = true })["echo"]);
+            Eq("LaunchWith sends the app, activity and timed", "activity,app,timed", Keys(echo));
+            Eq("the activity", ".Cart", Json.Str(echo, "activity"));
+            var plain = Json.AsObject(Json.Parse(d.Install("/tmp/a.apk")));
+            Eq("Install sends the path alone", "path", Keys(plain));
+            var none = Json.AsObject(Json.Parse(d.InstallWithoutGrant("/tmp/a.apk")));
+            Eq("InstallWithoutGrant sends grant false", "grant,path", Keys(none));
+            Yes("InstallWithoutGrant's grant is false", none["grant"] is false);
+            var all = Json.AsObject(Json.Parse(Json.Str(d.Notifications()[0], "package")));
+            Eq("Notifications sends no app", "", Keys(all));
+            var one = Json.AsObject(Json.Parse(Json.Str(d.NotificationsFrom("com.example")[0], "package")));
+            Eq("NotificationsFrom sends the app", "com.example", Json.Str(one, "app"));
+        }
 
         private static void UploadSendsOnlyWhatWasGiven()
         {

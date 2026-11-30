@@ -17,6 +17,8 @@ MOBIUM_FAKE_NOTIFYLOG, when set, has each notification's method appended.
 app_upload and app_download answer as the daemon does, and echo their
 arguments in the answer's "echo" key; app_download's file is b"fake\x00file".
 app_map with diff answers "first" the first time and a small diff after.
+app_install, app_notifications and app_launch answer with their arguments as
+JSON in the path, the one notification's package and the launch state.
 """
 import base64
 import json
@@ -97,6 +99,15 @@ for line in sys.stdin:
                 view["path"] = args["path"]
             elif name == "app_download":
                 view["data"] = base64.b64encode(body).decode()
+        send({"jsonrpc": "2.0", "id": i, "result": {"content": [{"type": "text", "text": name}],
+                                                    "structuredContent": view}})
+        continue
+    if name in ("app_install", "app_notifications", "app_launch"):
+        # The arguments sent, where the method reads its answer: the path,
+        # the one notification's package, and the launch state.
+        sent = json.dumps(args, sort_keys=True)
+        view = {"device": "fake-device", "echo": args, "path": sent, "launch_state": sent,
+                "notifications": [{"package": sent, "key": "k"}]}
         send({"jsonrpc": "2.0", "id": i, "result": {"content": [{"type": "text", "text": name}],
                                                     "structuredContent": view}})
         continue

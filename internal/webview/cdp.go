@@ -225,6 +225,11 @@ type Metrics struct {
 	// coordinate space getBoundingClientRect returns.
 	CSSWidth  float64
 	CSSHeight float64
+	// OffsetX and OffsetY are where the visible area starts in the
+	// coordinates getBoundingClientRect uses: a zoomed page's pan in Chrome,
+	// whose rectangles are the layout viewport's, and 0 in Safari, whose
+	// are already the visible area's (CHALLENGES 433).
+	OffsetX, OffsetY float64
 }
 
 // LayoutMetrics reads the page's viewport size.
@@ -245,6 +250,9 @@ func (s *Session) LayoutMetrics(ctx context.Context) (*Metrics, error) {
 		CSSVisualViewport struct {
 			ClientWidth  float64 `json:"clientWidth"`
 			ClientHeight float64 `json:"clientHeight"`
+			OffsetX      float64 `json:"offsetX"`
+			OffsetY      float64 `json:"offsetY"`
+			Scale        float64 `json:"scale"`
 		} `json:"cssVisualViewport"`
 		CSSLayoutViewport struct {
 			ClientWidth  float64 `json:"clientWidth"`
@@ -264,7 +272,12 @@ func (s *Session) LayoutMetrics(ctx context.Context) (*Metrics, error) {
 	if w <= 0 {
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "the page reported a zero-width viewport")
 	}
-	return &Metrics{CSSWidth: w, CSSHeight: h}, nil
+	out := &Metrics{CSSWidth: w, CSSHeight: h}
+	// The pan counts only while the page is zoomed, as __mobiumView reads it.
+	if m.CSSVisualViewport.Scale > 1.01 {
+		out.OffsetX, out.OffsetY = m.CSSVisualViewport.OffsetX, m.CSSVisualViewport.OffsetY
+	}
+	return out, nil
 }
 
 func firstLine(s string) string {

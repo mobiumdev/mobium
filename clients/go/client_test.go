@@ -211,7 +211,18 @@ func fakeTool(name string, args map[string]any, scenario string) map[string]any 
 	case "app_open_url":
 		return text("opened", map[string]any{"url": args["url"], "app": "com.android.chrome"})
 	case "app_install":
+		logArgs(name, args)
 		return text("installed", map[string]any{"path": "/abs/app.apk"})
+	case "app_notifications":
+		logArgs(name, args)
+		return text("no notifications", map[string]any{"device": "emulator-5554", "notifications": []any{}})
+	case "app_launch":
+		logArgs(name, args)
+		view := map[string]any{"app": args["app"], "device": "emulator-5554"}
+		if args["timed"] == true {
+			view["launch_state"], view["launch_ms"] = "COLD", 812
+		}
+		return text("launched", view)
 	case "app_text":
 		return text("Sign in\nForgot password", map[string]any{"text": "Sign in"})
 	case "app_screenshot":
@@ -223,14 +234,7 @@ func fakeTool(name string, args map[string]any, scenario string) map[string]any 
 		}
 		return text("saved", map[string]any{"path": args["path"], "bytes": 11})
 	case "app_upload", "app_download":
-		if path := os.Getenv(fakeArgsLogEnv); path != "" {
-			// What arrived, so a test can see which arguments were left out.
-			if f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
-				line, _ := json.Marshal(map[string]any{"tool": name, "arguments": args})
-				f.Write(append(line, '\n'))
-				f.Close()
-			}
-		}
+		logArgs(name, args)
 		if name == "app_download" && args["name"] == nil {
 			return text("the Download folder holds 1 file", map[string]any{
 				"device": "emulator-5554", "folder": "the Download folder",
@@ -952,5 +956,63 @@ func TestCheckSendsItsModelOnlyWhenSet(t *testing.T) {
 	}
 	if calls[1]["model"] != "openai:qwen2.5:14b" {
 		t.Errorf("with a model sent %v", calls[1])
+	}
+}
+
+// logArgs records what arrived, so a test can see which arguments were left
+// out.
+func logArgs(name string, args map[string]any) {
+	path := os.Getenv(fakeArgsLogEnv)
+	if path == "" {
+		return
+	}
+	if f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+		line, _ := json.Marshal(map[string]any{"tool": name, "arguments": args})
+		f.Write(append(line, '\n'))
+		f.Close()
+	}
+}
+
+// TestLaunchInstallAndNotificationsSendTheirOptions: each new option is sent
+// when asked for and not otherwise, and a timed launch's answer is read.
+func TestLaunchInstallAndNotificationsSendTheirOptions(t *testing.T) {
+	dev, sent := sentArgs(t, "")
+	ctx := context.Background()
+	got, err := dev.LaunchWith(ctx, "com.example", LaunchOptions{Activity: ".Cart", Timed: true, Fresh: true,
+		Extras: map[string]any{"n": 3}, Arguments: []string{"-x"}, Environment: map[string]string{"API": "local"}})
+	if err != nil || got.LaunchState != "COLD" || got.LaunchMs != 812 {
+		t.Fatalf("launch = %+v, %v", got, err)
+	}
+	if err := dev.Launch(ctx, "com.example"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dev.Install(ctx, "/tmp/a.apk"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dev.InstallWithoutGrant(ctx, "/tmp/a.apk"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dev.Notifications(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dev.NotificationsFrom(ctx, "com.example"); err != nil {
+		t.Fatal(err)
+	}
+	calls := sent()
+	if len(calls) != 6 {
+		t.Fatalf("calls = %v", calls)
+	}
+	l := calls[0]
+	if l["activity"] != ".Cart" || l["timed"] != true || l["fresh"] != true || l["extras"].(map[string]any)["n"] != float64(3) ||
+		l["arguments"].([]any)[0] != "-x" || l["environment"].(map[string]any)["API"] != "local" {
+		t.Errorf("LaunchWith sent %v", l)
+	}
+	for i, want := range []int{1, 1, 2, 0, 1} {
+		if len(calls[i+1]) != want {
+			t.Errorf("call %d sent %v, want %d arguments", i+2, calls[i+1], want)
+		}
+	}
+	if calls[3]["grant"] != false || calls[5]["app"] != "com.example" {
+		t.Errorf("InstallWithoutGrant sent %v, NotificationsFrom sent %v", calls[3], calls[5])
 	}
 }

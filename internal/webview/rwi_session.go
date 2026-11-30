@@ -325,18 +325,20 @@ func (s *IOSSession) evalCall(ctx context.Context, method string, params map[str
 // defect 6 on Android cannot be got wrong here. Asking the page directly is
 // both simpler and more correct.
 func (s *IOSSession) LayoutMetrics(ctx context.Context) (*Metrics, error) {
-	raw, err := s.Evaluate(ctx, `JSON.stringify([window.innerWidth, window.innerHeight])`)
+	raw, err := s.Evaluate(ctx, `JSON.stringify([window.innerWidth, window.innerHeight,
+		window.visualViewport && visualViewport.scale > 1.01 ? visualViewport.pageLeft - scrollX : 0,
+		window.visualViewport && visualViewport.scale > 1.01 ? visualViewport.pageTop - scrollY : 0])`)
 	if err != nil {
 		return nil, err
 	}
 	var wh []float64
-	if err := json.Unmarshal([]byte(raw), &wh); err != nil || len(wh) != 2 {
+	if err := json.Unmarshal([]byte(raw), &wh); err != nil || len(wh) != 4 {
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "the page reported its viewport as %q", raw)
 	}
 	if wh[0] <= 0 {
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "the page reported a zero-width viewport")
 	}
-	return &Metrics{CSSWidth: wh[0], CSSHeight: wh[1]}, nil
+	return &Metrics{CSSWidth: wh[0], CSSHeight: wh[1], OffsetX: wh[2], OffsetY: wh[3]}, nil
 }
 
 // Map returns the page's actionable elements.

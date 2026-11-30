@@ -30,11 +30,10 @@ const scrollIntoViewScript = `(() => {
   const el = __mobiumCandidates()[%d];
   if (!el) return JSON.stringify({status:'not_found'});
   let r = __mobiumRect(el);
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const out = (q) => q.top < 0 || q.left < 0 || q.bottom > vh || q.right > vw;
+  const out = (q) => __mobiumOutOfView(q);
   const moved = out(r);
   if (moved) {
-    el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+    __mobiumReveal(el);
     r = __mobiumRect(el);
   }
   return JSON.stringify({status: 'ok', x: r.x, y: r.y, w: r.width, h: r.height,

@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 342 of 432 were found only by
+serious defects in this project have come from: 343 of 433 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -155,6 +155,15 @@ Start the emulator, then `mobium daemon stop` so nothing serves a stale build.
       session**. This is the one that breaks silently — a page's target is
       announced once per connection, so a missing `_rpc_forwardDidClose:`
       makes the second attach fail on a page that is plainly there
+- [ ] `./docs/checks/frames.sh <udid>`, `shadow-dom.sh <udid>`,
+      `console-load.sh <udid>`, `safari-zoom.sh <udid>` and
+      `zoomed-page.sh <udid>` pass — a WebView's frames with the console
+      captured from each load (CHALLENGES 430), web components (426, 432), a
+      page's console from its start (427), and taps on a page Safari zoomed
+      into a field (429) or zoomed and panned (433). The last four serve
+      their own pages from the Mac. Run them on an emulator too:
+      `shadow-dom.sh`, `console-load.sh`, `zoomed-page.sh` and `frames.sh`
+      take an Android serial
 
 ## A real iPhone
 
