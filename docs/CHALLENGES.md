@@ -9374,6 +9374,32 @@ could act on nor a remedy.
 remedy to check the scheme or install the app that handles it. Measured on
 both devices.
 
+### 438. A wait for the app's element answered "visible" under a system dialog
+
+**Found by:** a test showcase's CLI suite on a CI emulator (Android 15). Just
+after MobiumApp's home screen came up, "Pixel Launcher isn't responding"
+covered it. `wait testid=title` answered visible in 9 to 60 ms, every time,
+while `map` a moment later read only the dialog's Close app and Wait. The
+suite's dialog rule, `responding` → Wait, never fired, and the test failed
+on a map of the dialog. Under that dialog the hierarchy holds the dialog's
+window alone, owned by the system's `android` package. MobiumApp's `title`
+was not in it, so the test ID had no exact match, and its substring
+fallback matched the dialog's own `android:id/alertTitle`. The wait had
+found its target, inside the dialog, so it had no reason to ask the rule.
+A tap on `testid=title` would have pressed the dialog's title.
+
+**Fixed:** a partial test ID no longer reaches the nodes of the `android`
+package, which owns the not-responding and crash dialogs. A bare ID names
+the app's own. The dialog's IDs named whole still find them
+(`testid=aerr_wait`, `testid=android:id/aerr_wait`), and so does a partial
+ID that names the package. An app's own AlertDialog uses the framework's
+IDs too (`android:id/button1`), but its nodes are the app's, so a partial
+ID still finds them. Measured on an API 35 emulator with the launcher
+stopped until the dialog came up: before, `wait testid=title` answered
+with the dialog's title in 5 ms; after, the rule pressed Wait and the wait
+found MobiumApp's title in 1.3 s, and map read the home screen. The CI
+emulator's hierarchy is the fixture.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.
