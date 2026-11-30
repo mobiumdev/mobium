@@ -3,11 +3,14 @@ package agent
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
@@ -259,5 +262,74 @@ func TestALaunchWaitsForTheAppToDraw(t *testing.T) {
 	res, _ = launch(1000)
 	if !res.StructuredContent.(AppView).NotDrawn || !strings.Contains(textOf(res), "has drawn nothing to act on") {
 		t.Errorf("never drawn: %q", textOf(res))
+	}
+}
+
+// grantDriver installs as Android does: granting every permission, or none.
+type grantDriver struct {
+	openDriver
+	granted []bool
+}
+
+func (d *grantDriver) InstallGranting(ctx context.Context, path string, grantAll bool) error {
+	d.granted = append(d.granted, grantAll)
+	return nil
+}
+
+var _ mobiumdriver.GrantingInstaller = (*grantDriver)(nil)
+
+func installOn(t *testing.T, d mobiumdriver.Driver, backend Backend, args map[string]interface{}) (*ToolsCallResult, error) {
+	t.Helper()
+	apk := filepath.Join(t.TempDir(), "app.apk")
+	if err := os.WriteFile(apk, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args["path"] = apk
+	h := NewHandlers()
+	s := &session{dev: fakeDevice(), driver: d, backend: backend}
+	h.sessions["fake"] = s
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	defer cancel()
+	return h.installAppOn(ctx, s, args)
+}
+
+// TestInstallSaysWhatItGranted: Android's install grants every runtime
+// permission unless told not to, and the answer says which (CHALLENGES 421).
+func TestInstallSaysWhatItGranted(t *testing.T) {
+	for _, tc := range []struct {
+		args map[string]interface{}
+		want bool
+	}{
+		{map[string]interface{}{}, true},
+		{map[string]interface{}{"grant": true}, true},
+		{map[string]interface{}{"grant": false}, false},
+	} {
+		d := &grantDriver{}
+		res, err := installOn(t, d, BackendUIA2, tc.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, _ := res.StructuredContent.(InstallView)
+		if len(d.granted) != 1 || d.granted[0] != tc.want || v.GrantedAll == nil || *v.GrantedAll != tc.want {
+			t.Errorf("%v: installed granting %v, answered %+v (%q)", tc.args, d.granted, v.GrantedAll, textOf(res))
+		}
+		if tc.want && !strings.Contains(textOf(res), "every runtime permission granted") {
+			t.Errorf("%v: the answer does not say it granted: %q", tc.args, textOf(res))
+		}
+	}
+}
+
+// TestInstallGrantRefusedWhereNothingIsGranted: an iOS install grants
+// nothing, so asking it to grant is refused rather than ignored.
+func TestInstallGrantRefusedWhereNothingIsGranted(t *testing.T) {
+	if _, err := installOn(t, &openDriver{}, BackendWDA, map[string]interface{}{"grant": true}); mobiumerr.CodeOf(err) != mobiumerr.Unsupported {
+		t.Errorf("grant=true on iOS: %v", err)
+	}
+	res, err := installOn(t, &openDriver{}, BackendWDA, map[string]interface{}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := res.StructuredContent.(InstallView); v.GrantedAll == nil || *v.GrantedAll {
+		t.Errorf("an iOS install answered granted_all %+v", v.GrantedAll)
 	}
 }

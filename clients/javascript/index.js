@@ -832,9 +832,12 @@ export class Device {
   /**
    * Install a local .apk (Android) or .app bundle (iOS).
    * Resolves to the absolute path that was installed.
+   * On Android the install grants every runtime permission the app declares;
+   * `{ grant: false }` grants none, so its prompts can be tested. iOS grants
+   * none, and refuses `{ grant: true }`.
    */
-  async install(path) {
-    const data = (await this.#data('app_install', { path })) || {}
+  async install(path, { grant } = {}) {
+    const data = (await this.#data('app_install', grant === undefined ? { path } : { path, grant })) || {}
     return data.path || ''
   }
 
@@ -1778,10 +1781,12 @@ export class Device {
 
   /**
    * What is in the notification shade — how a test asserts an app posted what
-   * it should. Each entry has package, title and text.
+   * it should. Each entry has package, title and text. `{ app }` keeps only
+   * that app's; a real Android phone's shade is its owner's, so there it is
+   * required.
    */
-  async notifications() {
-    const data = (await this.#data('app_notifications')) || {}
+  async notifications({ app } = {}) {
+    const data = (await this.#data('app_notifications', app ? { app } : undefined)) || {}
     return data.notifications || []
   }
 

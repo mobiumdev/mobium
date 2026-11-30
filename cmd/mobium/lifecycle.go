@@ -44,16 +44,28 @@ func newTerminateCmd() *cobra.Command {
 }
 
 func newInstallCmd() *cobra.Command {
-	return &cobra.Command{
+	var noGrant bool
+	cmd := &cobra.Command{
 		Use:   "install <path>",
 		Short: "Install an app from a local .apk or .app",
+		Long: "On Android the install grants every runtime permission the app declares,\n" +
+			"so its first launch asks for nothing. --no-grant installs without, to test\n" +
+			"the prompts; uninstall first, since a copy already installed keeps what it\n" +
+			"was granted. iOS grants none.",
 		Example: `  mobium install ./build/app-debug.apk
+  mobium install --no-grant ./build/app-debug.apk
   mobium install ./build/Shop.app`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runTool("app_install", map[string]interface{}{"path": args[0]})
+			call := map[string]interface{}{"path": args[0]}
+			if noGrant {
+				call["grant"] = false
+			}
+			return runTool("app_install", call)
 		},
 	}
+	cmd.Flags().BoolVar(&noGrant, "no-grant", false, "Android: grant no runtime permission, so the app asks")
+	return cmd
 }
 
 func newOpenCmd() *cobra.Command {

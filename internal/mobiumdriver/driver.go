@@ -108,6 +108,13 @@ type AppControl interface {
 	OpenURL(ctx context.Context, url string) error
 }
 
+// GrantingInstaller is implemented by backends whose Install grants every
+// runtime permission an app declares, and that can install without that:
+// Android's `adb install -g` (CHALLENGES 421).
+type GrantingInstaller interface {
+	InstallGranting(ctx context.Context, path string, grantAll bool) error
+}
+
 // Permissions is implemented by backends that can decide what an app is
 // allowed to do without going through its dialogs.
 //

@@ -635,6 +635,11 @@ func (u *UIA2) Install(ctx context.Context, path string) error {
 	return u.adb.InstallApp(ctx, path)
 }
 
+// InstallGranting adds an APK, granting every runtime permission or none.
+func (u *UIA2) InstallGranting(ctx context.Context, path string, grantAll bool) error {
+	return u.adb.InstallAppGranting(ctx, path, grantAll)
+}
+
 // OpenURL opens a URL or deep link.
 func (u *UIA2) OpenURL(ctx context.Context, url string) error {
 	return u.adb.OpenURL(ctx, url)

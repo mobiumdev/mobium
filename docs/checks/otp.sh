@@ -86,7 +86,7 @@ send() {
   case "$(out)" in *"notifications are off"*) i=10 ;; esac
   while [ -z "$CODE" ] && [ $i -lt 10 ]; do
     if [ "$PLATFORM" = android ]; then
-      CODE=$($M --json notifications 2>/dev/null | python3 -c "
+      CODE=$($M --json notifications --app $APP 2>/dev/null | python3 -c "
 import json,sys,re
 d=json.load(sys.stdin)
 t=[n.get('text','') for n in d.get('notifications',[]) if 'MobiumApp code' in n.get('text','')]

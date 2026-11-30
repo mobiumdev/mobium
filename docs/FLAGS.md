@@ -143,6 +143,7 @@ command mentions them.
 | `app_install` | `content` | string | — |
 | `app_install` | `device` | string | _global_ --device |
 | `app_install` | `driver` | string | _global_ --driver |
+| `app_install` | `grant` | boolean | install |
 | `app_install` | `name` | string | — |
 | `app_install` | `path` | string | install |
 | `app_keyboard` | `device` | string | _global_ --device |
@@ -197,6 +198,7 @@ command mentions them.
 | `app_network` | `proxy` | string | network |
 | `app_network` | `reset` | boolean | network |
 | `app_network` | `upload_kbps` | integer | network |
+| `app_notifications` | `app` | string | notifications |
 | `app_notifications` | `device` | string | _global_ --device |
 | `app_notifications` | `driver` | string | _global_ --driver |
 | `app_notifications` | `shade` | string | notifications |
@@ -415,7 +417,7 @@ arguments and the two global flags.
 | `hit-test` | app_hit_test | — | target |
 | `hook` | app_hook | --timeout-ms | args, hook, timeout_ms |
 | `inspect` | — | --open --port --record | darwin, windows |
-| `install` | app_install | — | path |
+| `install` | app_install | --no-grant | grant, path |
 | `keyboard` | app_keyboard | --hide --key --text | hide, key, text |
 | `launch` | app_launch | --gray-box --hit-test | app, gray_box, hit_test |
 | `locale` | app_locale | — | app, locale |
@@ -426,7 +428,7 @@ arguments and the two global flags.
 | `map` | app_map | --diff | diff |
 | `mcp` | — | --apps --mark-device-text --read-only | — |
 | `network` | app_network | --download --latency --no-proxy --offline --online --proxy --reset --upload | download_kbps, latency_ms, offline, proxy, reset, upload_kbps |
-| `notifications` | app_notifications | --post --shade --tag --title | shade, tag, text, title |
+| `notifications` | app_notifications | --app --post --shade --tag --title | app, shade, tag, text, title |
 | `open` | app_open_url | — | url |
 | `orientation` | app_orientation | — | orientation |
 | `pipe` | — | — | — |

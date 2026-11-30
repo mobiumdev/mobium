@@ -108,7 +108,18 @@ func (w *WDA) SetShade(ctx context.Context, open bool) error {
 // lands on it instead: a banner is read where it is, its leaving is waited
 // for, and then Notification Center is opened for the read, and closed after
 // if it was closed.
-func (w *WDA) Notifications(ctx context.Context) ([]device.Notification, error) {
+func (w *WDA) Notifications(ctx context.Context, app string) ([]device.Notification, error) {
+	list, err := w.shadeNotifications(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return NotificationsFrom(list, app), nil
+}
+
+// PrivateShade is false: a real iPhone's shade is refused outright.
+func (w *WDA) PrivateShade(context.Context) bool { return false }
+
+func (w *WDA) shadeNotifications(ctx context.Context) ([]device.Notification, error) {
 	if err := w.simOnly(CapNotifications); err != nil {
 		return nil, err
 	}

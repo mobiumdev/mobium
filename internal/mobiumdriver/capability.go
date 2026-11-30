@@ -114,6 +114,13 @@ func AsAppControl(d Driver) (AppControl, bool) {
 	return a, ok && has(d, CapApps)
 }
 
+// AsGrantingInstaller returns the driver's choice of granting on install, if
+// it has one.
+func AsGrantingInstaller(d Driver) (GrantingInstaller, bool) {
+	g, ok := d.(GrantingInstaller)
+	return g, ok && has(d, CapApps)
+}
+
 // AsAppearance returns the driver's light/dark support, if it has any.
 func AsAppearance(d Driver) (Appearance, bool) {
 	a, ok := d.(Appearance)

@@ -53,8 +53,12 @@ func sendFilesAsContent(tool string, args map[string]interface{}) (func(*agent.T
 			if err := remarshal(r.StructuredContent, &v); err != nil {
 				return r, nil
 			}
+			text := "installed " + path
+			if len(r.Content) > 0 {
+				text = strings.Replace(r.Content[0].Text, v.Path, path, 1)
+			}
 			v.Path = path
-			return agent.Result("installed "+path, v), nil
+			return agent.Result(text, v), nil
 		}, nil
 
 	case "app_location":
