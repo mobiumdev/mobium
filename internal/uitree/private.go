@@ -23,6 +23,9 @@ func (t *Tree) Hide(private func(*Node) bool, repeated bool) int {
 	hide = func(n *Node, under bool) {
 		if private(n) && !under {
 			under = true
+			if !n.Bounds.Empty() {
+				t.HiddenAreas = append(t.HiddenAreas, n.Bounds)
+			}
 			if repeated && n.Label != "" {
 				labels = append(labels, n.Label)
 			}
@@ -41,6 +44,9 @@ func (t *Tree) Hide(private func(*Node) bool, repeated bool) int {
 			named := n.Class != iconClass && namesAny(apps, n.Text, n.Label)
 			if (named || holdsAny(labels, n.Text, n.Label, n.Value)) && blank(n) {
 				t.Hidden++
+				if !n.Bounds.Empty() {
+					t.HiddenAreas = append(t.HiddenAreas, n.Bounds)
+				}
 			}
 			return true
 		})

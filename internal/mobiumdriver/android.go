@@ -218,6 +218,13 @@ func (a *Android) readOnce(ctx context.Context) ([]byte, error) {
 
 // Screenshot captures the framebuffer as PNG.
 func (a *Android) Screenshot(ctx context.Context) ([]byte, error) {
+	if a.phone.is(ctx, a.adb) {
+		return maskShot(ctx, a.Snapshot, a.screenshot)
+	}
+	return a.screenshot(ctx)
+}
+
+func (a *Android) screenshot(ctx context.Context) ([]byte, error) {
 	out, err := a.adb.ExecOut(ctx, "screencap", "-p")
 	if err != nil {
 		return nil, err

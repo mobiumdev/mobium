@@ -2,8 +2,10 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -1266,5 +1268,102 @@ func TestATapThatMissesSaysItScrolled(t *testing.T) {
 	_, err = tap(h, sess, map[string]interface{}{"target": "text=Nowhere"})
 	if strings.Contains(err.Error(), "scrolled") {
 		t.Errorf("a list that fits said it scrolled: %v", err)
+	}
+}
+
+// TestHiddenRowIsNotOnScreen: Contacts' new-contact form on the iOS 27
+// simulator, the keyboard up. The "add birthday" row is below the fold, and
+// WebDriverAgent gave its text visible="false" with a frame at the top of the
+// list. It was reported on screen and tapped there. And the keyboard covers
+// the list's lower part, where a scroll's swipe started on the keys and moved
+// nothing (CHALLENGES 424).
+func TestHiddenRowIsNotOnScreen(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "ios27-contacts-new-keyboard.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := uitree.ParseIOS(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, err := uitree.ParseLocator(`text="add birthday"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pick := refPicker(loc, "")
+	n, err := pick(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	container := scrollContainerFor(tree, "down")
+	if container == nil || !inView(tree.Viewport(container), n.Bounds) {
+		t.Fatal("the hidden row's frame is not in view, so the test cannot fail")
+	}
+	if _, err := resolvedAndVisible(pick, tree, container); !errors.Is(err, errOffScreen) {
+		t.Errorf("a row iOS says is hidden was taken as on screen: %v", err)
+	}
+
+	kb := tree.Keyboard()
+	if kb == nil {
+		t.Fatal("no keyboard in the fixture")
+	}
+	clear := clearOfKeyboard(container.Bounds, tree)
+	if clear.Y2 != kb.Bounds.Y1 || clear.Y1 != container.Bounds.Y1 {
+		t.Errorf("the swipe area %v runs under the keyboard at %v", clear, kb.Bounds)
+	}
+	if got := clearOfKeyboard(container.Bounds, &uitree.Tree{Root: &uitree.Node{}}); got != container.Bounds {
+		t.Errorf("with no keyboard the area changed: %v", got)
+	}
+}
+
+// contactsForm serves the Contacts fixture on every read, recording each tap
+// and swipe; nothing it does moves the form.
+type contactsForm struct {
+	tree   *uitree.Tree
+	taps   []string
+	swipes [][4]int
+}
+
+func (f *contactsForm) Snapshot(ctx context.Context) (*uitree.Tree, error) { return f.tree, nil }
+func (f *contactsForm) Screenshot(ctx context.Context) ([]byte, error)     { return nil, nil }
+func (f *contactsForm) Name() string                                       { return "contacts" }
+func (f *contactsForm) Tap(ctx context.Context, x, y int) error {
+	f.taps = append(f.taps, fmt.Sprintf("%d,%d", x, y))
+	return nil
+}
+func (f *contactsForm) LongPress(ctx context.Context, x, y int, d time.Duration) error { return nil }
+func (f *contactsForm) Swipe(ctx context.Context, x1, y1, x2, y2 int, d time.Duration) error {
+	f.swipes = append(f.swipes, [4]int{x1, y1, x2, y2})
+	return nil
+}
+
+// TestHiddenRowIsScrolledToNotTapped: a tap on the hidden "add birthday"
+// row scrolls for it, above the keyboard, instead of tapping the frame iOS
+// gave it at the top of the list (CHALLENGES 424).
+func TestHiddenRowIsScrolledToNotTapped(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "ios27-contacts-new-keyboard.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := uitree.ParseIOS(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &contactsForm{tree: tree}
+	h := NewHandlers()
+	h.implicitWait, h.settleWindow = 0, 0
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendWDA}
+	_, _ = tap(h, s, map[string]interface{}{"target": `text="add birthday"`})
+	if len(d.taps) != 0 {
+		t.Errorf("tapped %v, a hidden row's made-up frame", d.taps)
+	}
+	if len(d.swipes) == 0 {
+		t.Fatal("did not scroll for the hidden row")
+	}
+	kb := tree.Keyboard()
+	for _, sw := range d.swipes {
+		if sw[1] >= kb.Bounds.Y1 || sw[3] >= kb.Bounds.Y1 {
+			t.Errorf("a swipe %v ran onto the keyboard at y %d", sw, kb.Bounds.Y1)
+		}
 	}
 }

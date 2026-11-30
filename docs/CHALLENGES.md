@@ -7,14 +7,14 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-423 defects, 337 were found only by running against a real device. Eighteen
+425 defects, 338 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other sixty-six — 4, 5, 6, 14, 23,
+design rather than in the platform. The other sixty-seven — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
-363, 372, 373, 374, 378, 381, 407, 420, 421, 422 and 423 — came from reading code, the compiler, a test, a linter,
+363, 372, 373, 374, 378, 381, 407, 420, 421, 422, 423 and 425 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -9102,6 +9102,37 @@ WebDriverAgent and reads the value back. March, 7 and 1990 landed, each in
 about five seconds. For "march" and "Smarch" WebDriverAgent answered success
 and left the wheel at March, so only the read back refuses them; a value
 that differs only in case names the exact one.
+
+### 424. A hidden row was reported on screen and tapped at a frame iOS made up
+
+**Found by:** driving Contacts' new-contact form on the iOS 27 simulator for
+423, the keyboard up. `scroll-to "add birthday"` answered "on screen
+already", and a tap on it landed at the top of the form. The row was below
+the fold: its cell at y 1040 of 956 points, `visible="false"`. Its text was
+`visible="false"` too, with a frame of 0,62 320×22 — inside the list's view,
+so it passed as shown. Once that was fixed the scroll still failed: its swipe
+started under the keyboard, which covers the list's lower part, moved
+nothing, and the loop took the list for ended.
+
+**Fixed:** a node the platform says is not shown is not in view, whatever
+its bounds, for `scroll-to` and for an action's own scroll. The swipe stays
+above an iOS keyboard. On the simulator the row was then found after one
+scroll, a tap on it from the top of the form opened the birthday picker, and
+`mobium-app.sh` passed.
+
+### 425. A real phone's screenshot showed what its map hid
+
+**Found by:** reading the code after 422. The tree and the source of a
+phone's shade were blanked, but `app_screenshot` and a trace's screenshots
+still showed every notification, and a recording would too.
+
+**Fixed:** on a real phone a screenshot has the areas 422 hides painted
+black, from a read of the screen before the capture and one after, so a
+shade that opens or closes around it is covered. A screen that cannot be
+read refuses the screenshot rather than sending it unchecked. A recording
+cannot be masked frame by frame: it does not start over a phone's
+notifications or system UI, and the tool says a banner arriving later is
+recorded. Not run on a phone.
 
 ## Findings that were not defects
 

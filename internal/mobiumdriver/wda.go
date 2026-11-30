@@ -471,7 +471,7 @@ func (w *WDA) Source(ctx context.Context) (Source, error) {
 // of base64-ing them through HTTP.
 func (w *WDA) Screenshot(ctx context.Context) ([]byte, error) {
 	if w.phone != nil {
-		return w.phoneScreenshot(ctx)
+		return maskShot(ctx, w.Snapshot, w.phoneScreenshot)
 	}
 	png, err := w.sim.Screenshot(ctx)
 	if err == nil && bytes.HasPrefix(png, pngMagic) {

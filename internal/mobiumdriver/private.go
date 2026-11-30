@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/mobiumdev/mobium/internal/device"
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
@@ -68,4 +69,31 @@ func hideSource(src Source, phone bool, private func(xml.StartElement) bool, rep
 	}
 	src.XML = out
 	return src, nil
+}
+
+// maskShot is a real phone's screenshot with what Hide hides painted black.
+// The screen is read before the capture and after it, and both reads' areas
+// are masked, so a shade that opened or closed around the capture is
+// covered. A screen that cannot be read refuses the screenshot rather than
+// sending it unchecked (CHALLENGES 425).
+func maskShot(ctx context.Context, snap func(context.Context) (*uitree.Tree, error),
+	take func(context.Context) ([]byte, error)) ([]byte, error) {
+	before, err := snap(ctx)
+	if err != nil {
+		return nil, unchecked(err)
+	}
+	shot, err := take(ctx)
+	if err != nil {
+		return nil, err
+	}
+	after, err := snap(ctx)
+	if err != nil {
+		return nil, unchecked(err)
+	}
+	return uitree.MaskPNG(shot, append(append([]uitree.Rect{}, before.HiddenAreas...), after.HiddenAreas...))
+}
+
+func unchecked(err error) error {
+	return mobiumerr.Wrap(mobiumerr.CodeOf(err), err, "a real phone's screenshot is checked for its "+
+		"notifications and system UI first, and the screen could not be read")
 }

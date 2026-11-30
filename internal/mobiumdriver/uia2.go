@@ -394,6 +394,13 @@ const (
 // server base64s the image through HTTP, while adb streams the bytes. The
 // server endpoint remains the fallback for a device where screencap fails.
 func (u *UIA2) Screenshot(ctx context.Context) ([]byte, error) {
+	if u.phone.is(ctx, u.adb) {
+		return maskShot(ctx, u.Snapshot, u.screenshot)
+	}
+	return u.screenshot(ctx)
+}
+
+func (u *UIA2) screenshot(ctx context.Context) ([]byte, error) {
 	out, err := u.adb.ExecOut(ctx, "screencap", "-p")
 	if err == nil {
 		if png, ok := pngIn(out); ok {

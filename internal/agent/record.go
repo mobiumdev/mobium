@@ -54,6 +54,14 @@ func (h *Handlers) recordOn(ctx context.Context, s *session, args map[string]int
 		if !ok {
 			return nil, cannot(s, mobiumdriver.CapRecording, "record the screen")
 		}
+		// A recording cannot be masked as a screenshot is, so on a real
+		// phone it does not start over its notifications or system UI
+		// (CHALLENGES 425).
+		if tree, err := s.driver.Snapshot(ctx); err == nil && tree.Hidden > 0 {
+			return nil, mobiumerr.New(mobiumerr.DeviceNotReady, "this phone's notifications or system UI are "+
+				"on screen, and a recording would show them").
+				WithRemedy("close the notification shade or unlock the phone, then start the recording")
+		}
 		r, err := rec.StartRecording(ctx)
 		if err != nil {
 			return nil, err

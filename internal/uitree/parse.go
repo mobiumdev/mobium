@@ -166,6 +166,8 @@ type Tree struct {
 	KeyboardPackage string
 	// Hidden counts the nodes Hide blanked: a real phone's own (CHALLENGES 422).
 	Hidden int
+	// HiddenAreas is where they are, for masking a screenshot (CHALLENGES 425).
+	HiddenAreas []Rect
 }
 
 var boundsRe = regexp.MustCompile(`\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]`)
