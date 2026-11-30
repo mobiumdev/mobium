@@ -9188,9 +9188,22 @@ bar. An edge-to-edge app fills the screen and does not meet it; Android 15
 makes that the default from targetSdkVersion 35. What a passing read held was
 not captured.
 
-**Still so:** on v0.1.0-rc1, as `device_not_ready`, and on main at 92047bf,
-as `element_not_reachable`. A dialog rule cannot answer it: the window it
-names has no button.
+**Fixed:** the UiAutomator2 server reports the status bar's height: 136 on
+that AVD, the window's offset, as Android's own insets say. A phone's tree
+now carries it, read once a session and again after a rotation. A window as
+wide as the screen, starting no lower than the status bar's bottom and
+reaching the screen's, is the app's and not a dialog. A dialog keeps its
+margins: Seal's at `[120,474]` and Android's permission prompt at `[28,504]`
+still read as dialogs. The failing read is a fixture,
+`apidemos-below-status-bar-uia2.xml`, with the app's package renamed. On the
+AVD, `dialogs.sh` passed in full, and a tap under API Demos' own dialog is
+still refused as one.
+
+The read did not come back on a later boot, with three-button navigation, or
+after the launcher was frozen and resumed. So no device was seen turning a
+failing tap into `no_such_element`. The dump backend reports no status bar
+and keeps the old rule. An app window that ends above a navigation bar has
+not been seen.
 
 ## Findings that were not defects
 

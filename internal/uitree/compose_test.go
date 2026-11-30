@@ -57,3 +57,31 @@ func TestAFloatingWindowIsADialog(t *testing.T) {
 		}
 	}
 }
+
+// An app not drawn edge to edge has its window start below the status bar:
+// API Demos, targeting Android 13, on the Android 15 emulator. Knowing the
+// status bar's height, that window is the app's, not a dialog, and real
+// dialogs stay dialogs (CHALLENGES 428).
+func TestAWindowBelowTheStatusBarIsNoDialog(t *testing.T) {
+	const statusBar = 136
+	below := loadFixture(t, "apidemos-below-status-bar-uia2.xml")
+	if below.Dialog() == nil {
+		t.Fatal("without the status bar's height the window should read as a dialog, as before")
+	}
+	below.StatusBar = statusBar
+	if d := below.Dialog(); d != nil {
+		t.Errorf("the app's window below the status bar read as a dialog: %s", DialogWords(d))
+	}
+	shorter := loadFixture(t, "apidemos-below-status-bar-uia2.xml")
+	shorter.StatusBar = statusBar - 1
+	if shorter.Dialog() == nil {
+		t.Error("a window starting below the status bar's bottom should still read as a dialog")
+	}
+	for _, file := range []string{"seal-dialog-uia2.xml", "android-permission-uia2.xml"} {
+		tree := loadFixture(t, file)
+		tree.StatusBar = statusBar
+		if tree.Dialog() == nil {
+			t.Errorf("%s: no longer a dialog with the status bar's height known", file)
+		}
+	}
+}
