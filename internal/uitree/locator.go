@@ -495,6 +495,19 @@ func match(field, value string, exact bool) bool {
 	return strings.Contains(strings.ToLower(field), strings.ToLower(value))
 }
 
+// partOfSystemID reports whether a partial test ID would match n only as part
+// of an ID of the system's own windows: the "android" package's, which owns
+// the not-responding and crash dialogs. A bare ID names the app's own, so it
+// does not reach them. Under "Pixel Launcher isn't responding" the hierarchy
+// held the dialog alone, MobiumApp's testid=title matched the dialog's
+// android:id/alertTitle, and a wait for the app's title answered "visible"
+// with the dialog up. An ID named whole still finds them, and so does a
+// partial one that names the package. An app's own dialog uses the
+// framework's IDs too, but its nodes are the app's. CHALLENGES 438.
+func (l Locator) partOfSystemID(n *Node) bool {
+	return n.Package == "android" && !strings.Contains(l.Value, ":")
+}
+
 // Matches reports whether a single node satisfies the locator.
 func (l Locator) Matches(n *Node) bool {
 	if l.Role != "" && l.Kind != KindRole && !HasRole(n, l.Role) {
@@ -741,8 +754,12 @@ func (l Locator) resolveOwn(t *Tree) []*Node {
 	named := map[*Node]bool{}
 	t.Walk(func(n *Node) bool {
 		if l.Matches(n) {
+			whole := l.Kind == KindTestID && !l.Exact && !l.Whole && (n.TestID == l.Value || n.ShortTestID() == l.Value)
+			if l.Kind == KindTestID && !l.Exact && !l.Whole && !whole && l.partOfSystemID(n) {
+				return true
+			}
 			out = append(out, n)
-			if l.Kind == KindTestID && !l.Exact && !l.Whole && (n.TestID == l.Value || n.ShortTestID() == l.Value) {
+			if whole {
 				exact = append(exact, n)
 			}
 		} else if l.labelOnly(n) {
