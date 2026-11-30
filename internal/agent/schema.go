@@ -756,8 +756,10 @@ func GetToolSchemas() []Tool {
 				"follows the context** — the page's console in a WebView, the device log on the " +
 				"native shell. **Each read reports what arrived since the last one**, so " +
 				"\"nothing was logged during this step\" is assertable. The console includes " +
-				"uncaught errors and unhandled promise rejections, and capture starts when the " +
-				"context is entered. The device log's first read returns the most recent lines, " +
+				"uncaught errors and unhandled promise rejections. Capture starts when the " +
+				"context is entered, and from then on at the start of every page the WebView " +
+				"loads, so what a page logs or throws while loading, or after a link, is kept. " +
+				"The device log's first read returns the most recent lines, " +
 				"since there is no earlier read to continue from; a read narrowed by app or " +
 				"level leaves the rest unread. For why an app died, app_crashes is the record " +
 				"that survives — the log is a ring that noise overruns.",

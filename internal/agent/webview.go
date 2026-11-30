@@ -204,6 +204,7 @@ func (h *Handlers) switchContext(ctx context.Context, args map[string]interface{
 		// here is not worth refusing the context switch over — the page is
 		// attached and usable, and app_logs will say so.
 		_ = webview.InstallConsole(ctx, sess)
+		webview.ConsoleAtLoad(ctx, sess)
 		return Result("switched to "+c.ID,
 			ContextView{ID: c.ID, Title: c.Title, URL: c.URL, Current: true}), nil
 	}

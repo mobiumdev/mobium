@@ -107,17 +107,53 @@ type ConsoleEntry struct {
 // InstallConsole starts capturing console output in a page.
 //
 // Called when a context is entered rather than when logs are first read,
-// because anything logged before the shim is installed is gone. It still
-// cannot catch what happened before that — a page that threw during load has
-// already thrown — and callers are told so rather than left to assume
-// otherwise.
+// because anything logged before the shim is installed is gone. What the
+// page already did before the context was entered is gone too; every page
+// it loads after is captured from its start by ConsoleAtLoad.
 func InstallConsole(ctx context.Context, e evaluator) error {
 	// Substituted rather than formatted: this is a JavaScript program, and
 	// running fmt.Sprintf over it would break the day somebody writes a
 	// modulo or a percent sign into the script.
-	script := strings.ReplaceAll(installConsoleScript, "__LIMIT__",
-		strconv.Itoa(consoleBufferLimit))
+	script := consoleScript()
 	_, err := e.Evaluate(ctx, script)
+	return err
+}
+
+func consoleScript() string {
+	return strings.ReplaceAll(installConsoleScript, "__LIMIT__", strconv.Itoa(consoleBufferLimit))
+}
+
+// atLoad is implemented by a page that can run a script at the start of
+// every document it loads, before the page's own.
+type atLoad interface {
+	runAtLoad(ctx context.Context, script string) error
+}
+
+// ConsoleAtLoad has the page install the capture at the start of every
+// document it loads from now on, so what a page logs or throws while it
+// loads, and after a navigation, is kept (CHALLENGES 427). It reports
+// whether the page could; one that cannot is captured from when it is read.
+func ConsoleAtLoad(ctx context.Context, p Page) bool {
+	a, ok := p.(atLoad)
+	return ok && a.runAtLoad(ctx, consoleScript()) == nil
+}
+
+// runAtLoad registers script with Chrome for every new document.
+func (s *Session) runAtLoad(ctx context.Context, script string) error {
+	if _, err := s.call(ctx, "Page.enable", nil); err != nil {
+		return err
+	}
+	_, err := s.call(ctx, "Page.addScriptToEvaluateOnNewDocument", map[string]interface{}{"source": script})
+	return err
+}
+
+// runAtLoad sets WebKit's bootstrap script, which runs at the start of every
+// document the page loads.
+func (s *IOSSession) runAtLoad(ctx context.Context, script string) error {
+	if _, err := s.call(ctx, "Page.enable", nil); err != nil {
+		return err
+	}
+	_, err := s.call(ctx, "Page.setBootstrapScript", map[string]any{"source": script})
 	return err
 }
 

@@ -7,14 +7,14 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-426 defects, 338 were found only by running against a real device. Eighteen
+427 defects, 338 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other sixty-eight — 4, 5, 6, 14, 23,
+design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
-363, 372, 373, 374, 378, 381, 407, 420, 421, 422, 423, 425 and 426 — came from reading code, the compiler, a test, a linter,
+363, 372, 373, 374, 378, 381, 407, 420, 421, 422, 423, 425, 426 and 427 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -9148,6 +9148,23 @@ shadow root has none. The page's map then listed all four, a fill and a tap
 reached the page through the root, and the nested checkbox was set, on the
 emulator in Chrome and the iOS 27 simulator in Safari (`shadow-dom.sh`). A
 closed root is out of any page script's reach, and stays out of the map.
+
+### 427. What a page logged while it loaded was lost
+
+**Found by:** reading the console capture, which said so: it was installed
+when a context was entered, and again when a read found a new document
+without it. A page that logged an error and threw while it loaded, then was
+reloaded, read back "nothing logged since the last read" in Chrome on the
+Android 17 emulator and in Safari on the iOS 27 simulator. A load's errors
+are often the ones that matter, and a link lost them the same way.
+
+**Fixed:** the capture is also registered to run at the start of every
+document the page loads: Chrome's `Page.addScriptToEvaluateOnNewDocument`
+and WebKit's `Page.setBootstrapScript`. Both answered success and ran
+nothing until each protocol's `Page` domain was enabled. Then both lines
+were read back after a link and after a reload, on both devices
+(`console-load.sh`). What a page did before the context was entered is
+still gone.
 
 ## Findings that were not defects
 
