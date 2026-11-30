@@ -3,8 +3,12 @@ package webview
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gorilla/websocket"
 )
 
 // fakeEval stands in for a page, recording what was evaluated and replying
@@ -111,5 +115,62 @@ func TestConsoleSurfacesABrokenBuffer(t *testing.T) {
 	f = &fakeEval{err: errors.New("page is gone")}
 	if _, err := Console(context.Background(), f, ""); err == nil {
 		t.Error("swallowed an evaluate failure")
+	}
+}
+
+// TestConsoleRunsAtEveryLoad: Chrome takes the capture as a script for every
+// new document, and only once its Page domain is enabled — the script was
+// accepted without it and never ran (CHALLENGES 427). The script is the
+// capture itself, so a page's load-time output is buffered before the
+// page's own scripts run.
+func TestConsoleRunsAtEveryLoad(t *testing.T) {
+	up := websocket.Upgrader{}
+	var methods []string
+	var source string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		for {
+			var m struct {
+				ID     int                    `json:"id"`
+				Method string                 `json:"method"`
+				Params map[string]interface{} `json:"params"`
+			}
+			if err := c.ReadJSON(&m); err != nil {
+				return
+			}
+			methods = append(methods, m.Method)
+			if s, ok := m.Params["source"].(string); ok {
+				source = s
+			}
+			_ = c.WriteJSON(map[string]interface{}{"method": "Page.frameNavigated"}) // an event first
+			_ = c.WriteJSON(map[string]interface{}{"id": m.ID, "result": map[string]interface{}{}})
+		}
+	}))
+	defer srv.Close()
+	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if resp != nil {
+		resp.Body.Close()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Session{conn: conn}
+	defer s.Close()
+	if !ConsoleAtLoad(context.Background(), s) {
+		t.Fatal("the page did not take the script")
+	}
+	if strings.Join(methods, ",") != "Page.enable,Page.addScriptToEvaluateOnNewDocument" {
+		t.Errorf("sent %v", methods)
+	}
+	if !strings.Contains(source, "window.__mobiumConsole") || strings.Contains(source, "__LIMIT__") {
+		t.Errorf("the script registered is not the capture: %.80q", source)
+	}
+
+	if ConsoleAtLoad(context.Background(), struct{ Page }{}) {
+		t.Error("a page with no way to run a script at load said it took one")
 	}
 }

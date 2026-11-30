@@ -27,6 +27,10 @@ import (
 // which frame each one is in, "" for the page itself. MobiumApp's Frames
 // page mapped its own button and none of its frames' (CHALLENGES 228).
 //
+// Each document's open shadow roots are visited too, nested ones included:
+// a web component's controls are inside one, and were left out of the map
+// (CHALLENGES 426). A closed root is out of the page's reach, and of the map's.
+//
 // __mobiumRect is an element's rectangle in the top page's viewport: a
 // frame's elements report theirs in the frame's, so each enclosing frame's
 // position and border is added.
@@ -38,15 +42,16 @@ const candidatesJS = `function __mobiumCandidates() {
   const sel = 'a,button,input,select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=tab],[role=slider],[onclick],[contenteditable=true]';
   const out = [];
   out.paths = [];
-  const visit = (doc, path) => {
-    doc.querySelectorAll(sel).forEach(e => {
+  const visit = (root, path) => {
+    root.querySelectorAll(sel).forEach(e => {
       const r = e.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
-      const st = doc.defaultView.getComputedStyle(e);
+      const st = e.ownerDocument.defaultView.getComputedStyle(e);
       if (st.visibility === 'hidden' || st.display === 'none' || st.opacity === '0') return;
       out.push(e);
       out.paths.push(path);
     });
+    root.querySelectorAll('*').forEach(h => { if (h.shadowRoot) visit(h.shadowRoot, path); });
   };
   const frames = (doc, path) => {
     doc.querySelectorAll('iframe,frame').forEach((f, i) => {
