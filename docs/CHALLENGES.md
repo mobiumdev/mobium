@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-432 defects, 342 were found only by running against a real device. Nineteen
+433 defects, 343 were found only by running against a real device. Nineteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406 and 430 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9269,6 +9269,30 @@ map does; anything that cannot be checked says nothing. An ARIA switch is
 a switch, not a button. Both devices read checked and unchecked boxes, a
 radio, a switch and a box in a shadow root, and followed `set`, `unset` and
 a tap (`shadow-dom.sh`).
+
+### 433. A tap in a zoomed or covered page reached something else, reported done
+
+**Found by:** closing a gap left by 429, which fixed Safari alone. In Chrome
+on the Android 17 emulator, a page at twice its size panned 176 CSS px by a
+drag: a tap on "Middle one" went to where it had been unpanned, the page
+said "right", and the tap was reported done. Chrome's rectangles are the
+layout viewport's, and the pan was never taken off. Then in MobiumApp's web
+form on the iOS 27 simulator, with the keyboard up, a checkbox at y 560 of a
+visible 333 was tapped under the keyboard and reported done, and the box did
+not change. And after the keyboard had gone, the WKWebView kept a visual
+viewport 333 CSS px tall and 17 px down, which read a box on screen as off
+it, or put a tap 50 device px above it.
+
+**Fixed:** the visible area is the visual viewport only while the page is
+zoomed — `visualViewport.pageLeft` less `scrollX`, 176 in Chrome and 0 in
+Safari — and the page's own size otherwise. It is taken off a rectangle
+before scaling, as the page's check reported it after its own scroll, and
+every check of whether an element is in view uses it. An element still out
+of view after `scrollIntoView` is scrolled the rest of the way. A point
+under an iOS keyboard, from the native tree, is refused with a remedy that
+works. `zoomed-page.sh` passed on the emulator, four taps in four, and
+failed with the binary from main; the keyboard case tapped the box each
+time on the simulator.
 
 ## Findings that were not defects
 

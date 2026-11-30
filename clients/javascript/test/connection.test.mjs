@@ -348,6 +348,27 @@ const within = (p, ms) => Promise.race([settle(p), new Promise((r) => setTimeout
   await d.close()
 }
 
+// -- launch options, install's grant, notifications' app ----------------------
+{
+  process.env.MOBIUM_FAKE = 'ok'
+  const d = await m.connect({ binary: FAKE })
+  const sorted = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).sort()))
+  const r = await d.launch('com.example', { activity: '.Cart', extras: { n: 3 }, timed: true, fresh: true })
+  check(r.launch_state === sorted({ app: 'com.example', activity: '.Cart', extras: { n: 3 }, timed: true, fresh: true }),
+    `launch sent ${r.launch_state}`)
+  const i = await d.launch('com.example', { arguments: ['-x'], environment: { API: 'local' } })
+  check(i.launch_state === sorted({ app: 'com.example', arguments: ['-x'], environment: { API: 'local' } }),
+    `launch sent ${i.launch_state}`)
+  check((await d.launch('com.example')).launch_state === '{"app":"com.example"}', 'a plain launch sent options')
+  check(await d.install('/tmp/a.apk') === '{"path":"/tmp/a.apk"}', 'install sent grant unasked')
+  check(await d.install('/tmp/a.apk', { grant: false }) === '{"grant":false,"path":"/tmp/a.apk"}',
+    'install({ grant: false }) did not send grant false')
+  check((await d.notifications())[0].package === '{}', 'notifications() sent an app unasked')
+  check((await d.notifications({ app: 'com.example' }))[0].package === '{"app":"com.example"}',
+    'notifications({ app }) did not send the app')
+  await d.close()
+}
+
 report()
 
 function report() {

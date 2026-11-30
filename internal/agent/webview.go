@@ -228,12 +228,21 @@ func (h *Handlers) switchContext(ctx context.Context, args map[string]interface{
 // still attached and still answers, but the WebView found below is the front
 // app's, so a point computed from it lands on whatever is there. CHALLENGES 144.
 func (h *Handlers) webFrame(ctx context.Context, s *session) (*webview.Frame, error) {
+	frame, kb, err := h.webFrameIn(ctx, s)
+	if err == nil && kb != nil {
+		frame.Covered = kb.Bounds
+	}
+	return frame, err
+}
+
+// webFrameIn is webFrame, with the iOS keyboard over the WebView when one is.
+func (h *Handlers) webFrameIn(ctx context.Context, s *session) (*webview.Frame, *uitree.Node, error) {
 	tree, err := s.driver.Snapshot(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if front := tree.Package(); s.pageBehind(front) {
-		return nil, mobiumerr.New(mobiumerr.DeviceNotReady,
+		return nil, nil, mobiumerr.New(mobiumerr.DeviceNotReady,
 			"%s belongs to %s, which is no longer in front (%s is), so its page is not on screen and a tap "+
 				"into it would land on whatever is", s.webCtx, s.webApp, front).
 			WithRemedy(fmt.Sprintf("app_launch %s to bring it back, then app_context %s again, since launching "+
@@ -257,11 +266,11 @@ func (h *Handlers) webFrame(ctx context.Context, s *session) (*webview.Frame, er
 		// apps, while chrome.sh's page was in a plain tab under a prompt
 		// that a tap of "No thanks" would close. CHALLENGES 268.
 		if text := appDialogText(tree); text != "" {
-			return nil, webDialogOver(text, s.webCtx)
+			return nil, nil, webDialogOver(text, s.webCtx)
 		}
 		if a, ok := mobiumdriver.AsAlerts(s.driver); ok {
 			if text, aerr := a.AlertText(ctx); aerr == nil && strings.TrimSpace(text) != "" {
-				return nil, webDialogOver(text, s.webCtx)
+				return nil, nil, webDialogOver(text, s.webCtx)
 			}
 		}
 		// Two causes look the same from here, and only the first has a
@@ -271,7 +280,7 @@ func (h *Handlers) webFrame(ctx context.Context, s *session) (*webview.Frame, er
 		// while Chrome is already running, within about five seconds, and
 		// then nothing native can say where the page is.
 		// CHALLENGES 200.
-		return nil, mobiumerr.New(mobiumerr.NoSuchContext, "%s is in front but its accessibility tree has no "+
+		return nil, nil, mobiumerr.New(mobiumerr.NoSuchContext, "%s is in front but its accessibility tree has no "+
 			"WebView, so where %s sits on screen cannot be measured and a tap is refused. Either the app "+
 			"moved to a screen without one, or it still shows the page and stopped reporting its WebView — "+
 			"Chrome's installed web apps do this when opened while Chrome is running. Reading the page still works: "+
@@ -282,14 +291,19 @@ func (h *Handlers) webFrame(ctx context.Context, s *session) (*webview.Frame, er
 
 	metrics, err := s.web.LayoutMetrics(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// The iOS keyboard over an app's WebView changes the page's viewport and
 	// not the WebView, so the two heights no longer say where the page sits
 	// (CHALLENGES 230). Not in Safari, whose chrome is what the comparison
 	// is for, keyboard or not.
-	if k := tree.Keyboard(); k != nil && k.Bounds.Y1 < host.Bounds.Y2 && tree.Package() != safariBundleID {
-		return webview.NewFrameUnderKeyboard(host.Bounds, metrics)
+	kb := tree.Keyboard()
+	if kb != nil && kb.Bounds.Y1 >= host.Bounds.Y2 {
+		kb = nil
+	}
+	if kb != nil && tree.Package() != safariBundleID {
+		f, err := webview.NewFrameUnderKeyboard(host.Bounds, metrics)
+		return f, kb, err
 	}
 	// Android's keyboard is the same case in another window, missing from
 	// the tree: on the Pixel 8 Pro it left MobiumApp's WebView 770 CSS pixels
@@ -297,17 +311,18 @@ func (h *Handlers) webFrame(ctx context.Context, s *session) (*webview.Frame, er
 	// Its touchable region is read as the keyboard check reads it — only
 	// while something has focus, since it costs a dumpsys. CHALLENGES 294.
 	if keyboardOverWebView(ctx, s, tree, host.Bounds) {
-		return webview.NewFrameUnderKeyboard(host.Bounds, metrics)
+		f, err := webview.NewFrameUnderKeyboard(host.Bounds, metrics)
+		return f, nil, err
 	}
 	frame, err := webview.NewFrame(host.Bounds, metrics)
 	if err != nil && host.Bounds.Width() > 0 && metrics != nil && metrics.CSSWidth > 0 {
 		// A WebView taller than its page: where the page starts is read from
 		// text both trees can see, or the refusal stands (CHALLENGES 248).
 		if anchored, aerr := webview.AnchorFrame(ctx, s.web, host, metrics); aerr == nil {
-			return anchored, nil
+			return anchored, kb, nil
 		}
 	}
-	return frame, err
+	return frame, kb, err
 }
 
 // safariBundleID is mobile Safari, whose WebView is under its own chrome.
@@ -761,19 +776,15 @@ func (h *Handlers) aimWeb(ctx context.Context, s *session, target string) (int, 
 				return 0, 0, nil, err
 			}
 			if b.Status == "ok" && b.X == a.X && b.Y == a.Y && b.W == a.W && b.H == a.H {
-				p := frame.ToDevice(b.PX, b.PY, 0, 0)
-				if !frame.Holds(p.X1, p.Y1) {
-					return 0, 0, nil, mobiumerr.New(mobiumerr.ElementNotReachable, "the page puts %s at (%d, %d), "+
-						"outside the WebView on screen, %s: where the page sits in it is not known, "+
-						"and nothing was touched", target, p.X1, p.Y1, frame.Host).
-						WithRemedy("app_screenshot to see the page, then tap it by x and y; or zoom the page " +
-							"back out, which a focused field zoomed in")
+				x, y, perr := webPoint(frame, b, target)
+				if perr != nil {
+					return 0, 0, nil, perr
 				}
 				var cover *CoverView
 				if b.Moved {
 					cover = &CoverView{Label: b.Cover, Control: true}
 				}
-				return p.X1, p.Y1, cover, nil
+				return x, y, cover, nil
 			}
 			a = &webview.Actionability{Status: "failed", Check: "stable", Reason: "the element is moving or resizing"}
 			if b.Status != "ok" {
@@ -793,6 +804,32 @@ func (h *Handlers) aimWeb(ctx context.Context, s *session, target string) (int, 
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+}
+
+// webPoint is where a web element's touch point is on screen, from the
+// visible area as the page's check left it, after its own scroll; a point
+// under the iOS keyboard or outside the WebView is refused, not touched
+// (CHALLENGES 429, 433).
+func webPoint(frame *webview.Frame, b *webview.Actionability, target string) (int, int, error) {
+	at := *frame
+	if b.View {
+		at.OffsetX, at.OffsetY = b.OX, b.OY
+	}
+	p := at.ToDevice(b.PX, b.PY, 0, 0)
+	if c := frame.Covered; !c.Empty() && p.X1 >= c.X1 && p.X1 < c.X2 && p.Y1 >= c.Y1 && p.Y1 < c.Y2 {
+		return 0, 0, failedCheck(mobiumerr.ElementNotReachable, target, checkVisible,
+			"under the keyboard, and the page cannot scroll it above it", "a touch there would reach a key").
+			WithRemedy("press enter (app_keyboard with key \"enter\"), which most fields answer by giving " +
+				"up focus, or tap outside the field; then act on it again")
+	}
+	if !frame.Holds(p.X1, p.Y1) {
+		return 0, 0, mobiumerr.New(mobiumerr.ElementNotReachable, "the page puts %s at (%d, %d), "+
+			"outside the WebView on screen, %s: where the page sits in it is not known, "+
+			"and nothing was touched", target, p.X1, p.Y1, frame.Host).
+			WithRemedy("app_screenshot to see the page, then tap it by x and y; or zoom the page " +
+				"back out, which a focused field zoomed in")
+	}
+	return p.X1, p.Y1, nil
 }
 
 // webCheckFailed is the refusal for a web target that never became

@@ -31,6 +31,24 @@ import (
 // a web component's controls are inside one, and were left out of the map
 // (CHALLENGES 426). A closed root is out of the page's reach, and of the map's.
 //
+// __mobiumView is what is on screen, in the coordinates getBoundingClientRect
+// uses. Chrome's are the layout viewport's, and a page zoomed and panned
+// shows part of it: Chrome panned 176 CSS px read a button off the screen
+// as in view, and a tap went to the button now there (CHALLENGES 433).
+// Safari's are already relative to what is on screen. visualViewport.pageLeft
+// less scrollX is the visible area's left edge in both: 176 in Chrome, 0 in
+// Safari.
+//
+// The visual viewport is used only while the page is zoomed: an app's
+// WKWebView kept one 333 CSS px tall, 17 px down, after the keyboard had
+// gone, and a box on screen read as off it, or was tapped 50 device px
+// above itself. What a keyboard covers is the native tree's to say
+// (Frame.Covered).
+//
+// __mobiumReveal centers an element in what is on screen, scrolling the rest
+// of the way by hand when scrollIntoView, which centers it in the layout
+// viewport, leaves it outside.
+//
 // __mobiumRect is an element's rectangle in the top page's viewport: a
 // frame's elements report theirs in the frame's, so each enclosing frame's
 // position and border is added.
@@ -68,6 +86,25 @@ const candidatesJS = `function __mobiumCandidates() {
   visit(document, '');
   frames(document, '');
   return out;
+}
+function __mobiumView() {
+  const vv = window.visualViewport;
+  if (!vv) return {left: 0, top: 0, right: innerWidth, bottom: innerHeight};
+  if (vv.scale <= 1.01) return {left: 0, top: 0, right: innerWidth, bottom: innerHeight};
+  const left = vv.pageLeft - scrollX, top = vv.pageTop - scrollY;
+  return {left: left, top: top, right: left + vv.width, bottom: top + vv.height};
+}
+function __mobiumOutOfView(r) {
+  const v = __mobiumView();
+  return r.top < v.top || r.left < v.left || r.bottom > v.bottom || r.right > v.right;
+}
+function __mobiumReveal(el) {
+  el.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+  const r = __mobiumRect(el);
+  if (!__mobiumOutOfView(r)) return;
+  const v = __mobiumView();
+  window.scrollBy({left: (r.left + r.right - v.left - v.right) / 2,
+    top: (r.top + r.bottom - v.top - v.bottom) / 2, behavior: 'instant'});
 }
 function __mobiumRect(el) {
   const r = el.getBoundingClientRect();
@@ -259,9 +296,15 @@ func (s *Session) Text(ctx context.Context) (string, error) { return pageText(ct
 type Frame struct {
 	OriginX, OriginY int
 	Scale            float64
+	// OffsetX and OffsetY are where the visible area starts in the page's
+	// own coordinates, taken off before scaling (CHALLENGES 433).
+	OffsetX, OffsetY float64
 	// Host is the WebView on screen. A point the page puts outside it was
 	// placed by a frame that is wrong, and is not touched (CHALLENGES 429).
 	Host uitree.Rect
+	// Covered is the iOS keyboard over it, from the native tree; a point
+	// under it is not touched (CHALLENGES 433).
+	Covered uitree.Rect
 }
 
 // Holds reports whether a device point is inside the WebView on screen. A
@@ -315,7 +358,7 @@ func NewFrame(host uitree.Rect, m *Metrics) (*Frame, error) {
 		}
 	}
 
-	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: scale, Host: host}, nil
+	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: scale, Host: host, OffsetX: m.OffsetX, OffsetY: m.OffsetY}, nil
 }
 
 // NewFrameUnderKeyboard is NewFrame for an app's own WebView with the iOS
@@ -335,13 +378,14 @@ func NewFrameUnderKeyboard(host uitree.Rect, m *Metrics) (*Frame, error) {
 	if m == nil || m.CSSWidth <= 0 {
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "the page reported no viewport size")
 	}
-	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: float64(host.Width()) / m.CSSWidth, Host: host}, nil
+	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: float64(host.Width()) / m.CSSWidth, Host: host,
+		OffsetX: m.OffsetX, OffsetY: m.OffsetY}, nil
 }
 
 // ToDevice converts a CSS-pixel rectangle to device pixels on screen.
 func (f *Frame) ToDevice(x, y, w, h float64) uitree.Rect {
-	x1 := f.OriginX + int(x*f.Scale)
-	y1 := f.OriginY + int(y*f.Scale)
+	x1 := f.OriginX + int((x-f.OffsetX)*f.Scale)
+	y1 := f.OriginY + int((y-f.OffsetY)*f.Scale)
 	return uitree.Rect{
 		X1: x1,
 		Y1: y1,

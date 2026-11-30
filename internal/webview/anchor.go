@@ -102,8 +102,8 @@ func AnchorFrame(ctx context.Context, e evaluator, host *uitree.Node, m *Metrics
 			if !ok {
 				continue
 			}
-			xs = append(xs, n.X1-int(r.X*scale))
-			ys = append(ys, n.Y1-int(r.Y*scale))
+			xs = append(xs, n.X1-int((r.X-m.OffsetX)*scale))
+			ys = append(ys, n.Y1-int((r.Y-m.OffsetY)*scale))
 		}
 	}
 	x, xok := agreed(xs, scale)
@@ -112,7 +112,7 @@ func AnchorFrame(ctx context.Context, e evaluator, host *uitree.Node, m *Metrics
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "the page's text and the WebView's did not agree on "+
 			"where the page starts (%d anchors)", len(xs))
 	}
-	return &Frame{OriginX: x, OriginY: y, Scale: scale, Host: host.Bounds}, nil
+	return &Frame{OriginX: x, OriginY: y, Scale: scale, Host: host.Bounds, OffsetX: m.OffsetX, OffsetY: m.OffsetY}, nil
 }
 
 // anchorsAsked bounds how many words are looked for in the page.

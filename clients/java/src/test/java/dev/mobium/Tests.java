@@ -62,6 +62,7 @@ public final class Tests {
         closeIsIdempotentAndEndsAWaitingCall();
         anAnswerWithNoIdFailsTheCallInFlight();
         startOpensTheSessionAndQuitEndsIt();
+        launchInstallAndNotificationsSendTheirOptions();
         quitWarnsAboutWhatItDiscarded();
         filesSendTheirArgumentsAndDecodeTheAnswer();
         mapDiffSendsDiffAndReturnsTheDiff();
@@ -496,6 +497,27 @@ public final class Tests {
         } finally {
             log.removeHandler(handler);
             log.setUseParentHandlers(true);
+        }
+    }
+
+    static void launchInstallAndNotificationsSendTheirOptions() {
+        String fake = FakeProcess.launcher("ok", null);
+        try (Mobium d = Mobium.builder().binary(fake).connect()) {
+            Map<String, Object> opts = new java.util.LinkedHashMap<>();
+            opts.put("activity", ".Cart");
+            opts.put("timed", true);
+            Map<String, Object> echo = Json.asObject(d.launchWith("com.example", opts).get("echo"));
+            eq("launchWith sends the app", "com.example", Json.str(echo, "app"));
+            eq("launchWith sends the activity", ".Cart", Json.str(echo, "activity"));
+            eq("launchWith sends timed", Boolean.TRUE, echo.get("timed"));
+            Map<String, Object> plain = Json.asObject(Json.parse(d.install(java.nio.file.Path.of("/tmp/a.apk"))));
+            yes("install sends no grant unasked", !plain.containsKey("grant"));
+            Map<String, Object> none = Json.asObject(Json.parse(d.installWithoutGrant(java.nio.file.Path.of("/tmp/a.apk"))));
+            eq("installWithoutGrant sends grant false", Boolean.FALSE, none.get("grant"));
+            Map<String, Object> all = Json.asObject(Json.parse(Json.str(d.notifications().get(0), "package")));
+            yes("notifications sends no app unasked", !all.containsKey("app"));
+            Map<String, Object> one = Json.asObject(Json.parse(Json.str(d.notificationsFrom("com.example").get(0), "package")));
+            eq("notificationsFrom sends the app", "com.example", Json.str(one, "app"));
         }
     }
 

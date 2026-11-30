@@ -2,6 +2,7 @@
 test framework and no device: `python3 clients/python/tests/test_connection.py`.
 make ci runs it."""
 
+import json
 import os
 import pathlib
 import stat
@@ -289,6 +290,24 @@ os.environ.pop("MOBIUM_SESSION")
 os.environ["MOBIUM_FAKE_NOTIFYLOG"] = ""
 sent = pathlib.Path(log).read_text().split() if os.path.exists(log) else []
 check(sent[:1] == ["session=run7"], f"the pipe saw {sent[:1]}, want MOBIUM_SESSION=run7 over the environment's")
+
+# -- launch options, install's grant, notifications' app ---------------------
+d = connect(binary=FAKE)
+sent = lambda v: json.loads(v)
+r = d.launch("com.example", activity=".Cart", extras={"n": 3, "b": True}, timed=True, fresh=True)
+check(sent(r["launch_state"]) == {"app": "com.example", "activity": ".Cart", "extras": {"n": 3, "b": True},
+                                  "timed": True, "fresh": True}, f"launch sent {r['launch_state']}")
+r = d.launch("com.example", arguments=["-x"], environment={"API": "local"})
+check(sent(r["launch_state"]) == {"app": "com.example", "arguments": ["-x"], "environment": {"API": "local"}},
+      f"launch sent {r['launch_state']}")
+check(sent(d.launch("com.example")["launch_state"]) == {"app": "com.example"}, "a plain launch sent options")
+check(sent(d.install("/tmp/a.apk")) == {"path": "/tmp/a.apk"}, "install sent grant unasked")
+check(sent(d.install("/tmp/a.apk", grant=False)) == {"path": "/tmp/a.apk", "grant": False},
+      "install(grant=False) did not send grant false")
+check(sent(d.notifications()[0]["package"]) == {}, "notifications() sent an app unasked")
+check(sent(d.notifications(app="com.example")[0]["package"]) == {"app": "com.example"},
+      "notifications(app=) did not send the app")
+d.close()
 
 os.remove(FAKE)
 if failures:
