@@ -358,6 +358,19 @@ namespace Mobium
         /// </summary>
         public void LaunchWithGrayBox(string app) => Act("app_launch", Args("app", app, "gray_box", true));
 
+        /// <summary>
+        /// Launches an app with options, which start it afresh: <c>arguments</c> and
+        /// <c>environment</c> on iOS; <c>activity</c>, <c>action</c>, <c>data</c> and
+        /// <c>extras</c> on Android, where <c>timed</c> reports how long the activity took
+        /// to draw. <c>fresh</c> stops the app first. A platform's options are refused on
+        /// the other. The answer holds <c>launch_state</c> and <c>launch_ms</c> for a timed launch.
+        /// </summary>
+        public IDictionary<string, object?> LaunchWith(string app, IDictionary<string, object?> options)
+        {
+            var a = new Dictionary<string, object?>(options) { ["app"] = app };
+            return Data("app_launch", a);
+        }
+
         /// <summary>Stops a running app.</summary>
         public void Terminate(string app) => Act("app_terminate", Args("app", app));
 

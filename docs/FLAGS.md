@@ -151,11 +151,19 @@ command mentions them.
 | `app_keyboard` | `hide` | boolean | keyboard |
 | `app_keyboard` | `key` | string | keyboard |
 | `app_keyboard` | `text` | string | keyboard |
+| `app_launch` | `action` | string | launch |
+| `app_launch` | `activity` | string | launch |
 | `app_launch` | `app` | string | launch |
+| `app_launch` | `arguments` | array | launch |
+| `app_launch` | `data` | string | launch |
 | `app_launch` | `device` | string | _global_ --device |
 | `app_launch` | `driver` | string | _global_ --driver |
+| `app_launch` | `environment` | object | launch |
+| `app_launch` | `extras` | object | launch |
+| `app_launch` | `fresh` | boolean | launch |
 | `app_launch` | `gray_box` | boolean | launch |
 | `app_launch` | `hit_test` | boolean | launch |
+| `app_launch` | `timed` | boolean | launch |
 | `app_list_apps` | `device` | string | _global_ --device |
 | `app_list_apps` | `driver` | string | _global_ --driver |
 | `app_list_apps` | `system` | boolean | apps |
@@ -419,7 +427,7 @@ arguments and the two global flags.
 | `inspect` | — | --open --port --record | darwin, windows |
 | `install` | app_install | --no-grant | grant, path |
 | `keyboard` | app_keyboard | --hide --key --text | hide, key, text |
-| `launch` | app_launch | --gray-box --hit-test | app, gray_box, hit_test |
+| `launch` | app_launch | --action --activity --data --fresh --gray-box --hit-test --timed | action, activity, app, arguments, data, environment, extras, fresh, gray_box, hit_test, timed |
 | `locale` | app_locale | — | app, locale |
 | `location` | app_location | --clear --gpx --lat --lon --speed | clear, gpx, latitude, longitude, speed, waypoints |
 | `lock` | app_lock | — | state |

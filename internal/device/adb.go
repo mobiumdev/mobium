@@ -8,11 +8,13 @@ import (
 	"context"
 	"fmt"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -580,33 +582,169 @@ func (a *ADB) LaunchAppWith(ctx context.Context, pkg string, opts ...string) err
 }
 
 func (a *ADB) launch(ctx context.Context, pkg string, opts []string) error {
+	_, err := a.LaunchSpec(ctx, pkg, Launch{Opts: opts})
+	return err
+}
+
+// Launch is how an app is started beyond its package.
+type Launch struct {
+	// Activity is the activity to start, ".Main" or a full class name; ""
+	// resolves the launcher's.
+	Activity string
+	// Opts are `am start` options, already quoted for the device's shell.
+	Opts []string
+	// Wait adds -W: `am start` returns once the activity has drawn its
+	// first frame, and says how long that took.
+	Wait bool
+}
+
+// LaunchInFront is a timed launch of an app already in front, which started
+// nothing.
+const LaunchInFront = "IN_FRONT"
+
+// LaunchTiming is what `am start -W` reports.
+type LaunchTiming struct {
+	State   string // COLD, WARM or HOT
+	TotalMs int    // from the intent to the first frame
+	WaitMs  int    // the same, with the system's own work before it
+}
+
+// LaunchSpec starts pkg as l says. With Wait it returns the timing `am
+// start -W` printed, or an error when it printed none.
+func (a *ADB) LaunchSpec(ctx context.Context, pkg string, l Launch) (*LaunchTiming, error) {
 	component := ""
+	if l.Activity != "" {
+		component = pkg + "/" + l.Activity
+		if strings.Contains(l.Activity, "/") {
+			component = l.Activity
+		}
+	}
 	for _, category := range []string{"", "android.intent.category.LEANBACK_LAUNCHER"} {
+		if component != "" {
+			break
+		}
 		args := []string{"cmd", "package", "resolve-activity", "--brief"}
 		if category != "" {
 			args = append(args, "-a", "android.intent.action.MAIN", "-c", category)
 		}
 		out, err := a.Shell(ctx, append(args, pkg)...)
 		if err != nil {
-			return fmt.Errorf("resolve launcher activity for %s: %w", pkg, err)
+			return nil, fmt.Errorf("resolve launcher activity for %s: %w", pkg, err)
 		}
-		if component = resolvedComponent(out); component != "" {
-			break
-		}
+		component = resolvedComponent(out)
 	}
 	if component == "" {
-		return mobiumerr.New(mobiumerr.InvalidArgument, "%s has no launchable activity (is it installed?)", pkg)
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%s has no launchable activity (is it installed?)", pkg)
 	}
 
-	started, err := a.Shell(ctx, append(append([]string{"am", "start"}, opts...), "-n", component)...)
+	argv := []string{"am", "start"}
+	if l.Wait {
+		argv = append(argv, "-W")
+	}
+	argv = append(append(argv, l.Opts...), "-n", shellQuote(component))
+	started, err := a.Shell(ctx, argv...)
+	// An activity the app does not export: Android 17 exited 255 with a
+	// SecurityException and its stack on stderr.
+	if err != nil && strings.Contains(err.Error(), "not exported") {
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%s does not export %s, so nothing outside the "+
+			"app may start it", pkg, component).
+			WithRemedy("launch it without activity, or name one the app exports")
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// `am start` prints its failures on stdout and still exits 0.
-	if e := string(started); strings.Contains(e, "Error:") {
-		return mobiumerr.New(mobiumerr.DeviceServer, "launch %s: %s", pkg, strings.TrimSpace(firstLine(e)))
+	e := string(started)
+	if strings.Contains(e, "Error:") || strings.Contains(e, "Permission Denial") {
+		line := firstLine(e)
+		for _, l := range strings.Split(e, "\n") {
+			if strings.Contains(l, "Error:") || strings.Contains(l, "Permission Denial") {
+				line = l
+				break
+			}
+		}
+		return nil, mobiumerr.New(mobiumerr.DeviceServer, "launch %s: %s", pkg, strings.TrimSpace(line))
 	}
-	return nil
+	if !l.Wait {
+		return nil, nil
+	}
+	return launchTiming(e)
+}
+
+// launchTiming reads `am start -W`'s report. Its Status is "ok" when the
+// activity drew; "timeout" and the rest leave no time worth reporting. An
+// app already in front is handed the intent and started nothing: Android 17
+// reported "LaunchState: UNKNOWN (0)" and "TotalTime: 0" for it, which is
+// IN_FRONT here rather than a time.
+func launchTiming(out string) (*LaunchTiming, error) {
+	if strings.Contains(out, "delivered to currently running top-most instance") {
+		return &LaunchTiming{State: LaunchInFront}, nil
+	}
+	t := &LaunchTiming{}
+	status := ""
+	for _, line := range strings.Split(out, "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), ": ")
+		if !ok {
+			continue
+		}
+		switch k {
+		case "Status":
+			status = v
+		case "LaunchState":
+			t.State = v
+		case "TotalTime":
+			t.TotalMs, _ = strconv.Atoi(v)
+		case "WaitTime":
+			t.WaitMs, _ = strconv.Atoi(v)
+		}
+	}
+	if status != "ok" || t.TotalMs == 0 {
+		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "started, but `am start -W` reported no launch time "+
+			"(status %q): the activity may not have drawn", status)
+	}
+	return t, nil
+}
+
+// IntentOpts are the `am start` options for an action, data and typed
+// extras, each value quoted for the device's shell. A JSON number that is
+// whole is an int (--ei), or a long beyond an int (--el); any other is a
+// float (--ef).
+func IntentOpts(action, data string, extras map[string]interface{}) ([]string, error) {
+	var opts []string
+	if action != "" {
+		opts = append(opts, "-a", shellQuote(action))
+	}
+	if data != "" {
+		opts = append(opts, "-d", shellQuote(data))
+	}
+	keys := make([]string, 0, len(extras))
+	for k := range extras {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		flag, v := "", ""
+		switch x := extras[k].(type) {
+		case string:
+			flag, v = "--es", x
+		case bool:
+			flag, v = "--ez", strconv.FormatBool(x)
+		case float64:
+			switch {
+			case x == math.Trunc(x) && x >= math.MinInt32 && x <= math.MaxInt32:
+				flag, v = "--ei", strconv.FormatInt(int64(x), 10)
+			case x == math.Trunc(x) && math.Abs(x) < 1<<53:
+				flag, v = "--el", strconv.FormatInt(int64(x), 10)
+			default:
+				flag, v = "--ef", strconv.FormatFloat(x, 'g', -1, 64)
+			}
+		default:
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "extra %q is a %T; an extra is a string, "+
+				"a number or true/false", k, x)
+		}
+		opts = append(opts, flag, shellQuote(k), shellQuote(v))
+	}
+	return opts, nil
 }
 
 // resolvedComponent is the component `resolve-activity --brief` printed, or

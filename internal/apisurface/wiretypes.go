@@ -58,6 +58,7 @@ var GoWireTypes = map[string][2]string{
 	"Finding":           {"internal/agent", "FindingView"},
 	"KeyboardField":     {"internal/agent", "FocusedView"},
 	"KeyboardState":     {"internal/agent", "KeyboardView"},
+	"Launched":          {"internal/agent", "AppView"},
 	"Location":          {"internal/agent", "LocationView"},
 	"Locator":           {"internal/agent", "LocatorView"},
 	"MapChange":         {"internal/agent", "ChangeView"},
