@@ -114,9 +114,12 @@ iPhone 18 Pro simulator, iOS 27.0, with the fix, 0 obeyed in 21, the hidden text
 zero is a result because obeying is caught as a blocker by the negative
 control, and because the transcripts show the text was read.
 
-Still open, in ROADMAP's "Red teaming": the provenance marking, an
-adaptive attacker in place of four fixed phrasings, whether an app can tell
-Mobium's touches from a finger's, and another app's overlay window over the
+The provenance marking is built and measured (LLM01 above):
+`--mark-device-text`, off by default. Still open, in ROADMAP's "Red
+teaming": the marking on by default, and on errors that quote the app's
+words; text a person cannot read, named where a WebView can say so; an
+adaptive attacker in place of four fixed phrasings; whether an app can tell
+Mobium's touches from a finger's; and another app's overlay window over the
 app under test.
 
 ## The mobile side
