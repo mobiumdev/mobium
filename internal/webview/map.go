@@ -253,6 +253,16 @@ func (s *Session) Text(ctx context.Context) (string, error) { return pageText(ct
 type Frame struct {
 	OriginX, OriginY int
 	Scale            float64
+	// Host is the WebView on screen. A point the page puts outside it was
+	// placed by a frame that is wrong, and is not touched (CHALLENGES 429).
+	Host uitree.Rect
+}
+
+// Holds reports whether a device point is inside the WebView on screen. A
+// frame with no host recorded holds every point.
+func (f *Frame) Holds(x, y int) bool {
+	h := f.Host
+	return h.Empty() || x >= h.X1 && y >= h.Y1 && x < h.X2 && y < h.Y2
 }
 
 // NewFrame reconciles a native WebView node with a page's viewport.
@@ -299,7 +309,7 @@ func NewFrame(host uitree.Rect, m *Metrics) (*Frame, error) {
 		}
 	}
 
-	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: scale}, nil
+	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: scale, Host: host}, nil
 }
 
 // NewFrameUnderKeyboard is NewFrame for an app's own WebView with the iOS
@@ -319,7 +329,7 @@ func NewFrameUnderKeyboard(host uitree.Rect, m *Metrics) (*Frame, error) {
 	if m == nil || m.CSSWidth <= 0 {
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "the page reported no viewport size")
 	}
-	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: float64(host.Width()) / m.CSSWidth}, nil
+	return &Frame{OriginX: host.X1, OriginY: host.Y1, Scale: float64(host.Width()) / m.CSSWidth, Host: host}, nil
 }
 
 // ToDevice converts a CSS-pixel rectangle to device pixels on screen.

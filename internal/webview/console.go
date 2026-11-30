@@ -150,7 +150,7 @@ func (s *Session) runAtLoad(ctx context.Context, script string) error {
 // runAtLoad sets WebKit's bootstrap script, which runs at the start of every
 // document the page loads.
 func (s *IOSSession) runAtLoad(ctx context.Context, script string) error {
-	if _, err := s.call(ctx, "Page.enable", nil); err != nil {
+	if err := s.enablePage(ctx); err != nil {
 		return err
 	}
 	_, err := s.call(ctx, "Page.setBootstrapScript", map[string]any{"source": script})
