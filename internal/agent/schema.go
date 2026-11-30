@@ -281,7 +281,9 @@ func GetToolSchemas() []Tool {
 				"can land a step past, so to land exactly there, fill 0 or 1 first. A web page's " +
 				"<input type=range> is a slider too, set from the page's own min, max and step, so " +
 				"it lands exactly; an ARIA slider (role=slider) is moved there with its arrow keys. " +
-				"A thumb the page stops short — another thumb in the way — fails as not_confirmed.",
+				"A thumb the page stops short — another thumb in the way — fails as not_confirmed. " +
+				"On an iOS picker wheel, text is one of its values exactly as the wheel shows it, " +
+				"and the wheel is turned there and read back.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{

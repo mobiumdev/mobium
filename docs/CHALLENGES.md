@@ -7,14 +7,14 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-421 defects, 337 were found only by running against a real device. Eighteen
+423 defects, 337 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other sixty-four — 4, 5, 6, 14, 23,
+design rather than in the platform. The other sixty-six — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
-363, 372, 373, 374, 378, 381, 407, 420 and 421 — came from reading code, the compiler, a test, a linter,
+363, 372, 373, 374, 378, 381, 407, 420, 421, 422 and 423 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -9072,6 +9072,36 @@ denied, against granted by default. Installing over a copy that holds
 grants keeps them all, so the answer says to uninstall first. Where an
 install grants nothing, `grant: true` is refused, with `app_grant` as the
 remedy.
+
+### 422. A real phone's notification shade reached every tool through its tree
+
+**Found by:** reading the code while fixing 420. That fix kept
+`app_notifications` from printing a phone's shade, but opening the shade and
+running `app_map` printed it all the same, and so did `text`, `find`,
+`source` and an error naming a near miss. On the Android 17 emulator, the
+open shade put a message's sender and text, a posted notification and the
+Wi-Fi network's name into `com.android.systemui` nodes. Not run on a phone.
+
+**Fixed:** on a real phone the driver blanks what those nodes show before any
+tool sees the tree or the raw source. On Android that is all of SystemUI —
+shade, quick settings, lock screen and banners — since its container ids
+vary by maker, and a list could miss one. On an iPhone it is each
+notification, the cell that repeats its label and its group's header; an
+app's icon keeps its name. `app_map` says how many elements it hid. Screenshots
+and recordings still show the shade.
+
+### 423. A picker wheel was refused with a remedy that could not work
+
+**Found by:** reading `app_fill`. An iOS picker wheel is adjustable, and an
+adjustable element that is not a slider was refused with "drag it from its
+thumb with app_swipe". A wheel has no thumb and no track. Confirmed on the
+iOS 27 simulator, on Contacts' birthday picker.
+
+**Fixed:** `app_fill` turns a wheel to one of its values through
+WebDriverAgent and reads the value back. March, 7 and 1990 landed, each in
+about five seconds. For "march" and "Smarch" WebDriverAgent answered success
+and left the wheel at March, so only the read back refuses them; a value
+that differs only in case names the exact one.
 
 ## Findings that were not defects
 

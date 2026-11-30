@@ -722,7 +722,7 @@ func (h *Handlers) mapScreen(ctx context.Context, args map[string]interface{}) (
 	// The notes go in the structured answer as well as the text: an MCP
 	// client may hand its model only the structured one — Claude Code does
 	// — and a note in the text alone never reached an agent (CHALLENGES 303).
-	for _, note := range []string{popoverNote(tree), inferredNote(tree), h.lockedNote(ctx, s, tree), loadingNote(tree)} {
+	for _, note := range []string{popoverNote(tree), inferredNote(tree), h.lockedNote(ctx, s, tree), loadingNote(tree), hiddenNote(tree)} {
 		if note != "" {
 			view.Notes = append(view.Notes, note)
 		}
@@ -767,6 +767,16 @@ func loadingNote(tree *uitree.Tree) string {
 	}
 	return "a list on this screen is still loading what follows its last row, so it may not have ended " +
 		"where this map does — app_scroll_to waits for it to load, or map again once it has"
+}
+
+// hiddenNote says how much of a real phone's own screen was left out: its
+// notifications and system UI are its owner's (CHALLENGES 422).
+func hiddenNote(tree *uitree.Tree) string {
+	if tree.Hidden == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d elements of this phone's notifications and system UI are hidden: they are its "+
+		"owner's. Run notification flows on an emulator or simulator", tree.Hidden)
 }
 
 // lockedNote says a map is of the lock screen, or "" when it is not. On a
@@ -2582,6 +2592,10 @@ func (h *Handlers) typeTextOn(ctx context.Context, s *session, args map[string]i
 				WithRemedy("app_fill with a position from 0 (the start of its track) to 1 (the end)")
 		}
 		return h.setSlider(ctx, s, target, node, text)
+	}
+	// A picker wheel is turned to one of its values (CHALLENGES 423).
+	if uitree.IsPickerWheel(node) {
+		return h.turnPickerWheel(ctx, s, target, node, text, replace)
 	}
 	// An adjustable element is not a slider WebDriverAgent can move: its
 	// set-value adjusts only its Slider type, and types into anything else.

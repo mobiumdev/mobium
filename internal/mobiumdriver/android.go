@@ -33,7 +33,8 @@ const snapshotRetryDelay = 700 * time.Millisecond
 
 // Android drives an emulator (or handset) through adb and uiautomator.
 type Android struct {
-	adb *device.ADB
+	adb   *device.ADB
+	phone phoneCheck
 	// gray hears an app launched with the gray-box library on.
 	gray grayBox
 }
@@ -49,13 +50,20 @@ func (a *Android) Snapshot(ctx context.Context) (*uitree.Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	return uitree.ParseAndroid(raw)
+	tree, err := uitree.ParseAndroid(raw)
+	if err != nil {
+		return nil, err
+	}
+	return hideTree(tree, a.phone.is(ctx, a.adb), androidPrivate, false), nil
 }
 
 // Source is the hierarchy as `uiautomator dump` wrote it, in pixels.
 func (a *Android) Source(ctx context.Context) (Source, error) {
 	raw, err := a.dump(ctx)
-	return Source{XML: raw, Units: UnitsPixels}, err
+	if err != nil {
+		return Source{}, err
+	}
+	return hideSource(Source{XML: raw, Units: UnitsPixels}, a.phone.is(ctx, a.adb), androidPrivateElement, false)
 }
 
 // dump runs `uiautomator dump`, retrying a dump that failed.

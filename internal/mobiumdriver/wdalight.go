@@ -58,7 +58,7 @@ func (w *WDA) LightSnapshot(ctx context.Context) (*uitree.Tree, bool, error) {
 		return nil, false, nil
 	}
 	tree.Scale(w.scale)
-	return tree, true, nil
+	return hideTree(tree, w.phone != nil, iosPrivate, true), true, nil
 }
 
 // ElementVisible asks WebDriverAgent whether one element is visible, finding
