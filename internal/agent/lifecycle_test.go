@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
@@ -331,5 +332,73 @@ func TestInstallGrantRefusedWhereNothingIsGranted(t *testing.T) {
 	}
 	if v, _ := res.StructuredContent.(InstallView); v.GrantedAll == nil || *v.GrantedAll {
 		t.Errorf("an iOS install answered granted_all %+v", v.GrantedAll)
+	}
+}
+
+// optionDriver launches with options, recording them and answering timing.
+type optionDriver struct {
+	openDriver
+	got    []mobiumdriver.LaunchOptions
+	timing *device.LaunchTiming
+}
+
+func (d *optionDriver) LaunchOptions(ctx context.Context, app string, o mobiumdriver.LaunchOptions) (*device.LaunchTiming, error) {
+	d.got = append(d.got, o)
+	return d.timing, nil
+}
+
+// TestLaunchOptionsReachTheDriver: launch options are parsed and handed to
+// the driver whole; a timed launch's state and time reach the answer; and
+// options that cannot be what they say are refused before anything starts.
+func TestLaunchOptionsReachTheDriver(t *testing.T) {
+	run := func(args map[string]interface{}) (*optionDriver, *ToolsCallResult, error) {
+		d := &optionDriver{openDriver: openDriver{pkg: "com.example.shop"},
+			timing: &device.LaunchTiming{State: "COLD", TotalMs: 812, WaitMs: 815}}
+		h := NewHandlers()
+		h.implicitWait, h.settleWindow = 0, 0
+		s := &session{dev: fakeDevice(), driver: d, backend: BackendDump}
+		args["app"] = "com.example.shop"
+		res, err := h.launchAppOn(context.Background(), s, args)
+		return d, res, err
+	}
+	d, res, err := run(map[string]interface{}{
+		"activity": ".CartActivity", "timed": true, "fresh": true,
+		"extras": map[string]interface{}{"items": float64(3), "beta": true},
+	})
+	if err != nil || len(d.got) != 1 {
+		t.Fatalf("%v, %v", err, d.got)
+	}
+	o := d.got[0]
+	if o.Activity != ".CartActivity" || !o.Timed || !o.Fresh || o.Extras["items"] != float64(3) || o.Extras["beta"] != true {
+		t.Errorf("the driver got %+v", o)
+	}
+	v, _ := res.StructuredContent.(AppView)
+	if v.LaunchState != "COLD" || v.LaunchMs != 812 || !strings.Contains(textOf(res), "812 ms") {
+		t.Errorf("the answer: %+v, %q", v, textOf(res))
+	}
+
+	d, _, err = run(map[string]interface{}{"arguments": []interface{}{"-UseStagingAPI"},
+		"environment": map[string]interface{}{"API_URL": "http://localhost:8080"}})
+	if err != nil || len(d.got) != 1 || d.got[0].Arguments[0] != "-UseStagingAPI" || d.got[0].Environment["API_URL"] == "" {
+		t.Errorf("arguments and environment: %v, %+v", err, d.got)
+	}
+
+	for _, bad := range []map[string]interface{}{
+		{"arguments": "-x"},
+		{"arguments": []interface{}{1}},
+		{"environment": map[string]interface{}{"N": float64(1)}},
+		{"extras": "x"},
+		{"extras": map[string]interface{}{"a": "b"}, "gray_box": true},
+	} {
+		d, _, err := run(bad)
+		if mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument || len(d.got) != 0 {
+			t.Errorf("%v: %v, launched %v", bad, err, d.got)
+		}
+	}
+
+	// No options: the plain launch, as before.
+	d, _, err = run(map[string]interface{}{})
+	if err != nil || len(d.got) != 0 {
+		t.Errorf("a plain launch went through the options: %v, %v", err, d.got)
 	}
 }

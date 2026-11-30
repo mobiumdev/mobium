@@ -389,7 +389,10 @@ func GetToolSchemas() []Tool {
 		{
 			Name: "app_launch",
 			Description: "Bring an app to the foreground, starting it if it is not running. " +
-				"Refs from the previous screen are discarded, so call app_map afterwards.",
+				"Refs from the previous screen are discarded, so call app_map afterwards. Launch " +
+				"options start it afresh: launch arguments and environment on iOS; an activity, " +
+				"action, data and extras on Android, which can also time the launch. A platform's " +
+				"options are refused on the other.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
@@ -407,6 +410,47 @@ func GetToolSchemas() []Tool {
 							"the screen does not show included. Needs an app built with the library; one " +
 							"without it launches normally and the result says it did not answer. Not with " +
 							"hit_test.",
+					},
+					"fresh": map[string]interface{}{
+						"type":        "boolean",
+						"description": "Stop the app first, so it starts as a new process: a cold start.",
+					},
+					"arguments": map[string]interface{}{
+						"type":  "array",
+						"items": map[string]interface{}{"type": "string"},
+						"description": "iOS: launch arguments, as ProcessInfo reads them — \"-UseStagingAPI\", " +
+							"or \"-key\" then \"value\" for UserDefaults. The app starts afresh.",
+					},
+					"environment": map[string]interface{}{
+						"type":                 "object",
+						"additionalProperties": map[string]interface{}{"type": "string"},
+						"description": "iOS: launch environment variables. The session's time zone wins over " +
+							"a TZ given here. The app starts afresh.",
+					},
+					"activity": map[string]interface{}{
+						"type": "string",
+						"description": "Android: the activity to start, \".CartActivity\" or a full class name, " +
+							"instead of the launcher's. One the app does not export is refused.",
+					},
+					"action": map[string]interface{}{
+						"type":        "string",
+						"description": "Android: the intent's action.",
+					},
+					"data": map[string]interface{}{
+						"type":        "string",
+						"description": "Android: the intent's data URI.",
+					},
+					"extras": map[string]interface{}{
+						"type": "object",
+						"description": "Android: intent extras. A string is --es, true/false --ez, a whole " +
+							"number --ei (--el beyond an int), any other number --ef. The app starts afresh.",
+					},
+					"timed": map[string]interface{}{
+						"type": "boolean",
+						"description": "Android: report how long the activity took to draw its first frame, " +
+							"and whether the start was COLD, WARM or HOT (am start -W); IN_FRONT when the " +
+							"app was already in front and nothing started. With fresh, a cold start. Refused " +
+							"on iOS, where nothing reports the first frame.",
 					},
 					"hit_test": map[string]interface{}{
 						"type": "boolean",

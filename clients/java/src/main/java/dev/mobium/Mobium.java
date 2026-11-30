@@ -673,6 +673,24 @@ public final class Mobium implements AutoCloseable {
     public void launchWithGrayBox(String app) { act("app_launch", args("app", app, "gray_box", true)); }
 
     /**
+     * Launches an app with options, which start it afresh: {@code arguments}
+     * (a list) and {@code environment} (a map) on iOS; {@code activity},
+     * {@code action}, {@code data} and {@code extras} (a map) on Android,
+     * where {@code timed} reports how long the activity took to draw.
+     * {@code fresh} stops the app first. A platform's options are refused on
+     * the other.
+     *
+     * @param app the package name (Android) or bundle id (iOS)
+     * @param options the options, keyed as app_launch names them
+     * @return the answer, with launch_state and launch_ms for a timed launch
+     */
+    public Map<String, Object> launchWith(String app, Map<String, Object> options) {
+        Map<String, Object> a = new LinkedHashMap<>(options);
+        a.put("app", app);
+        return data("app_launch", a);
+    }
+
+    /**
      * Stops a running app.
      *
      * @param app the package name (Android) or bundle id (iOS)

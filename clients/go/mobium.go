@@ -694,6 +694,58 @@ func (d *Device) LaunchWithGrayBox(ctx context.Context, app string) error {
 	return d.act(ctx, "app_launch", map[string]any{"app": app, "gray_box": true})
 }
 
+// LaunchOptions start an app afresh with what it reads at launch. Arguments
+// and Environment are iOS's; Activity, Action, Data and Extras are an
+// Android intent's, an extra's flag taken from its Go type (string, bool,
+// a whole number or any other number). Timed is Android's report of how
+// long the activity took to draw; Fresh stops the app first.
+type LaunchOptions struct {
+	Fresh       bool
+	Timed       bool
+	Arguments   []string
+	Environment map[string]string
+	Activity    string
+	Action      string
+	Data        string
+	Extras      map[string]any
+}
+
+// Launched is what a launch with options reports: for a timed Android
+// launch, COLD, WARM or HOT and the milliseconds to its first frame.
+type Launched struct {
+	LaunchState string `json:"launch_state"`
+	LaunchMs    int    `json:"launch_ms"`
+}
+
+// LaunchWith launches an app with options. A platform's options are refused
+// on the other.
+func (d *Device) LaunchWith(ctx context.Context, app string, o LaunchOptions) (Launched, error) {
+	args := map[string]any{"app": app}
+	if o.Fresh {
+		args["fresh"] = true
+	}
+	if o.Timed {
+		args["timed"] = true
+	}
+	if len(o.Arguments) > 0 {
+		args["arguments"] = o.Arguments
+	}
+	if len(o.Environment) > 0 {
+		args["environment"] = o.Environment
+	}
+	for k, v := range map[string]string{"activity": o.Activity, "action": o.Action, "data": o.Data} {
+		if v != "" {
+			args[k] = v
+		}
+	}
+	if len(o.Extras) > 0 {
+		args["extras"] = o.Extras
+	}
+	var out Launched
+	err := d.data(ctx, "app_launch", args, &out)
+	return out, err
+}
+
 // Terminate stops a running app.
 func (d *Device) Terminate(ctx context.Context, app string) error {
 	return d.act(ctx, "app_terminate", map[string]any{"app": app})

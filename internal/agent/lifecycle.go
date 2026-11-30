@@ -23,6 +23,10 @@ type AppView struct {
 	// NotDrawn says the app came to the front and had drawn nothing to act
 	// on when the launch stopped waiting.
 	NotDrawn bool `json:"not_drawn,omitempty"`
+	// LaunchState and LaunchMs are a timed launch's: COLD, WARM or HOT,
+	// and the time to its first frame, as `am start -W` reports them.
+	LaunchState string `json:"launch_state,omitempty"`
+	LaunchMs    int    `json:"launch_ms,omitempty"`
 }
 
 // InstallView is the result of app_install.
@@ -220,8 +224,16 @@ func (h *Handlers) launchAppOn(ctx context.Context, s *session, args map[string]
 	// hierarchy took 4.5s to read on an iPhone 15 Plus — most of a launch
 	// that took 5.2s against 2.5s from Settings.
 
+	opts, withOpts, err := launchOptions(args)
+	if err != nil {
+		return nil, err
+	}
 	launch := ctrl.Launch
 	gray := boolArg(args, "gray_box")
+	if withOpts && (gray || boolArg(args, "hit_test")) {
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "launch options are not built to go with "+
+			"gray_box or hit_test yet — launch with one or the other")
+	}
 	if gray && boolArg(args, "hit_test") {
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "gray_box and hit_test are not built to launch together "+
 			"yet — launch with one of them")
@@ -240,6 +252,17 @@ func (h *Handlers) launchAppOn(ctx context.Context, s *session, args map[string]
 		}
 		launch = l.LaunchWithHitProbe
 	}
+	var timing *device.LaunchTiming
+	if withOpts {
+		l, ok := mobiumdriver.AsOptionLauncher(s.driver)
+		if !ok {
+			return nil, cannot(s, mobiumdriver.CapApps, "launch an app with options")
+		}
+		launch = func(ctx context.Context, id string) (err error) {
+			timing, err = l.LaunchOptions(ctx, id, opts)
+			return err
+		}
+	}
 	if err := launch(ctx, id); err != nil {
 		return nil, err
 	}
@@ -256,7 +279,7 @@ func (h *Handlers) launchAppOn(ctx context.Context, s *session, args map[string]
 		}
 	}
 	drawn := app != id || h.awaitDrawn(ctx, s)
-	msg := fmt.Sprintf("launched %s", id)
+	msg := fmt.Sprintf("launched %s", id) + timingNote(timing)
 	if !drawn {
 		msg += fmt.Sprintf(", and it is in front but has drawn nothing to act on after %s; map again in a moment", drawnWait)
 	}
@@ -293,7 +316,11 @@ func (h *Handlers) launchAppOn(ctx context.Context, s *session, args map[string]
 			}
 		}
 	}
-	return Result(msg, AppView{App: id, Device: s.dev.Serial, NotDrawn: !drawn}), nil
+	view := AppView{App: id, Device: s.dev.Serial, NotDrawn: !drawn}
+	if timing != nil {
+		view.LaunchState, view.LaunchMs = timing.State, timing.TotalMs
+	}
+	return Result(msg, view), nil
 }
 
 // awaitDrawn waits, up to settleAfterStart, for the app in front to hold

@@ -1069,7 +1069,39 @@
     },
     {
       "tool": "app_launch",
+      "arg": "action",
+      "type": "string",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
+      "arg": "activity",
+      "type": "string",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
       "arg": "app",
+      "type": "string",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
+      "arg": "arguments",
+      "type": "array",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
+      "arg": "data",
       "type": "string",
       "setBy": [
         "launch"
@@ -1095,6 +1127,30 @@
     },
     {
       "tool": "app_launch",
+      "arg": "environment",
+      "type": "object",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
+      "arg": "extras",
+      "type": "object",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
+      "arg": "fresh",
+      "type": "boolean",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
       "arg": "gray_box",
       "type": "boolean",
       "setBy": [
@@ -1104,6 +1160,14 @@
     {
       "tool": "app_launch",
       "arg": "hit_test",
+      "type": "boolean",
+      "setBy": [
+        "launch"
+      ]
+    },
+    {
+      "tool": "app_launch",
+      "arg": "timed",
       "type": "boolean",
       "setBy": [
         "launch"
@@ -3362,13 +3426,26 @@
         "app_launch"
       ],
       "flags": [
+        "--action",
+        "--activity",
+        "--data",
+        "--fresh",
         "--gray-box",
-        "--hit-test"
+        "--hit-test",
+        "--timed"
       ],
       "sends": [
+        "action",
+        "activity",
         "app",
+        "arguments",
+        "data",
+        "environment",
+        "extras",
+        "fresh",
         "gray_box",
-        "hit_test"
+        "hit_test",
+        "timed"
       ]
     },
     {

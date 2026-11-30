@@ -554,7 +554,21 @@ class Device:
 
     # -- app lifecycle -----------------------------------------------------
 
-    def launch(self, app: str, hit_test: bool = False, gray_box: bool = False) -> None:
+    def launch(
+        self,
+        app: str,
+        hit_test: bool = False,
+        gray_box: bool = False,
+        *,
+        fresh: bool = False,
+        timed: bool = False,
+        arguments: list[str] | None = None,
+        environment: dict[str, str] | None = None,
+        activity: str | None = None,
+        action: str | None = None,
+        data: str | None = None,
+        extras: dict[str, Any] | None = None,
+    ) -> dict:
         """Bring an app to the foreground by package name or bundle id.
 
         Every ref from the previous screen is discarded — call map(), or just
@@ -569,13 +583,30 @@ class Device:
         turned on: the app says when it is busy, and every action waits for
         it to be idle before finding its target. It needs an app built with
         the library.
+
+        Launch options start the app afresh: ``arguments`` and
+        ``environment`` on iOS; ``activity``, ``action``, ``data`` and
+        ``extras`` (an extra's flag from its Python type) on Android, where
+        ``timed`` reports how long the activity took to draw. ``fresh`` stops
+        the app first. A platform's options are refused on the other.
+
+        Returns the answer, with ``launch_state`` and ``launch_ms`` for a
+        timed launch.
         """
         args: dict[str, Any] = {"app": app}
         if hit_test:
             args["hit_test"] = True
         if gray_box:
             args["gray_box"] = True
-        self._call("app_launch", args)
+        if fresh:
+            args["fresh"] = True
+        if timed:
+            args["timed"] = True
+        for key, value in (("arguments", arguments), ("environment", environment), ("activity", activity),
+                           ("action", action), ("data", data), ("extras", extras)):
+            if value:
+                args[key] = value
+        return self._data("app_launch", args) or {}
 
     def terminate(self, app: str) -> None:
         """Stop a running app."""

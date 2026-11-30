@@ -116,6 +116,14 @@ func launchArguments(tags []string) []string {
 // would take them too, but only WebDriverAgent returns once the app is
 // running.
 func (w *WDA) launchWith(ctx context.Context, appID string, tags []string, zone string) error {
+	return w.launchWithExtra(ctx, appID, tags, zone, nil, nil)
+}
+
+// launchWithExtra is launchWith with the caller's own arguments after the
+// session's, and its environment under the session's: the session's time
+// zone wins over a TZ passed in, as its language is the one pinned.
+func (w *WDA) launchWithExtra(ctx context.Context, appID string, tags []string, zone string,
+	extraArgs []string, extraEnv map[string]string) error {
 	args := []string{}
 	if len(tags) > 0 {
 		args = launchArguments(tags)
@@ -123,7 +131,11 @@ func (w *WDA) launchWith(ctx context.Context, appID string, tags []string, zone 
 	if w.gray.isFor(appID) {
 		args = append(args, device.GrayBoxArgument...)
 	}
+	args = append(args, extraArgs...)
 	env := map[string]string{}
+	for k, v := range extraEnv {
+		env[k] = v
+	}
 	if zone != "" {
 		env["TZ"] = zone
 	}

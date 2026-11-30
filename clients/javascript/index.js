@@ -816,12 +816,25 @@ export class Device {
    * turned on: the app says when it is busy, and every action waits for it
    * to be idle before finding its target. It needs an app built with the
    * library.
+   *
+   * Launch options start the app afresh: `arguments` and `environment` on
+   * iOS; `activity`, `action`, `data` and `extras` on Android, where `timed`
+   * reports how long the activity took to draw. `fresh` stops the app first.
+   * A platform's options are refused on the other. Resolves to the answer,
+   * with `launch_state` and `launch_ms` for a timed launch.
    */
-  async launch(app, { hitTest = false, grayBox = false } = {}) {
+  async launch(app, { hitTest = false, grayBox = false, fresh = false, timed = false, arguments: launchArgs,
+    environment, activity, action, data, extras } = {}) {
     const args = { app }
     if (hitTest) args.hit_test = true
     if (grayBox) args.gray_box = true
-    await this.#text('app_launch', args)
+    if (fresh) args.fresh = true
+    if (timed) args.timed = true
+    const opts = { arguments: launchArgs, environment, activity, action, data, extras }
+    for (const [key, value] of Object.entries(opts)) {
+      if (value !== undefined && value !== null && value !== '') args[key] = value
+    }
+    return (await this.#data('app_launch', args)) || {}
   }
 
   /** Stop a running app. */
