@@ -42,7 +42,9 @@ func TestLaunchFallsBackToLeanback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(got), "-n '"+c.component+"'") {
+		// Unquoted: the fake adb's shell on Windows strips the quotes that
+		// IntentOpts' own test holds.
+		if !strings.Contains(strings.ReplaceAll(string(got), "'", ""), "-n "+c.component) {
 			t.Errorf("%s: am start got %q, want %s", c.pkg, got, c.component)
 		}
 	}
@@ -110,7 +112,7 @@ func TestLaunchSpecNamesTheActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(started)
-	if !strings.Contains(string(got), "-n 'phone.app/.Settings$Inner'") {
+	if !strings.Contains(strings.ReplaceAll(string(got), "'", ""), "-n phone.app/.Settings$Inner") {
 		t.Errorf("am start got %q", got)
 	}
 
