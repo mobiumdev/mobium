@@ -381,10 +381,15 @@ func (h *Handlers) listWeb(ctx context.Context, s *session, els []webview.Elemen
 		if label == "" {
 			label = e.Tag
 		}
-		line := fmt.Sprintf("%s %s (%s)", ref, label, role)
-		if v := uitree.OneLine(e.Value); v != "" {
-			line = fmt.Sprintf("%s %s (%s, %s)", ref, label, role, v)
+		// The state reads as a native one's does: "(checkbox, checked)".
+		states := []string{role}
+		if e.Checked != nil {
+			states = append(states, map[bool]string{true: "checked", false: "unchecked"}[*e.Checked])
 		}
+		if v := uitree.OneLine(e.Value); v != "" {
+			states = append(states, v)
+		}
+		line := fmt.Sprintf("%s %s (%s)", ref, label, strings.Join(states, ", "))
 		if e.Frame != "" {
 			// Which frame it is in: MobiumApp's three frames each hold a
 			// "Tap me", and without this the three lines read the same.
@@ -394,7 +399,7 @@ func (h *Handlers) listWeb(ctx context.Context, s *session, els []webview.Elemen
 
 		// Bounds are reported in device pixels, like everything else, so a
 		// web element and a native one are directly comparable.
-		item := ElementView{Ref: ref, Label: label, Role: role, Context: s.webCtx, Value: e.Value}
+		item := ElementView{Ref: ref, Label: label, Role: role, Context: s.webCtx, Value: e.Value, Checked: e.Checked}
 		if frameErr == nil {
 			item.Bounds = boundsView(frame.ToDevice(e.X, e.Y, e.W, e.H))
 		}
