@@ -110,6 +110,7 @@ esac
 func TestAndroidScreenshot(t *testing.T) {
 	script := `
 case "$*" in
+  *"getprop ro.boot.qemu"*) echo 1 ;;
   *"screencap -p"*) printf '\211PNG\r\n\032\n fake png bytes' ;;
 esac
 `
@@ -131,6 +132,7 @@ func TestAndroidScreenshotRejectsNonPNG(t *testing.T) {
 	// corrupt "screenshot" file that looks like a successful capture.
 	script := `
 case "$*" in
+  *"getprop ro.boot.qemu"*) echo 1 ;;
   *"screencap -p"*) echo "error: device offline" ;;
 esac
 `

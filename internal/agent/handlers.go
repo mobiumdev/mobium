@@ -2184,7 +2184,9 @@ func (h *Handlers) resolveNodeOnce(ctx context.Context, s *session, target strin
 				WithDetail("locator", loc.String()).
 				WithDetail("screen", displayOf(tree).String())
 		}
-		if container == nil || inView(tree.Viewport(container), node.Bounds) {
+		// A node the platform says is not shown is scrolled to, whatever its
+		// bounds say (CHALLENGES 424).
+		if container == nil || node.Displayed && inView(tree.Viewport(container), node.Bounds) {
 			return h.settle(ctx, s, loc, node, tree, readTook)
 		}
 	}

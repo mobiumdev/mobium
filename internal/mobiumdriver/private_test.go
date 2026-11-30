@@ -1,13 +1,20 @@
 package mobiumdriver
 
 import (
+	"bytes"
+	"context"
 	"html"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
@@ -170,5 +177,79 @@ func TestPhoneNotificationCenterIsHidden(t *testing.T) {
 				t.Errorf("%s: %q still reaches a tool from the source", name, s)
 			}
 		}
+	}
+}
+
+// whitePNG is a white screenshot of the given size.
+func whitePNG(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func pixelAt(t *testing.T, shot []byte, x, y int) color.Color {
+	t.Helper()
+	img, err := png.Decode(bytes.NewReader(shot))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return color.RGBAModel.Convert(img.At(x, y))
+}
+
+// TestPhoneScreenshotMasksTheShade: a real phone's screenshot has the areas
+// Hide hid painted black, from a read before the capture and one after; the
+// rest is left alone; and a screen that cannot be read refuses the
+// screenshot rather than sending it unchecked (CHALLENGES 425).
+func TestPhoneScreenshotMasksTheShade(t *testing.T) {
+	shade, err := uitree.ParseAndroid(fixture(t, "android17-shade-open.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hideTree(shade, true, androidPrivate, false)
+	if len(shade.HiddenAreas) == 0 {
+		t.Fatal("no hidden areas, so the test cannot fail")
+	}
+	app := &uitree.Tree{Root: &uitree.Node{}}
+	area := shade.HiddenAreas[0]
+	cx, cy := area.Center()
+	black := color.RGBA{0, 0, 0, 255}
+	white := color.RGBA{255, 255, 255, 255}
+
+	// The shade in either read is masked: it may open, or close, around the capture.
+	for _, reads := range [][]*uitree.Tree{{shade, app}, {app, shade}} {
+		i := 0
+		snap := func(context.Context) (*uitree.Tree, error) { t := reads[i]; i++; return t, nil }
+		take := func(context.Context) ([]byte, error) { return whitePNG(t, 1080, 2400), nil }
+		shot, err := maskShot(context.Background(), snap, take)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := pixelAt(t, shot, cx, cy); got != black {
+			t.Errorf("the shade's area reads %v, not black", got)
+		}
+	}
+
+	// Nothing private: the screenshot is the device's, untouched.
+	plain := whitePNG(t, 1080, 2400)
+	shot, err := maskShot(context.Background(),
+		func(context.Context) (*uitree.Tree, error) { return app, nil },
+		func(context.Context) ([]byte, error) { return plain, nil })
+	if err != nil || !bytes.Equal(shot, plain) || pixelAt(t, shot, cx, cy) != white {
+		t.Errorf("an ordinary screenshot was changed (%v)", err)
+	}
+
+	took := false
+	_, err = maskShot(context.Background(),
+		func(context.Context) (*uitree.Tree, error) {
+			return nil, mobiumerr.New(mobiumerr.Timeout, "read timed out")
+		},
+		func(context.Context) ([]byte, error) { took = true; return plain, nil })
+	if mobiumerr.CodeOf(err) != mobiumerr.Timeout || took {
+		t.Errorf("an unreadable screen: %v, captured %v", err, took)
 	}
 }

@@ -322,7 +322,7 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 			follow.expect = nil // a full swipe's distance is not known
 		}
 		if !nudged {
-			if err := swipeWithin(ctx, gest, container.Bounds, dir); err != nil {
+			if err := swipeWithin(ctx, gest, clearOfKeyboard(container.Bounds, tree), dir); err != nil {
 				return nil, nil, i, err
 			}
 		}
@@ -644,6 +644,12 @@ func resolvedAndVisible(pick picker, tree *uitree.Tree, container *uitree.Node) 
 	if err != nil {
 		return nil, err
 	}
+	// A node the platform says is not shown is not in view, whatever its
+	// bounds: iOS gave the text of a cell below the fold a frame at the top
+	// of the list (CHALLENGES 424).
+	if !n.Displayed {
+		return nil, errOffScreen
+	}
 	// Judge it against the container that would move it, not whichever
 	// scrollable happens to be biggest.
 	if own, v := viewOf(tree, n); own != nil && !inView(v, n.Bounds) {
@@ -789,7 +795,7 @@ func (h *Handlers) refName(serial, target string) string {
 // container — the case a measured swipe can finish. Otherwise both are nil.
 func offScreenTarget(pick picker, tree *uitree.Tree) (*uitree.Node, *uitree.Node) {
 	n, err := pick(tree)
-	if err != nil || n.Bounds.Empty() {
+	if err != nil || n.Bounds.Empty() || !n.Displayed {
 		return nil, nil
 	}
 	own, v := viewOf(tree, n)
@@ -1025,6 +1031,18 @@ func swipeWithin(ctx context.Context, gest mobiumdriver.Gesturer, r uitree.Rect,
 		return gest.Swipe(ctx, x, far, x, near, scrollDuration)
 	}
 	return gest.Swipe(ctx, x, near, x, far, scrollDuration)
+}
+
+// clearOfKeyboard is the part of r above an iOS keyboard that covers its
+// lower part. A swipe there started on the keys, moved nothing, and the loop
+// took the list for ended (CHALLENGES 424).
+func clearOfKeyboard(r uitree.Rect, tree *uitree.Tree) uitree.Rect {
+	kb := tree.Keyboard()
+	if kb == nil || kb.Bounds.Y1 <= r.Y1 || kb.Bounds.Y1 >= r.Y2 {
+		return r
+	}
+	r.Y2 = kb.Bounds.Y1
+	return r
 }
 
 // reading is what a container is showing, in the two parts that have to be

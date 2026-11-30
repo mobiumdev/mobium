@@ -10,6 +10,7 @@ import (
 
 	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
+	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
 // fakeRecording records nothing and reports what it is told to.
@@ -147,5 +148,20 @@ func TestARecordingStoppedCleanlyLeavesNoNote(t *testing.T) {
 	}
 	if lost := lostNote(recordingNoteKind, "recording", s.dev.Serial); lost != "" {
 		t.Errorf("a saved recording reads as %q", lost)
+	}
+}
+
+// TestRecordDoesNotStartOverAPhonesShade: a recording cannot be masked, so on
+// a real phone, where the screen read hid something private, it is refused
+// before it starts (CHALLENGES 425).
+func TestRecordDoesNotStartOverAPhonesShade(t *testing.T) {
+	rec := &fakeRecording{}
+	h := NewHandlers()
+	shade := &uitree.Tree{Root: &uitree.Node{}, Hidden: 12}
+	d := &recordDriver{fakeDriver: fakeDriver{screens: []*uitree.Tree{shade}}, rec: rec}
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendUIA2}
+	_, err := h.recordOn(context.Background(), s, map[string]interface{}{"action": "start"})
+	if mobiumerr.CodeOf(err) != mobiumerr.DeviceNotReady || s.recording != nil {
+		t.Errorf("started over a phone's shade: %v, recording %v", err, s.recording)
 	}
 }
