@@ -383,6 +383,9 @@ func (s *Simctl) Screenshot(ctx context.Context) ([]byte, error) {
 // OpenURL opens a URL or deep link on the simulator.
 func (s *Simctl) OpenURL(ctx context.Context, url string) error {
 	_, err := s.Run(ctx, "openurl", s.UDID, url)
+	if err != nil && noAppOpensIt(err.Error()) {
+		return noAppOpens(url)
+	}
 	return err
 }
 
