@@ -37,8 +37,14 @@ type Interruptions interface {
 // interruption arriving from somewhere else. Opening the shade is what makes
 // either of them tappable — a notification cannot be interacted with until it
 // is on screen, and that is the half the checklist actually asks for.
+//
+// Notifications reads only app's notifications when app is set. A real
+// Android phone's shade is its owner's, so there a read without app is
+// refused rather than printing every app's notifications (CHALLENGES 420).
+// PrivateShade reports that, so a caller can refuse before it posts.
 type Notifications interface {
-	Notifications(ctx context.Context) ([]device.Notification, error)
+	Notifications(ctx context.Context, app string) ([]device.Notification, error)
+	PrivateShade(ctx context.Context) bool
 	PostNotification(ctx context.Context, tag, title, text string) error
 	SetShade(ctx context.Context, open bool) error
 }
@@ -78,6 +84,44 @@ func androidCall(ctx context.Context, adb telephony, action, number string) erro
 	return adb.Call(ctx, action, number)
 }
 
+type shade interface {
+	IsEmulator(context.Context) bool
+	Notifications(context.Context) ([]device.Notification, error)
+}
+
+func androidNotifications(ctx context.Context, adb shade, app string) ([]device.Notification, error) {
+	if app == "" && !adb.IsEmulator(ctx) {
+		return nil, PrivateShadeError()
+	}
+	list, err := adb.Notifications(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return NotificationsFrom(list, app), nil
+}
+
+// PrivateShadeError refuses to read every app's notifications on a real phone.
+func PrivateShadeError() error {
+	return mobiumerr.New(mobiumerr.InvalidArgument, "a real phone's notifications are its "+
+		"owner's, so they are read one app at a time: name the app whose notifications to read "+
+		"(com.android.shell for ones Mobium posted)").
+		WithRemedy("pass app with the package whose notifications to read")
+}
+
+// NotificationsFrom keeps app's notifications, or all of them when app is empty.
+func NotificationsFrom(list []device.Notification, app string) []device.Notification {
+	if app == "" {
+		return list
+	}
+	out := []device.Notification{}
+	for _, n := range list {
+		if n.Package == app {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 func androidSMS(ctx context.Context, adb telephony, from, text string) error {
 	if !adb.IsEmulator(ctx) {
 		return mobiumerr.New(mobiumerr.Unsupported, "a real phone cannot be sent a simulated message — this is an "+
@@ -90,9 +134,12 @@ func androidSMS(ctx context.Context, adb telephony, from, text string) error {
 }
 
 // Notifications lists what is currently in the shade.
-func (a *Android) Notifications(ctx context.Context) ([]device.Notification, error) {
-	return a.adb.Notifications(ctx)
+func (a *Android) Notifications(ctx context.Context, app string) ([]device.Notification, error) {
+	return androidNotifications(ctx, a.adb, app)
 }
+
+// PrivateShade reports whether the shade is a real phone owner's.
+func (a *Android) PrivateShade(ctx context.Context) bool { return !a.adb.IsEmulator(ctx) }
 
 // PostNotification puts one in the shade and confirms it arrived.
 func (a *Android) PostNotification(ctx context.Context, tag, title, text string) error {
@@ -105,9 +152,12 @@ func (a *Android) SetShade(ctx context.Context, open bool) error {
 }
 
 // Notifications lists what is currently in the shade.
-func (u *UIA2) Notifications(ctx context.Context) ([]device.Notification, error) {
-	return u.adb.Notifications(ctx)
+func (u *UIA2) Notifications(ctx context.Context, app string) ([]device.Notification, error) {
+	return androidNotifications(ctx, u.adb, app)
 }
+
+// PrivateShade reports whether the shade is a real phone owner's.
+func (u *UIA2) PrivateShade(ctx context.Context) bool { return !u.adb.IsEmulator(ctx) }
 
 // PostNotification puts one in the shade and confirms it arrived.
 func (u *UIA2) PostNotification(ctx context.Context, tag, title, text string) error {

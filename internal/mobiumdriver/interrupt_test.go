@@ -4,6 +4,9 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/mobiumdev/mobium/internal/device"
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
 type fakePhone struct {
@@ -71,5 +74,42 @@ func TestEmulatorAcceptsCallsAndMessages(t *testing.T) {
 	}
 	if last := emu.messages[len(emu.messages)-1]; strings.HasPrefix(last, ":") {
 		t.Errorf("an empty sender reached the device: %q", last)
+	}
+}
+
+type fakeShade struct {
+	emulator bool
+	reads    int
+	list     []device.Notification
+}
+
+func (f *fakeShade) IsEmulator(context.Context) bool { return f.emulator }
+func (f *fakeShade) Notifications(context.Context) ([]device.Notification, error) {
+	f.reads++
+	return f.list, nil
+}
+
+// TestPhoneShadeIsReadOneAppAtATime: on a real phone a read naming no app is
+// refused without reading the shade; naming one returns only its own
+// (CHALLENGES 420). An emulator's shade is the test's, and is read whole.
+func TestPhoneShadeIsReadOneAppAtATime(t *testing.T) {
+	ctx := context.Background()
+	list := []device.Notification{{Package: "com.example.shop"}, {Package: "com.example.chat"}}
+
+	phone := &fakeShade{list: list}
+	if _, err := androidNotifications(ctx, phone, ""); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+		t.Fatalf("a phone read with no app: %v", err)
+	}
+	if phone.reads != 0 {
+		t.Error("the phone's shade was read before refusing")
+	}
+	got, err := androidNotifications(ctx, phone, "com.example.shop")
+	if err != nil || len(got) != 1 || got[0].Package != "com.example.shop" {
+		t.Errorf("a phone read for one app = %v, %v", got, err)
+	}
+
+	emu := &fakeShade{emulator: true, list: list}
+	if got, err := androidNotifications(ctx, emu, ""); err != nil || len(got) != 2 {
+		t.Errorf("an emulator read = %v, %v", got, err)
 	}
 }

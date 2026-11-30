@@ -7,14 +7,14 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-419 defects, 337 were found only by running against a real device. Eighteen
+421 defects, 337 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other sixty-two — 4, 5, 6, 14, 23,
+design rather than in the platform. The other sixty-four — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
-363, 372, 373, 374, 378, 381 and 407 — came from reading code, the compiler, a test, a linter,
+363, 372, 373, 374, 378, 381, 407, 420 and 421 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -9043,6 +9043,35 @@ drops in 411's work, put down as unexplained, are explained by this.
 **Fixed:** the goroutine is held to its thread for the pool's life.
 `desktop.sh` then passed 15 runs in 15 with the daemon's standard error
 logged, and nothing was logged. Before the fix it failed 4 runs in 10.
+
+### 420. A real Android phone's notifications were printed, every app's
+
+**Found by:** reading the code while comparing the tool surface with a
+published series on mobile automation. `app_notifications` read `dumpsys
+notification --noredact` and printed each title and text. The Android
+backends never asked whether the device was an emulator. On a phone that is
+the owner's messages, mail and codes from every app — the class of leak in
+111. The iOS backend already refused a real iPhone. Not run on a phone.
+
+**Fixed:** `app` names the package to read. On a real Android phone a read
+without it is refused before anything is posted, since the post is confirmed
+by a read. The filter runs inside the driver, so other apps' notifications
+never reach the result. `com.android.shell` reads back what Mobium posted.
+
+### 421. An Android install granted every permission and did not say so
+
+**Found by:** the same reading. `adb install -r -g` granted every runtime
+permission the app declares, so a test of a first-launch permission prompt
+could not fail on Android. An iOS install grants none, and nothing in the
+tool or its answer named the difference.
+
+**Fixed:** the answer carries `granted_all`, and says so in its text on
+Android. `grant: false` (CLI `--no-grant`) installs without `-g`. Measured on
+an Android 17 emulator with Wikipedia: six runtime permissions read back
+denied, against granted by default. Installing over a copy that holds
+grants keeps them all, so the answer says to uninstall first. Where an
+install grants nothing, `grant: true` is refused, with `app_grant` as the
+remedy.
 
 ## Findings that were not defects
 

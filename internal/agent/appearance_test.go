@@ -599,15 +599,20 @@ type notifyDriver struct {
 	posted   []string
 	shade    []bool
 	postFail error
+	phone    bool
 }
 
 func (n *notifyDriver) Snapshot(ctx context.Context) (*uitree.Tree, error) { return nil, nil }
 func (n *notifyDriver) Screenshot(ctx context.Context) ([]byte, error)     { return nil, nil }
 func (n *notifyDriver) Tap(ctx context.Context, x, y int) error            { return nil }
 func (n *notifyDriver) Name() string                                       { return "fake" }
-func (n *notifyDriver) Notifications(ctx context.Context) ([]device.Notification, error) {
-	return n.list, nil
+func (n *notifyDriver) Notifications(ctx context.Context, app string) ([]device.Notification, error) {
+	if app == "" && n.phone {
+		return nil, mobiumdriver.PrivateShadeError()
+	}
+	return mobiumdriver.NotificationsFrom(n.list, app), nil
 }
+func (n *notifyDriver) PrivateShade(ctx context.Context) bool { return n.phone }
 func (n *notifyDriver) PostNotification(ctx context.Context, tag, title, text string) error {
 	if n.postFail != nil {
 		return n.postFail
@@ -654,6 +659,62 @@ func TestNotificationsReadIsTheAssertion(t *testing.T) {
 	for _, want := range []string{"com.example.shop", "Order shipped", "Arriving Friday"} {
 		if !strings.Contains(textOf(res), want) {
 			t.Errorf("the listing does not carry %q: %q", want, textOf(res))
+		}
+	}
+}
+
+// TestNotificationsPhoneNeedsApp: a real phone's shade is its owner's, so a
+// read naming no app is refused before anything is posted (CHALLENGES 420).
+func TestNotificationsPhoneNeedsApp(t *testing.T) {
+	h, s, d := withNotifications(t, device.Notification{
+		Package: "com.example.chat", Title: "Private", Text: "owner's message",
+	})
+	d.phone = true
+	for _, args := range []map[string]interface{}{{}, {"text": "hello"}} {
+		res, err := callNotifications(h, s, args)
+		if mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+			t.Fatalf("%v: err = %v, result %v", args, err, res)
+		}
+		if strings.Contains(err.Error(), "owner's message") {
+			t.Errorf("the refusal printed a notification: %v", err)
+		}
+	}
+	if len(d.posted) != 0 {
+		t.Errorf("posted %v before refusing", d.posted)
+	}
+
+	// Closing the shade reads nothing, so it is allowed, and lists nothing.
+	res, err := callNotifications(h, s, map[string]interface{}{"shade": "close"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(textOf(res), "shade closed") || strings.Contains(textOf(res), "owner's message") || len(d.shade) != 1 {
+		t.Errorf("shade close on a phone: %q, shade calls %v", textOf(res), d.shade)
+	}
+}
+
+// TestNotificationsAppFilters: naming an app reads its notifications and no
+// other app's, on any device.
+func TestNotificationsAppFilters(t *testing.T) {
+	for _, phone := range []bool{false, true} {
+		h, s, d := withNotifications(t,
+			device.Notification{Package: "com.example.shop", Title: "Order shipped"},
+			device.Notification{Package: "com.example.chat", Title: "Private", Text: "owner's message"},
+		)
+		d.phone = phone
+		res, err := callNotifications(h, s, map[string]interface{}{"app": "com.example.shop"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(textOf(res), "Order shipped") || strings.Contains(textOf(res), "owner's message") {
+			t.Errorf("phone=%v: %q", phone, textOf(res))
+		}
+		res, err = callNotifications(h, s, map[string]interface{}{"app": "com.example.none"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(textOf(res), "no notifications from com.example.none") {
+			t.Errorf("phone=%v, empty filter: %q", phone, textOf(res))
 		}
 	}
 }

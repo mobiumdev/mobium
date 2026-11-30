@@ -640,11 +640,22 @@ func (a *ADB) TerminateApp(ctx context.Context, pkg string) error {
 // client has gone; installing the same APK again asked again once and not
 // twice after, so a retry is no remedy (CHALLENGES 207).
 func (a *ADB) InstallApp(ctx context.Context, path string) error {
+	return a.InstallAppGranting(ctx, path, true)
+}
+
+// InstallAppGranting installs an APK as InstallApp does. grantAll passes
+// `-g`, which grants every runtime permission the app declares, so its first
+// launch shows no permission prompt.
+func (a *ADB) InstallAppGranting(ctx context.Context, path string, grantAll bool) error {
 	ictx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	held := make(chan bool, 1)
 	go func() { held <- a.heldByPlayProtect(ictx, cancel) }()
-	out, err := a.Run(ictx, "install", "-r", "-g", path)
+	argv := []string{"install", "-r"}
+	if grantAll {
+		argv = append(argv, "-g")
+	}
+	out, err := a.Run(ictx, append(argv, path)...)
 	cancel()
 	if <-held {
 		remedy := "answer it on the device, or tap one of its buttons from app_map (\"Don't send\" sends nothing), " +

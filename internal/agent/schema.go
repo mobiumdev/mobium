@@ -437,8 +437,11 @@ func GetToolSchemas() []Tool {
 			},
 		},
 		{
-			Name:        "app_install",
-			Description: "Install an app from a local .apk (Android) or .app bundle (iOS).",
+			Name: "app_install",
+			Description: "Install an app from a local .apk (Android) or .app bundle (iOS). " +
+				"On Android it grants every runtime permission the app declares unless grant is " +
+				"false, so its first launch asks for nothing; iOS grants none. granted_all in the " +
+				"answer says which happened.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
@@ -455,6 +458,13 @@ func GetToolSchemas() []Tool {
 					"name": map[string]interface{}{
 						"type":        "string",
 						"description": "With content: the file's name, such as \"app.apk\" or \"MobiumApp.app.tar.gz\".",
+					},
+					"grant": map[string]interface{}{
+						"type": "boolean",
+						"description": "Android: false installs without granting runtime permissions, " +
+							"so permission prompts can be tested. A copy already installed keeps " +
+							"what it was granted, so uninstall it first. Default true. Elsewhere " +
+							"installs grant nothing, and true is refused.",
 					},
 				}),
 				"additionalProperties": false,
@@ -1015,6 +1025,12 @@ func GetToolSchemas() []Tool {
 						"type":        "string",
 						"description": "\"open\" to pull the shade down so notifications can be tapped, \"close\" to dismiss it.",
 						"enum":        []string{"open", "close"},
+					},
+					"app": map[string]interface{}{
+						"type": "string",
+						"description": "Read only this package's or bundle id's notifications. " +
+							"Required on a real Android phone, whose shade is its owner's; " +
+							"com.android.shell is the package of ones posted here.",
 					},
 				}),
 				"additionalProperties": false,

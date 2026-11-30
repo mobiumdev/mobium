@@ -29,6 +29,9 @@ type AppView struct {
 type InstallView struct {
 	Path   string `json:"path"`
 	Device string `json:"device"`
+	// GrantedAll is whether the install granted every runtime permission.
+	// Omitted where the backend does not say.
+	GrantedAll *bool `json:"granted_all,omitempty"`
 }
 
 // OpenURLView is the result of app_open_url.
@@ -369,6 +372,11 @@ func (h *Handlers) installApp(ctx context.Context, args map[string]interface{}) 
 	if err != nil {
 		return nil, err
 	}
+	return h.installAppOn(ctx, s, args)
+}
+
+// installAppOn is app_install once the device is resolved.
+func (h *Handlers) installAppOn(ctx context.Context, s *session, args map[string]interface{}) (*ToolsCallResult, error) {
 	ctrl, err := h.appControl(s)
 	if err != nil {
 		return nil, err
@@ -400,11 +408,34 @@ func (h *Handlers) installApp(ctx context.Context, args map[string]interface{}) 
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "no app bundle at %s", abs)
 	}
 
+	_, grantSet := args["grant"]
+	view := InstallView{Path: abs, Device: s.dev.Serial}
+	if g, ok := mobiumdriver.AsGrantingInstaller(s.driver); ok {
+		grantAll := !grantSet || boolArg(args, "grant")
+		if err := g.InstallGranting(ctx, abs, grantAll); err != nil {
+			return nil, err
+		}
+		view.GrantedAll = &grantAll
+		if grantAll {
+			return Result(fmt.Sprintf("installed %s, every runtime permission granted "+
+				"(grant=false installs without, so the app asks)", abs), view), nil
+		}
+		return Result(fmt.Sprintf("installed %s, granting no permission; a copy installed "+
+			"before keeps what it was granted, so uninstall first for a fresh prompt", abs), view), nil
+	}
+	if grantSet && boolArg(args, "grant") {
+		return nil, mobiumerr.New(mobiumerr.Unsupported, "installing on the %s backend grants no "+
+			"permissions; install, then grant them with app_grant", s.backend).
+			WithRemedy("install without grant, then call app_grant")
+	}
 	if err := ctrl.Install(ctx, abs); err != nil {
 		return nil, err
 	}
-	return Result(fmt.Sprintf("installed %s", abs),
-		InstallView{Path: abs, Device: s.dev.Serial}), nil
+	if s.backend == BackendWDA {
+		none := false
+		view.GrantedAll = &none
+	}
+	return Result(fmt.Sprintf("installed %s", abs), view), nil
 }
 
 func (h *Handlers) openURL(ctx context.Context, args map[string]interface{}) (*ToolsCallResult, error) {

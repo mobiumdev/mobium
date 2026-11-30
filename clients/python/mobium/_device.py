@@ -581,12 +581,19 @@ class Device:
         """Stop a running app."""
         self._call("app_terminate", {"app": app})
 
-    def install(self, path: str) -> str:
+    def install(self, path: str, grant: bool | None = None) -> str:
         """Install a local .apk (Android) or .app bundle (iOS).
+
+        On Android the install grants every runtime permission the app
+        declares; ``grant=False`` grants none, so its prompts can be tested.
+        iOS grants none, and refuses ``grant=True``.
 
         Returns the absolute path that was installed.
         """
-        data = self._data("app_install", {"path": path}) or {}
+        args: dict[str, Any] = {"path": path}
+        if grant is not None:
+            args["grant"] = grant
+        data = self._data("app_install", args) or {}
         return data.get("path", "")
 
     def apps(self, system: bool = False) -> list[dict[str, Any]]:
@@ -1525,13 +1532,14 @@ class Device:
         """Empty the current page's cookies, localStorage and sessionStorage."""
         self._data("app_storage", {"action": "clear"})
 
-    def notifications(self) -> list[dict]:
+    def notifications(self, app: str | None = None) -> list[dict]:
         """What is in the notification shade.
 
         How a test asserts an app posted what it should: each entry has
-        package, title and text.
+        package, title and text. ``app`` keeps only that app's. A real
+        Android phone's shade is its owner's, so there ``app`` is required.
         """
-        data = self._data("app_notifications") or {}
+        data = self._data("app_notifications", {"app": app} if app else {}) or {}
         return list(data.get("notifications") or [])
 
     def post_notification(self, text: str, title: str | None = None) -> list[dict]:

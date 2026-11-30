@@ -366,6 +366,14 @@ namespace Mobium
             Json.Str(Data("app_install", Args("path", path)), "path");
 
         /// <summary>
+        /// Installs as <see cref="Install"/> does, but on Android grants no runtime
+        /// permission, so the app's prompts can be tested. That one grants every
+        /// permission there; iOS grants none either way.
+        /// </summary>
+        public string InstallWithoutGrant(string path) =>
+            Json.Str(Data("app_install", Args("path", path, "grant", false)), "path");
+
+        /// <summary>
         /// Removes an app, verified by listing afterwards — <c>adb uninstall</c>
         /// reports success when it has only removed the updates to a system app.
         /// </summary>
@@ -1353,6 +1361,13 @@ namespace Mobium
         /// </summary>
         public IList<IDictionary<string, object?>> Notifications() =>
             Maps(Field("app_notifications", null, "notifications"));
+
+        /// <summary>
+        /// Only one app's notifications. A real Android phone's shade is its owner's,
+        /// so there <see cref="Notifications"/> is refused and this is the way to read it.
+        /// </summary>
+        public IList<IDictionary<string, object?>> NotificationsFrom(string app) =>
+            Maps(Field("app_notifications", Args("app", app), "notifications"));
 
         /// <summary>
         /// Puts a notification in the shade as an interruption, confirmed by

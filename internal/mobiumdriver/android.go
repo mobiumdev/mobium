@@ -306,6 +306,11 @@ func (a *Android) Install(ctx context.Context, path string) error {
 	return a.adb.InstallApp(ctx, path)
 }
 
+// InstallGranting adds an APK, granting every runtime permission or none.
+func (a *Android) InstallGranting(ctx context.Context, path string, grantAll bool) error {
+	return a.adb.InstallAppGranting(ctx, path, grantAll)
+}
+
 // OpenURL opens a URL or deep link.
 func (a *Android) OpenURL(ctx context.Context, url string) error {
 	return a.adb.OpenURL(ctx, url)

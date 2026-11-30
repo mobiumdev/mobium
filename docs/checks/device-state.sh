@@ -200,24 +200,47 @@ echo "    timezone       changed, rejected nonsense, restored             ok"
 
 # Notifications. Posting is confirmed by reading the shade back — `cmd
 # notification post` prints what it thinks it built and says nothing about
-# whether the system accepted it.
-$M notifications --post "mobium set notification" --title "MobiumCheck" >/dev/null
-$M notifications | grep -q "MobiumCheck" || fail "the posted notification is not in the shade"
-echo "    notify         posted and read back                            ok"
+# whether the system accepted it. Mobium posts as com.android.shell, and
+# reads name it: a real phone's shade is its owner's (CHALLENGES 420).
+SHELL_APP=com.android.shell
+PHONE=1
+for prop in ro.boot.qemu ro.kernel.qemu; do
+  if [ "$(adb -s "$DEV" shell getprop $prop 2>/dev/null | tr -d '\r')" = 1 ]; then PHONE=; fi
+done
+$M notifications --app $SHELL_APP --post "mobium set notification" --title "MobiumCheck" >/dev/null
+$M notifications --app $SHELL_APP | grep -q "MobiumCheck" || fail "the posted notification is not in the shade"
+if $M notifications --app com.example.none | grep -q "MobiumCheck"; then
+  fail "--app read another app's notification"
+fi
+echo "    notify         posted and read back, one app at a time          ok"
+
+# A read naming no app: the whole shade on an emulator, refused on a phone,
+# where the refusal must not carry what it refused to print.
+if [ -n "$PHONE" ]; then
+  if out=$($M notifications 2>&1); then fail "a phone's whole shade was read"; fi
+  echo "$out" | grep -q "name the app" || fail "the phone refusal does not say what to do"
+  if echo "$out" | grep -q "MobiumCheck"; then fail "the phone refusal printed a notification"; fi
+  echo "    private shade  a read naming no app refused on a phone          ok"
+else
+  $M notifications | grep -q "MobiumCheck" || fail "an emulator's whole shade was not read"
+fi
 
 # Awkward text has to survive the device shell. A body of "two words" arrived
 # as "two" until the argument was quoted properly.
-$M notifications --post "it's 100% here & \"now\"" --title "MobiumQuoting" >/dev/null
-$M notifications | grep -q "it's 100% here" || fail "quoting mangled the notification body"
+$M notifications --app $SHELL_APP --post "it's 100% here & \"now\"" --title "MobiumQuoting" >/dev/null
+$M notifications --app $SHELL_APP | grep -q "it's 100% here" || fail "quoting mangled the notification body"
 echo "    quoting        spaces, apostrophes and quotes survived          ok"
 
 # And the half that makes a notification usable: it cannot be tapped until the
-# shade is open, because until then it is not on screen.
-$M notifications --shade open >/dev/null
-sleep 2
-$M map | grep -q "MobiumQuoting\|expandableNotificationRow" \
-  || fail "the shade opened and no notification is mappable"
-echo "    shade          opened, and notifications are mappable           ok"
+# shade is open, because until then it is not on screen. Not on a phone: a map
+# of its open shade would print the owner's notifications.
+if [ -z "$PHONE" ]; then
+  $M notifications --shade open >/dev/null
+  sleep 2
+  $M map | grep -q "MobiumQuoting\|expandableNotificationRow" \
+    || fail "the shade opened and no notification is mappable"
+  echo "    shade          opened, and notifications are mappable           ok"
+fi
 $M notifications --shade close >/dev/null
 
 # --- geolocation -----------------------------------------------------------

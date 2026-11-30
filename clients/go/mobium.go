@@ -711,6 +711,19 @@ func (d *Device) Install(ctx context.Context, path string) (string, error) {
 	return out.Path, nil
 }
 
+// InstallWithoutGrant installs as Install does, but on Android grants no
+// runtime permission, so the app's permission prompts can be tested. Install
+// grants every one there; iOS grants none either way.
+func (d *Device) InstallWithoutGrant(ctx context.Context, path string) (string, error) {
+	var out struct {
+		Path string `json:"path"`
+	}
+	if err := d.data(ctx, "app_install", map[string]any{"path": path, "grant": false}, &out); err != nil {
+		return "", err
+	}
+	return out.Path, nil
+}
+
 // App is one installed app. Name is empty on Android, where reading a
 // package's label costs a dumpsys per app.
 type App struct {
@@ -2474,6 +2487,19 @@ func (d *Device) Notifications(ctx context.Context) ([]Notification, error) {
 		Notifications []Notification `json:"notifications"`
 	}
 	if err := d.data(ctx, "app_notifications", map[string]any{}, &out); err != nil {
+		return nil, err
+	}
+	return out.Notifications, nil
+}
+
+// NotificationsFrom lists only app's notifications. A real Android phone's
+// shade is its owner's, so there Notifications is refused and this is the
+// way to read it.
+func (d *Device) NotificationsFrom(ctx context.Context, app string) ([]Notification, error) {
+	var out struct {
+		Notifications []Notification `json:"notifications"`
+	}
+	if err := d.data(ctx, "app_notifications", map[string]any{"app": app}, &out); err != nil {
 		return nil, err
 	}
 	return out.Notifications, nil

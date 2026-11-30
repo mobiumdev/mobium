@@ -195,9 +195,18 @@ func (h *Handlers) notificationsOn(ctx context.Context, s *session, args map[str
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "unknown shade %q (want \"open\" or \"close\")", shade)
 	}
 
+	app := strings.TrimSpace(stringArg(args, "app"))
 	title := stringArg(args, "title")
 	text := stringArg(args, "text")
-	if text != "" || title != "" {
+	posting := text != "" || title != ""
+	// Refused before anything is posted: the read that confirms a post would
+	// be refused too. Opening or closing the shade reads nothing.
+	private := app == "" && ctrl.PrivateShade(ctx)
+	if private && (posting || shade == "") {
+		return nil, mobiumdriver.PrivateShadeError()
+	}
+
+	if posting {
 		if title == "" {
 			title = "Mobium"
 		}
@@ -218,13 +227,22 @@ func (h *Handlers) notificationsOn(ctx context.Context, s *session, args map[str
 		delete(h.refs, s.dev.Serial)
 	}
 
-	list, err := ctrl.Notifications(ctx)
+	if private {
+		done := map[string]string{"open": "opened", "close": "closed"}[shade]
+		return Result("shade "+done+"; pass app to read its notifications",
+			NotificationsView{Device: s.dev.Serial}), nil
+	}
+
+	list, err := ctrl.Notifications(ctx, app)
 	if err != nil {
 		return nil, err
 	}
 
-	view := NotificationsView{Notifications: list, Device: s.dev.Serial}
+	view := NotificationsView{Notifications: list, Device: s.dev.Serial, App: app}
 	if len(list) == 0 {
+		if app != "" {
+			return Result("no notifications from "+app, view), nil
+		}
 		return Result("no notifications", view), nil
 	}
 	lines := make([]string, 0, len(list))
@@ -248,4 +266,5 @@ func (h *Handlers) notificationsOn(ctx context.Context, s *session, args map[str
 type NotificationsView struct {
 	Notifications []device.Notification `json:"notifications"`
 	Device        string                `json:"device"`
+	App           string                `json:"app,omitempty"`
 }

@@ -690,6 +690,18 @@ public final class Mobium implements AutoCloseable {
     }
 
     /**
+     * Installs as {@link #install(Path)} does, but on Android grants no
+     * runtime permission, so the app's prompts can be tested. That one grants
+     * every permission there; iOS grants none either way.
+     *
+     * @param path the .apk or .app to install
+     * @return the absolute path installed
+     */
+    public String installWithoutGrant(Path path) {
+        return Json.str(data("app_install", args("path", path.toString(), "grant", false)), "path");
+    }
+
+    /**
      * Removes an app, verified by listing afterwards — {@code adb uninstall}
      * reports success when it has only removed the updates to a system app.
      *
@@ -2091,6 +2103,22 @@ public final class Mobium implements AutoCloseable {
     public List<Map<String, Object>> notifications() {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Object o : Json.asArray(data("app_notifications", null).get("notifications"))) {
+            out.add(Json.asObject(o));
+        }
+        return out;
+    }
+
+    /**
+     * Only one app's notifications. A real Android phone's shade is its
+     * owner's, so there {@link #notifications()} is refused and this is the
+     * way to read it.
+     *
+     * @param app the package name (Android) or bundle id (iOS)
+     * @return each of its notifications, with package, title and text
+     */
+    public List<Map<String, Object>> notificationsFrom(String app) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object o : Json.asArray(data("app_notifications", args("app", app)).get("notifications"))) {
             out.add(Json.asObject(o));
         }
         return out;
