@@ -357,6 +357,14 @@ func (w *WDA) teardownLocked(ctx context.Context) {
 
 // Snapshot fetches and parses the UI hierarchy.
 func (w *WDA) Snapshot(ctx context.Context) (*uitree.Tree, error) {
+	t, err := w.snapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return hideTree(t, w.phone != nil, iosPrivate, true), nil
+}
+
+func (w *WDA) snapshot(ctx context.Context) (*uitree.Tree, error) {
 	w.forgetFound()
 	if w.wasHuge() {
 		if t, ok := w.hugeRead(ctx); ok {
@@ -453,7 +461,7 @@ func (w *WDA) Source(ctx context.Context) (Source, error) {
 			w.settleExpected(ctx, tree.Package())
 		}
 	}
-	return Source{XML: []byte(xml), Units: UnitsPoints, Scale: w.scale}, nil
+	return hideSource(Source{XML: []byte(xml), Units: UnitsPoints, Scale: w.scale}, w.phone != nil, iosPrivateElement, true)
 }
 
 // Screenshot captures the screen as PNG.

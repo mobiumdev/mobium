@@ -39,8 +39,9 @@ const (
 
 // UIA2 drives an Android device through the UiAutomator2 server.
 type UIA2 struct {
-	adb *device.ADB
-	w3c *w3cClient
+	adb   *device.ADB
+	w3c   *w3cClient
+	phone phoneCheck
 
 	mu       sync.Mutex
 	port     int
@@ -334,13 +335,16 @@ func (u *UIA2) Snapshot(ctx context.Context) (*uitree.Tree, error) {
 		tree.MarkWindows()
 		tree.SystemBars, tree.KeyboardPackage = u.bars, u.keyboard
 	}
-	return tree, nil
+	return hideTree(tree, u.phone.is(ctx, u.adb), androidPrivate, false), nil
 }
 
 // Source is the hierarchy as the UiAutomator2 server sent it, in pixels.
 func (u *UIA2) Source(ctx context.Context) (Source, error) {
 	xml, err := u.source(ctx)
-	return Source{XML: []byte(xml), Units: UnitsPixels}, err
+	if err != nil {
+		return Source{}, err
+	}
+	return hideSource(Source{XML: []byte(xml), Units: UnitsPixels}, u.phone.is(ctx, u.adb), androidPrivateElement, false)
 }
 
 // source fetches the hierarchy, retrying the failures that mean "the screen

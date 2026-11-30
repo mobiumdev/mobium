@@ -164,6 +164,8 @@ type Tree struct {
 	// KeyboardPackage is the package of the input method, whose window covers the
 	// app beneath it but is not mapped, as a phone's hierarchy never holds it.
 	KeyboardPackage string
+	// Hidden counts the nodes Hide blanked: a real phone's own (CHALLENGES 422).
+	Hidden int
 }
 
 var boundsRe = regexp.MustCompile(`\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]`)

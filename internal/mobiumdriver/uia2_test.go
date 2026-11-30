@@ -24,6 +24,10 @@ type fakeServer struct {
 	// typed is what the fake field holds, so a read-back sees what a write put
 	// there.
 	typed string
+	// stuck, when set, is a picker wheel left where it was: a write is
+	// answered with success and changes nothing, as WebDriverAgent does for
+	// a value the wheel lacks.
+	stuck bool
 }
 
 type recorded struct {
@@ -64,7 +68,7 @@ func newFakeServer(t *testing.T) *fakeServer {
 			w.Write(out)
 		case strings.HasSuffix(r.URL.Path, "/value") && r.Method == http.MethodPost:
 			f.mu.Lock()
-			if t, ok := body["text"].(string); ok {
+			if t, ok := body["text"].(string); ok && !f.stuck {
 				f.typed = t
 			}
 			f.mu.Unlock()
@@ -122,6 +126,35 @@ func TestUIA2Snapshot(t *testing.T) {
 	}
 	if got := f.calls()[0].path; got != "/session/S1/source" {
 		t.Errorf("requested %q", got)
+	}
+}
+
+// TestUIA2SnapshotHidesAPhonesShade: on a real phone, SystemUI's text is
+// blanked in the tree and the source the driver hands out (CHALLENGES 422).
+func TestUIA2SnapshotHidesAPhonesShade(t *testing.T) {
+	shade := strings.Replace(miniUIA2Source, `</android.widget.FrameLayout>`, `<android.widget.TextView index="2" `+
+		`class="android.widget.TextView" package="com.android.systemui" text="Secret body 4821" `+
+		`bounds="[10,220][510,280]" enabled="true" displayed="true" /></android.widget.FrameLayout>`, 1)
+	for _, phone := range []bool{true, false} {
+		f := newFakeServer(t)
+		f.source = shade
+		d := driverFor(f)
+		d.phone.once.Do(func() { d.phone.phone = phone })
+		tree, err := d.Snapshot(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		src, err := d.Source(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		inTree, inSource := strings.Contains(tree.Text(), "Secret body"), strings.Contains(string(src.XML), "Secret body")
+		if inTree == phone || inSource == phone {
+			t.Errorf("phone=%v: shown in the tree %v, in the source %v", phone, inTree, inSource)
+		}
+		if !strings.Contains(tree.Text(), "Go") {
+			t.Errorf("phone=%v: the app's own text was hidden", phone)
+		}
 	}
 }
 

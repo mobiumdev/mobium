@@ -1,0 +1,174 @@
+package mobiumdriver
+
+import (
+	"html"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/mobiumdev/mobium/internal/uitree"
+)
+
+// fixture reads a hierarchy from this package's testdata, or uitree's.
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+	if raw, err := os.ReadFile(filepath.Join("testdata", name)); err == nil {
+		return raw
+	}
+	raw, err := os.ReadFile(filepath.Join("..", "uitree", "testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// shown is everything a tree hands a tool: its text, and each mapped label.
+func shown(tree *uitree.Tree) string {
+	var b strings.Builder
+	b.WriteString(tree.Text())
+	for _, e := range tree.Map() {
+		b.WriteString("\n" + e.Label)
+	}
+	return b.String()
+}
+
+// TestPhoneShadeIsHidden: the Android 17 emulator's shade, open over a
+// posted notification, a message and quick settings. On a real phone none
+// of it reaches a tool, through the tree or the raw source (CHALLENGES 422).
+func TestPhoneShadeIsHidden(t *testing.T) {
+	raw := fixture(t, "android17-shade-open.xml")
+	private := []string{"SecretTitle", "Secret body 4821", "555-1234", "mobium set message", "AndroidWifi"}
+
+	tree, err := uitree.ParseAndroid(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := shown(tree)
+	for _, s := range private {
+		if !strings.Contains(before, s) && !strings.Contains(string(raw), s) {
+			t.Fatalf("the fixture does not show %q, so its absence would prove nothing", s)
+		}
+	}
+	if !strings.Contains(before, "SecretTitle") {
+		t.Fatal("the unhidden tree does not show the notification, so the test cannot fail")
+	}
+
+	hideTree(tree, true, androidPrivate, false)
+	if tree.Hidden == 0 {
+		t.Error("nothing was hidden")
+	}
+	after := shown(tree)
+	for _, s := range private {
+		if strings.Contains(after, s) {
+			t.Errorf("%q still reaches a tool from the tree", s)
+		}
+	}
+
+	src, err := hideSource(Source{XML: raw}, true, androidPrivateElement, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range private {
+		if strings.Contains(string(src.XML), s) {
+			t.Errorf("%q still reaches a tool from the source", s)
+		}
+	}
+	if _, err := uitree.ParseAndroid(src.XML); err != nil {
+		t.Errorf("the hidden source no longer parses: %v", err)
+	}
+
+	// An emulator's shade is the test's own, and is left alone.
+	emu, _ := uitree.ParseAndroid(raw)
+	hideTree(emu, false, androidPrivate, false)
+	if !strings.Contains(shown(emu), "SecretTitle") {
+		t.Error("an emulator's shade was hidden")
+	}
+}
+
+// TestPhoneAppIsNotHidden: an app's own screen on a phone keeps its text,
+// and an iPhone's home screen keeps its icons' names, a banner over it or not.
+func TestPhoneAppIsNotHidden(t *testing.T) {
+	home, err := uitree.ParseIOS(fixture(t, "ios-springboard.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := shown(home)
+	hideTree(home, true, iosPrivate, true)
+	if home.Hidden != 0 || shown(home) != before {
+		t.Errorf("the home screen changed: %d hidden", home.Hidden)
+	}
+	raw, err := os.ReadFile(filepath.Join("testdata", "springboard-banner-ios26.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	banner, err := uitree.ParseIOS(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	icons := 0
+	banner.Walk(func(n *uitree.Node) bool {
+		if n.Class == "XCUIElementTypeIcon" && n.Label != "" {
+			icons++
+		}
+		return true
+	})
+	hideTree(banner, true, iosPrivate, true)
+	if banner.Hidden == 0 {
+		t.Error("the banner was not hidden")
+	}
+	banner.Walk(func(n *uitree.Node) bool {
+		if n.Class == "XCUIElementTypeIcon" && n.Label != "" {
+			icons--
+		}
+		return true
+	})
+	if icons != 0 {
+		t.Errorf("%d icons lost their names under a banner", icons)
+	}
+
+	tree, err := uitree.ParseAndroid(fixture(t, "fdroid-list-uia2.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before = shown(tree)
+	hideTree(tree, true, androidPrivate, false)
+	if tree.Hidden != 0 || shown(tree) != before {
+		t.Errorf("an app's screen changed: %d hidden", tree.Hidden)
+	}
+}
+
+// TestPhoneNotificationCenterIsHidden: on an iPhone each notification is
+// hidden, title and body, in Notification Center, in a group and as a
+// banner, including the cell above it that repeats its label.
+func TestPhoneNotificationCenterIsHidden(t *testing.T) {
+	titled := regexp.MustCompile(`name="(?:NotificationTitle|TextContent\.Primary)"[^>]*label="([^"]+)"`)
+	for _, name := range []string{"ios26-notification-center.xml", "ios26-notification-center-group.xml", "ios26-notification-banner.xml"} {
+		raw := fixture(t, name)
+		var private []string
+		for _, m := range titled.FindAllSubmatch(raw, -1) {
+			private = append(private, html.UnescapeString(string(m[1])))
+		}
+		tree, err := uitree.ParseIOS(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(private) == 0 || !strings.Contains(shown(tree), private[0]) {
+			t.Fatalf("%s: no notification shown before hiding (%q), so the test cannot fail", name, private)
+		}
+		hideTree(tree, true, iosPrivate, true)
+		src, err := hideSource(Source{XML: raw}, true, iosPrivateElement, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range private {
+			if strings.Contains(shown(tree), s) {
+				t.Errorf("%s: %q still reaches a tool from the tree", name, s)
+			}
+			if strings.Contains(html.UnescapeString(string(src.XML)), s) {
+				t.Errorf("%s: %q still reaches a tool from the source", name, s)
+			}
+		}
+	}
+}

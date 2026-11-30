@@ -36,7 +36,8 @@ func newFillCmd() *cobra.Command {
 			"end), and the answer is the value the slider then reports.",
 		Example: `  mobium fill @e3 "hello@example.com"
   mobium fill testid=search "new query"
-  mobium fill label=Volume 0.3                 # a slider, 30% of the way along`,
+  mobium fill label=Volume 0.3                 # a slider, 30% of the way along
+  mobium fill @e24 March                       # an iOS picker wheel, to one of its values`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runTool("app_fill", map[string]interface{}{

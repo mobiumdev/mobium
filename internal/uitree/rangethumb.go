@@ -37,3 +37,7 @@ func isThumb(n *Node) bool { return HasClassRole(n, "slider") || HasClassRole(n,
 func (r Rect) Union(o Rect) Rect {
 	return Rect{X1: min(r.X1, o.X1), Y1: min(r.Y1, o.Y1), X2: max(r.X2, o.X2), Y2: max(r.Y2, o.Y2)}
 }
+
+// IsPickerWheel reports whether n is one wheel of an iOS picker: adjustable,
+// and turned to one of its values rather than dragged (CHALLENGES 423).
+func IsPickerWheel(n *Node) bool { return n != nil && n.Class == "XCUIElementTypePickerWheel" }
