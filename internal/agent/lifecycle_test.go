@@ -63,6 +63,7 @@ func withOpener(t *testing.T, d *openDriver) (*Handlers, *session) {
 	h := NewHandlers()
 	h.implicitWait = 0
 	h.settleWindow = 0
+	h.linkHandler = func(context.Context, *session, string) (string, error) { return "", nil }
 	s := &session{dev: fakeDevice(), driver: d, backend: BackendDump}
 	h.sessions["fake"] = s
 	return h, s
@@ -449,5 +450,57 @@ func TestLaunchWaitsForAColdStartTheSystemReports(t *testing.T) {
 	}
 	if took := time.Since(start); took > time.Second {
 		t.Errorf("an app not in front was waited for %s", took)
+	}
+}
+
+// A link the app in front handles, which changes nothing on screen: Morpho
+// Market's bug switch. Every open waited the whole settleAfterStart for
+// another app that could not come, 3.1 s a link on the Android 17 emulator.
+// CHALLENGES 436.
+func TestALinkIntoTheAppInFrontThatShowsNothingWaitsOnlyTheQuietBound(t *testing.T) {
+	d := &openDriver{pkg: "dev.mobium.shop"}
+	h, sess := withOpener(t, d)
+	h.linkHandler = func(context.Context, *session, string) (string, error) { return "dev.mobium.shop", nil }
+	started := time.Now()
+	res, err := openURL(h, sess, map[string]interface{}{"url": "mobiumshop://bugs?on=round-down"})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if got := res.StructuredContent.(OpenURLView).App; got != "dev.mobium.shop" {
+		t.Errorf("app = %q", got)
+	}
+	if took := time.Since(started); took >= settleAfterStart || took < sameAppLinkQuiet {
+		t.Errorf("took %s; want the quiet bound, %s, not the %s budget", took, sameAppLinkQuiet, settleAfterStart)
+	}
+}
+
+// One whose screen changes answers at the change, without the hold that
+// tells a deep link from an app on its way out.
+func TestALinkIntoTheAppInFrontAnswersAtTheChange(t *testing.T) {
+	d := &openDriver{pkg: "dev.mobium.shop", transition: "empty cart"}
+	h, sess := withOpener(t, d)
+	h.linkHandler = func(context.Context, *session, string) (string, error) { return "dev.mobium.shop", nil }
+	started := time.Now()
+	if _, err := openURL(h, sess, map[string]interface{}{"url": "mobiumshop://reset"}); err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if took := time.Since(started); took >= sameAppSettle {
+		t.Errorf("took %s; a changed screen in the app in front needs no %s hold", took, sameAppSettle)
+	}
+}
+
+// A link another app handles keeps the full wait: the app it opens arrives
+// after the one it leaves has changed its screen.
+func TestALinkIntoAnotherAppStillWaitsForIt(t *testing.T) {
+	d := &openDriver{pkg: "dev.mobium.mobiumapp", transition: "leaving",
+		becomes: "com.android.chrome", appears: 700 * time.Millisecond}
+	h, sess := withOpener(t, d)
+	h.linkHandler = func(context.Context, *session, string) (string, error) { return "com.android.chrome", nil }
+	res, err := openURL(h, sess, map[string]interface{}{"url": "https://example.com"})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if got := res.StructuredContent.(OpenURLView).App; got != "com.android.chrome" {
+		t.Errorf("reported %q; want the app the link opened", got)
 	}
 }

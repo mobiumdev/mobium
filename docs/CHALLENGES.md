@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-435 defects, 344 were found only by running against a real device. Twenty
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430 and 434 — were met while
+436 defects, 344 were found only by running against a real device. Twenty-one
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434 and 436 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9338,6 +9338,27 @@ gone with the screen it came from, so it also names `,nth=1` and `within`,
 which a test file can keep. Measured on the emulator: Checkout found as map's
 `@e7`, and the same test file passed on both platforms; Morpho Market's own
 suite still passes on both.
+
+### 436. A link into the app in front waited for an app that could not come
+
+**Found by:** timing test setup in Morpho Market by link against by
+tapping. On the Android 17 emulator every `open` of
+`mobiumshop://bugs?on=…` took 3.1 s, and turning a bug on by link was
+slower than tapping through the hidden Bugs screen, 3.2 s against 2.8 s. A
+link changes the screen of the app in front, or brings another app; to
+tell the two apart, `open` waited for a changed screen to hold still for a
+second (an app on its way out changes its screen before Safari arrives),
+and for a link that changed nothing on screen, the whole three seconds.
+
+**Fixed:** on Android, the app a link resolves to is asked before it
+opens, as the app list does (434). When it is the app in front, no other
+app can arrive: `open` answers once a changed screen reads the same twice,
+or after a second with no change. The first change was not the answer:
+the reset once showed a screen between the cart and the empty cart. iOS
+cannot say before the link opens and keeps the wait. Measured on the
+emulator: the bug link 3.1 s to 1.3 s; the reset 1.3 s to 0.55–1.1 s, the
+empty cart on screen at the answer 8 of 8; a web link still waited for
+Chrome and named it.
 
 ## Findings that were not defects
 

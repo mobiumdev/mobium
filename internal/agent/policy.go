@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
@@ -221,15 +222,21 @@ func (h *Handlers) permitCall(ctx context.Context, name string, args map[string]
 		if err != nil {
 			return "", err
 		}
-		if s.backend != BackendUIA2 && s.backend != BackendDump {
-			return "", nil
-		}
-		adb, err := h.adbFor(ctx, s)
-		if err != nil {
-			return "", err
-		}
-		return adb.LinkHandler(ctx, url)
+		return h.linkHandler(ctx, s, url)
 	})
+}
+
+// androidLinkHandler asks Android which app a link resolves to. Other
+// platforms cannot say before the link opens.
+func androidLinkHandler(ctx context.Context, s *session, url string) (string, error) {
+	if s.backend != BackendUIA2 && s.backend != BackendDump {
+		return "", nil
+	}
+	adb, _, err := device.Select(ctx, s.dev.Serial)
+	if err != nil {
+		return "", err
+	}
+	return adb.LinkHandler(ctx, url)
 }
 
 // SetPolicy holds every later call to p, added to whatever the handlers

@@ -61,6 +61,10 @@ type refTable struct {
 type Handlers struct {
 	mu sync.Mutex
 
+	// linkHandler names the app a link would open in before it opens, ""
+	// where that cannot be known; replaced in tests.
+	linkHandler func(ctx context.Context, s *session, url string) (string, error)
+
 	// refs are per device serial: two emulators must not share a ref table.
 	refs map[string]*refTable
 
@@ -146,6 +150,7 @@ func NewHandlers() *Handlers {
 		dialogRules:    map[string][]dialogRule{},
 		netBaseline:    map[string]networkBaseline{},
 		backend:        DefaultBackend,
+		linkHandler:    androidLinkHandler,
 		implicitWait:   implicitWait,
 		settleWindow:   settleWindowFromEnv(),
 		lightAbove:     lightAboveFromEnv(),

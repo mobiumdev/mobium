@@ -144,6 +144,36 @@ func (h *Handlers) awaitForeground(ctx context.Context, s *session, want, wasApp
 	return app
 }
 
+// awaitSameAppLink waits for a link into the app already in front: until its
+// screen changes and the next read shows the same, or sameAppLinkQuiet
+// passes with no change, since a link that switches a setting shows
+// nothing. No other app can arrive, so awaitForeground's longer hold, which
+// tells a deep link from an app on its way out, is not needed. Morpho
+// Market's reset showed a screen between the cart and the empty cart, so
+// the first change is not the answer.
+func (h *Handlers) awaitSameAppLink(ctx context.Context, s *session, app, wasScreen string) string {
+	last, start := "", time.Now()
+	_ = pollUntil(ctx, settleAfterStart, func(ctx context.Context) (bool, error) {
+		tree, err := s.driver.Snapshot(ctx)
+		if err != nil {
+			return false, nil
+		}
+		fp := fingerprint(tree.Root)
+		if fp == wasScreen {
+			// Nothing yet: a change once begun gets the whole budget to hold.
+			return last == "" && time.Since(start) >= sameAppLinkQuiet, nil
+		}
+		held := fp == last
+		last = fp
+		return held, nil
+	})
+	return app
+}
+
+// sameAppLinkQuiet is how long a link into the app in front may show
+// nothing before open answers.
+var sameAppLinkQuiet = 1 * time.Second
+
 // sameAppSettle is how long a new screen in the same app must hold still
 // before an open-url decides the link landed there, rather than in an app
 // still on its way. Safari arrived at most 900ms after MobiumApp's screen first
@@ -506,13 +536,26 @@ func (h *Handlers) openURLOn(ctx context.Context, s *session, args map[string]in
 
 	wasApp, wasScreen := h.screenNow(ctx, s)
 	before := h.tabsBefore(ctx, s)
+	// A link the app in front handles brings no other app: there is nothing
+	// to wait out but its own screen (CHALLENGES 436).
+	sameApp := false
+	if wasApp != "" && h.linkHandler != nil {
+		if pkg, err := h.linkHandler(ctx, s, url); err == nil && pkg == wasApp {
+			sameApp = true
+		}
+	}
 
 	if err := ctrl.OpenURL(ctx, url); err != nil {
 		return nil, err
 	}
 	delete(h.refs, s.dev.Serial)
 
-	app := h.awaitForeground(ctx, s, "", wasApp, wasScreen)
+	var app string
+	if sameApp {
+		app = h.awaitSameAppLink(ctx, s, wasApp, wasScreen)
+	} else {
+		app = h.awaitForeground(ctx, s, "", wasApp, wasScreen)
+	}
 	h.trackOpenedTabs(ctx, s, app, before)
 	if app == wasApp {
 		if err := h.lockedInstead(ctx, s, "opened "+url); err != nil {
