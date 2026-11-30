@@ -757,6 +757,13 @@ func (h *Handlers) aimWeb(ctx context.Context, s *session, target string) (int, 
 			}
 			if b.Status == "ok" && b.X == a.X && b.Y == a.Y && b.W == a.W && b.H == a.H {
 				p := frame.ToDevice(b.PX, b.PY, 0, 0)
+				if !frame.Holds(p.X1, p.Y1) {
+					return 0, 0, nil, mobiumerr.New(mobiumerr.ElementNotReachable, "the page puts %s at (%d, %d), "+
+						"outside the WebView on screen, %s: where the page sits in it is not known, "+
+						"and nothing was touched", target, p.X1, p.Y1, frame.Host).
+						WithRemedy("app_screenshot to see the page, then tap it by x and y; or zoom the page " +
+							"back out, which a focused field zoomed in")
+				}
 				var cover *CoverView
 				if b.Moved {
 					cover = &CoverView{Label: b.Cover, Control: true}

@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-428 defects, 339 were found only by running against a real device. Eighteen
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
+430 defects, 340 were found only by running against a real device. Nineteen
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406 and 430 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9191,6 +9191,41 @@ not captured.
 **Still so:** on v0.1.0-rc1, as `device_not_ready`, and on main at 92047bf,
 as `element_not_reachable`. A dialog rule cannot answer it: the window it
 names has no button.
+
+### 429. A tap in Safari after it zoomed in on a field went off the screen
+
+**Found by:** `shadow-dom.sh` on the iOS 27 simulator: a fill into a field
+whose text was under 16px, then a tap on the button beside it, reported
+done at x 2140 of a screen 1320 wide, and the page received nothing. Safari
+zooms into such a field and pans it into view; a page of ordinary controls
+did the same. Two things placed the page wrong. Its text ran off the screen
+to the left, where the native tree clips frames to x 0, and two such
+anchors agreed on a wrong origin. And `visualViewport.offsetLeft` was
+subtracted from rectangles that were already relative to what is on screen:
+the button's page x of 179.4 times 1.4545 was its native x of 261 points,
+and a tap at that frame's center reached it.
+
+**Fixed:** an anchor whose top-left corner is off the screen is left out,
+the page's rectangles are used as given, and a button, link or field whose
+name is unique anchors too, its box against its accessibility frame —
+zoomed in, there may be one whole run of text on screen and two controls.
+Texts and controls are counted apart, since a link's label is the text
+inside it. A point the page puts outside the WebView is refused, not
+touched. `safari-zoom.sh` passed three runs in three, and failed with the
+binary from main.
+
+### 430. Capturing a page's console at load hid its cross-origin frames
+
+**Found by:** `frames.sh` on the iOS 27 simulator, after 427: the
+cross-origin frame's button and field were not in the map. It passed at
+the commit before 427. Registering the console script enabled WebKit's
+Page domain, and the frame lookup, which enables it once per target, then
+sent its own Page.enable, which WebKit refuses the second time.
+
+**Fixed:** both go through one `enablePage`, which enables it once and
+records that. `frames.sh`, `console-load.sh`, `shadow-dom.sh` and
+`safari-zoom.sh` passed on the simulator, and the first three on the
+Android 17 emulator, where Chrome takes a second Page.enable.
 
 ## Findings that were not defects
 

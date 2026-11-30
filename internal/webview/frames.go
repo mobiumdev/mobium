@@ -126,20 +126,31 @@ func (s *Session) frameContexts(ctx context.Context) ([]frameCtx, error) {
 	return frames, nil
 }
 
-func (s *IOSSession) frameContexts(ctx context.Context) ([]frameCtx, error) {
-	// Without Page enabled WebKit announced no context at all on
-	// Runtime.enable; with it, one per frame. Once per target: a second
-	// Page.enable is an error.
+// enablePage enables WebKit's Page domain once per target: a second
+// Page.enable is an error. The console capture at load enabled it without
+// saying so, and the frame lookup's own Page.enable then failed, leaving
+// every cross-origin frame out of the map (CHALLENGES 430).
+func (s *IOSSession) enablePage(ctx context.Context) error {
 	s.mu.Lock()
 	on := s.pageOn
 	s.mu.Unlock()
-	if !on {
-		if _, err := s.call(ctx, "Page.enable", map[string]any{}); err != nil {
-			return nil, err
-		}
-		s.mu.Lock()
-		s.pageOn = true
-		s.mu.Unlock()
+	if on {
+		return nil
+	}
+	if _, err := s.call(ctx, "Page.enable", map[string]any{}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.pageOn = true
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *IOSSession) frameContexts(ctx context.Context) ([]frameCtx, error) {
+	// Without Page enabled WebKit announced no context at all on
+	// Runtime.enable; with it, one per frame.
+	if err := s.enablePage(ctx); err != nil {
+		return nil, err
 	}
 	raw, err := s.call(ctx, "Page.getResourceTree", map[string]any{})
 	if err != nil {
