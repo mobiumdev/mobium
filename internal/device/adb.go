@@ -861,6 +861,30 @@ func (a *ADB) OpenURL(ctx context.Context, url string) error {
 	return nil
 }
 
+// LinkHandler names the package OpenURL's intent would start for url,
+// without starting it, or "" when none would or Android would ask which.
+// CHALLENGES 434.
+func (a *ADB) LinkHandler(ctx context.Context, url string) (string, error) {
+	out, err := a.Shell(ctx, "cmd", "package", "resolve-activity", "--brief",
+		"-a", "android.intent.action.VIEW", "-d", shellQuote(url))
+	if err != nil {
+		return "", err
+	}
+	return linkHandlerOf(string(out)), nil
+}
+
+// linkHandlerOf reads resolve-activity --brief: its last line is
+// package/activity, "No activity found", or the chooser, package "android".
+func linkHandlerOf(out string) string {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	pkg, _, ok := strings.Cut(last, "/")
+	if !ok || pkg == "" || pkg == "android" || strings.ContainsAny(pkg, " \t") {
+		return ""
+	}
+	return pkg
+}
+
 func firstLine(s string) string {
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
 		return s[:i]

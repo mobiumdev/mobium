@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-433 defects, 343 were found only by running against a real device. Nineteen
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406 and 430 — were met while
+434 defects, 343 were found only by running against a real device. Twenty
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430 and 434 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9293,6 +9293,26 @@ under an iOS keyboard, from the native tree, is refused with a remedy that
 works. `zoomed-page.sh` passed on the emulator, four taps in four, and
 failed with the binary from main; the keyboard case tapped the box each
 time on the simulator.
+
+### 434. An app list let a link open in another app
+
+**Found by:** writing a demo of an agent limited to Morpho Market with
+`mobium mcp --apps dev.mobium.shop`. On the Android 17 emulator,
+`app_open_url https://example.com` was not refused: it opened in Chrome and
+was reported done. A link names no app, so the list's check of a named app
+never ran, and `app_open_url` is not an action on the screen, so the check
+of the app in front did not either. The next tap was refused, with Chrome in
+front, but the page had already loaded.
+
+**Fixed:** under an app list, Android is asked which app the link's intent
+resolves to — `cmd package resolve-activity` with the intent `am start`
+sends — before anything opens. A link is allowed only when that is an
+allowed app; one that resolves to another app, to none, or to the chooser
+is refused. Measured on the emulator: `https://` resolved to Chrome,
+`mobiumshop://cart` to the store, an unknown scheme to "No activity found".
+iOS and the other drivers cannot say before the link opens, so every link
+is refused under a list there. `app-list.sh` passed on the emulator and the
+iOS 27 simulator, and failed with the binary from main.
 
 ## Findings that were not defects
 
