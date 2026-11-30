@@ -321,11 +321,16 @@ next: read the screen with app_map, app_text or app_screenshot; acting needs Mob
 screen may act on: a tap with another app in front is refused, while the
 system's own UI over an allowed app, such as a permission prompt, can be
 answered. `app_install` is refused under a list, since an app file's package
-is not known until it is installed. Device settings, Home and Back stay
+is not known until it is installed. `app_open_url` is allowed only for a
+link an allowed app would open: Android is asked which app handles the link
+before it opens, and a link it would hand to another app, to no app, or to a
+chooser is refused. iOS cannot say before the link opens, so under a list
+every link is refused there; open the app with `app_launch` instead. Device
+settings, Home and Back stay
 allowed; `--read-only` is the limit for those.
 
 A refusal is `not_permitted` (exit status 8 on the command line), checked
-before anything reaches a device, and each step of an `app_batch` is
+before anything acts on a device, and each step of an `app_batch` is
 checked on its own. `MOBIUM_READ_ONLY=1` and `MOBIUM_APPS` in the
 environment set the same limits for the daemon, the command line and the
 clients, and travel with each call, so a daemon another command started

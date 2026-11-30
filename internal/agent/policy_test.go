@@ -32,7 +32,7 @@ func TestReadOnlyRefusesWhatActsAndAllowsWhatReads(t *testing.T) {
 		{"app_uninstall", map[string]interface{}{"app": "x"}, false},
 		{"app_batch", map[string]interface{}{}, true}, // its steps are held one by one
 	} {
-		err := p.permit(c.name, c.args, noFront(t))
+		err := p.permit(c.name, c.args, noFront(t), nil)
 		if c.ok != (err == nil) {
 			t.Errorf("%s %v: %v", c.name, c.args, err)
 		}
@@ -44,30 +44,30 @@ func TestReadOnlyRefusesWhatActsAndAllowsWhatReads(t *testing.T) {
 
 func TestAnAppListHoldsWhatACallNamesAndWhatIsInFront(t *testing.T) {
 	p := Policy{Apps: []string{"dev.mobium.shop"}}
-	if err := p.permit("app_launch", map[string]interface{}{"app": "dev.mobium.shop"}, noFront(t)); err != nil {
+	if err := p.permit("app_launch", map[string]interface{}{"app": "dev.mobium.shop"}, noFront(t), nil); err != nil {
 		t.Errorf("launching the allowed app: %v", err)
 	}
-	if err := p.permit("app_clear_data", map[string]interface{}{"app": "com.android.chrome"}, noFront(t)); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+	if err := p.permit("app_clear_data", map[string]interface{}{"app": "com.android.chrome"}, noFront(t), nil); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
 		t.Errorf("clearing another app's data: %v", err)
 	}
-	if err := p.permit("app_install", map[string]interface{}{"path": "x.apk"}, noFront(t)); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+	if err := p.permit("app_install", map[string]interface{}{"path": "x.apk"}, noFront(t), nil); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
 		t.Errorf("installing under an app list: %v", err)
 	}
-	if err := p.permit("app_tap", map[string]interface{}{"target": "@e1"}, front("dev.mobium.shop")); err != nil {
+	if err := p.permit("app_tap", map[string]interface{}{"target": "@e1"}, front("dev.mobium.shop"), nil); err != nil {
 		t.Errorf("a tap in the allowed app: %v", err)
 	}
-	if err := p.permit("app_tap", map[string]interface{}{"target": "@e1"}, front("com.android.settings")); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+	if err := p.permit("app_tap", map[string]interface{}{"target": "@e1"}, front("com.android.settings"), nil); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
 		t.Errorf("a tap in Settings: %v", err)
 	}
 	// A permission prompt over the allowed app is answered on its behalf.
-	if err := p.permit("app_alert", map[string]interface{}{"action": "accept"}, front("com.google.android.permissioncontroller")); err != nil {
+	if err := p.permit("app_alert", map[string]interface{}{"action": "accept"}, front("com.google.android.permissioncontroller"), nil); err != nil {
 		t.Errorf("answering a permission prompt: %v", err)
 	}
 	// Reads and device settings are not the app list's business.
-	if err := p.permit("app_map", nil, noFront(t)); err != nil {
+	if err := p.permit("app_map", nil, noFront(t), nil); err != nil {
 		t.Errorf("a read: %v", err)
 	}
-	if err := p.permit("app_appearance", map[string]interface{}{"appearance": "dark"}, noFront(t)); err != nil {
+	if err := p.permit("app_appearance", map[string]interface{}{"appearance": "dark"}, noFront(t), nil); err != nil {
 		t.Errorf("a device setting: %v", err)
 	}
 }
@@ -158,5 +158,32 @@ func TestAnnotationsSayWhatACallMayDo(t *testing.T) {
 		if !actingTools[name] {
 			t.Errorf("%s is destructive and not an acting tool", name)
 		}
+	}
+}
+
+func opensIn(app string) func(string) (string, error) {
+	return func(string) (string, error) { return app, nil }
+}
+
+func TestAnAppListHoldsALinkToTheAppItOpensIn(t *testing.T) {
+	p := Policy{Apps: []string{"dev.mobium.shop"}}
+	url := map[string]interface{}{"url": "mobiumshop://cart"}
+	if err := p.permit("app_open_url", url, noFront(t), opensIn("dev.mobium.shop")); err != nil {
+		t.Errorf("a link the allowed app handles was refused: %v", err)
+	}
+	for _, c := range []struct {
+		why   string
+		opens func(string) (string, error)
+	}{
+		{"another app", opensIn("com.android.chrome")},
+		{"no app, or a chooser", opensIn("")},
+		{"a platform that cannot say", nil},
+	} {
+		if err := p.permit("app_open_url", url, noFront(t), c.opens); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+			t.Errorf("%s: %v, want not_permitted", c.why, err)
+		}
+	}
+	if err := (Policy{}).permit("app_open_url", url, noFront(t), nil); err != nil {
+		t.Errorf("without a policy a link was refused: %v", err)
 	}
 }

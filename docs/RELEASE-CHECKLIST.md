@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 343 of 433 were found only by
+serious defects in this project have come from: 343 of 434 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -164,6 +164,10 @@ Start the emulator, then `mobium daemon stop` so nothing serves a stale build.
       their own pages from the Mac. Run them on an emulator too:
       `shadow-dom.sh`, `console-load.sh`, `zoomed-page.sh` and `frames.sh`
       take an Android serial
+- [ ] `./docs/checks/app-list.sh <udid>` and `app-list.sh <emulator>`
+      pass — an app list refuses another app's launch and a link that would
+      open elsewhere, and on Android lets the store's own link through
+      (CHALLENGES 434). Needs Morpho Market on both
 
 ## A real iPhone
 

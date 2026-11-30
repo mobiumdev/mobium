@@ -108,8 +108,10 @@ var screenActions = map[string]bool{
 
 // permit refuses a call the policy does not allow. foreground answers the app
 // in front of the call's device, and is asked only when an app list must be
-// held against an action on the screen.
-func (p Policy) permit(name string, args map[string]interface{}, foreground func() (string, error)) error {
+// held against an action on the screen. opens answers the app a link would
+// open in, "" when that is not known before it opens; nil knows none.
+func (p Policy) permit(name string, args map[string]interface{}, foreground func() (string, error),
+	opens func(url string) (string, error)) error {
 	if !p.Active() || name == "app_batch" {
 		return nil
 	}
@@ -126,6 +128,28 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 		return mobiumerr.New(mobiumerr.NotPermitted, "app_install is not allowed while Mobium is limited to %s: the package an app file holds is not known until it is installed",
 			strings.Join(p.Apps, ", ")).
 			WithRemedy("install the app before starting Mobium with an app list, or add it to " + PolicyEnvApps)
+	}
+	if name == "app_open_url" {
+		// A link names no app: the device picks one (CHALLENGES 434).
+		url, _ := args["url"].(string)
+		app := ""
+		if opens != nil && url != "" {
+			var err error
+			if app, err = opens(url); err != nil {
+				return err
+			}
+		}
+		if app == "" {
+			return mobiumerr.New(mobiumerr.NotPermitted, "app_open_url cannot tell which app %s would open in before it opens, and this Mobium may act only on %s",
+				url, strings.Join(p.Apps, ", ")).
+				WithRemedy("open the allowed app with app_launch and reach the screen there; on Android, a link that only an allowed app handles is opened")
+		}
+		if !p.allows(app) {
+			return mobiumerr.New(mobiumerr.NotPermitted, "%s would open in %s, and this Mobium may act only on %s",
+				url, app, strings.Join(p.Apps, ", ")).
+				WithRemedy("open a link an allowed app handles, or open the app with app_launch")
+		}
+		return nil
 	}
 	if app, ok := args["app"].(string); ok && app != "" {
 		if !p.allows(app) {
@@ -192,6 +216,19 @@ func (h *Handlers) permitCall(ctx context.Context, name string, args map[string]
 			return "", err
 		}
 		return tree.Package(), nil
+	}, func(url string) (string, error) {
+		s, err := h.sessionFor(ctx, args)
+		if err != nil {
+			return "", err
+		}
+		if s.backend != BackendUIA2 && s.backend != BackendDump {
+			return "", nil
+		}
+		adb, err := h.adbFor(ctx, s)
+		if err != nil {
+			return "", err
+		}
+		return adb.LinkHandler(ctx, url)
 	})
 }
 
