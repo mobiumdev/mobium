@@ -55,7 +55,11 @@ type OpenURLView struct {
 // app, and launching Settings over a running Chrome answered "chrome".
 // Waiting here rather than making every caller do it is the same bargain as
 // the implicit wait on actions.
-const settleAfterStart = 3 * time.Second
+var settleAfterStart = 3 * time.Second
+
+// coldStartWait is how much longer a launch waits for the tree to show an
+// app whose own state already says it is in front.
+var coldStartWait = 5 * time.Second
 
 // awaitForeground waits for a start request to visibly take effect, and
 // reports the app that ended up in front.
@@ -77,7 +81,7 @@ func (h *Handlers) awaitForeground(ctx context.Context, s *session, want, wasApp
 	// Waiting for a named app needs only which app is in front, which an iOS
 	// driver reads at a fraction of a full read's cost.
 	if fr, ok := mobiumdriver.AsForegroundReader(s.driver); ok && want != "" {
-		_ = pollUntil(ctx, settleAfterStart, func(ctx context.Context) (bool, error) {
+		poll := func(ctx context.Context) (bool, error) {
 			now, err := fr.ForegroundApp(ctx)
 			if err != nil {
 				return false, nil
@@ -86,7 +90,19 @@ func (h *Handlers) awaitForeground(ctx context.Context, s *session, want, wasApp
 				app = now
 			}
 			return now == want, nil
-		})
+		}
+		_ = pollUntil(ctx, settleAfterStart, poll)
+		// A cold start on an iOS simulator: the system said Contacts was in
+		// front from 1.8 s, and the tree showed SpringBoard until 3.2 s, past
+		// the wait. While the app's own state is foreground, the tree is
+		// given longer to catch up (CHALLENGES 431).
+		if app != want {
+			if st, ok := mobiumdriver.AsAppStates(s.driver); ok {
+				if a, err := st.AppState(ctx, want); err == nil && a.State == device.AppForeground {
+					_ = pollUntil(ctx, coldStartWait, poll)
+				}
+			}
+		}
 		return app
 	}
 	_ = pollUntil(ctx, settleAfterStart, func(ctx context.Context) (bool, error) {
@@ -331,7 +347,7 @@ func (h *Handlers) launchAppOn(ctx context.Context, s *session, args map[string]
 // the screen already. A light read is enough: it can only add elements, and
 // a blank screen has none.
 // drawnWait bounds awaitDrawn. A variable so a test can shorten it.
-var drawnWait = settleAfterStart
+var drawnWait = 3 * time.Second
 
 func (h *Handlers) awaitDrawn(ctx context.Context, s *session) bool {
 	if _, ok := mobiumdriver.AsForegroundReader(s.driver); !ok {

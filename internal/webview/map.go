@@ -128,6 +128,9 @@ const mapScript = `(() => {
       testid: e.getAttribute('data-testid') || '',
       label: label,
       disabled: !!e.disabled,
+      checked: (t === 'checkbox' || t === 'radio') && e.tagName === 'INPUT' ? e.checked :
+        /^(checkbox|radio|switch|menuitemcheckbox|menuitemradio)$/i.test(e.getAttribute('role') || '') &&
+          /^(true|false)$/.test(e.getAttribute('aria-checked') || '') ? e.getAttribute('aria-checked') === 'true' : null,
       value: t === 'range' ? String(e.value) :
         (e.getAttribute('role') || '').toLowerCase() === 'slider' ?
           (e.getAttribute('aria-valuetext') || e.getAttribute('aria-valuenow') || '') : '',
@@ -147,6 +150,9 @@ type Element struct {
 	TestID   string `json:"testid"`
 	Label    string `json:"label"`
 	Disabled bool   `json:"disabled"`
+	// Checked is a checkbox, radio or switch's state, as a native one's is:
+	// nil for anything that cannot be checked (CHALLENGES 432).
+	Checked *bool `json:"checked,omitempty"`
 	// Value is a range's value as the page holds it, and empty for anything
 	// else: a slider's state, as a native one's is.
 	Value string `json:"value,omitempty"`
@@ -349,7 +355,7 @@ func (f *Frame) ToDevice(x, y, w, h float64) uitree.Rect {
 func (e Element) NeutralRole() string {
 	if e.Role != "" {
 		switch e.Role {
-		case "button", "link", "checkbox", "tab", "radio", "slider":
+		case "button", "link", "checkbox", "tab", "radio", "slider", "switch":
 			return e.Role
 		}
 	}

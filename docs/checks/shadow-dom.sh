@@ -8,7 +8,8 @@
 # - the closed root's button is not, since no page script can reach it;
 # - a fill and a tap through the shadow root reach the page's own handler,
 #   which writes what it received;
-# - the nested checkbox is checked, and checking it again changes nothing.
+# - the nested checkbox is checked, the map says so before and after
+#   (CHALLENGES 432), and checking it again changes nothing.
 #
 #   docs/checks/shadow-dom.sh <android-emulator | ios-simulator>
 #
@@ -93,7 +94,7 @@ $M context "$ctx" >/dev/null
 map=$($M map)
 echo "$map" | grep -q "Light button (button)" || fail "the light-DOM button is not mapped, so nothing below can be judged: $map"
 row "light" "the page's own button is mapped"
-for want in "Shadow email (input)" "Shadow submit (button)" "Nested agree (checkbox)"; do
+for want in "Shadow email (input)" "Shadow submit (button)" "Nested agree (checkbox"; do
   echo "$map" | grep -q "$want" || fail "not mapped from an open shadow root: $want"
 done
 row "open roots" "an input, a button and a nested checkbox are mapped"
@@ -106,7 +107,9 @@ got=$($M text)
 echo "$got" | grep -q "shadow clicked: check@example.com" || fail "the page did not receive the fill and the tap: $got"
 row "act" "a fill and a tap reached the page's handler"
 
+$M map | grep -q "Nested agree (checkbox, unchecked)" || fail "the map does not say the nested checkbox is unchecked"
 $M set 'label="Nested agree"' | grep -q "now checked" || fail "the nested checkbox was not checked"
 $M set 'label="Nested agree"' | grep -q "already checked" || fail "checking it again was not a no-op"
-row "nested" "checked, and checking again changed nothing"
+$M map | grep -q "Nested agree (checkbox, checked)" || fail "the map does not say the nested checkbox is checked"
+row "nested" "checked, read back from the map, and checking again a no-op"
 echo "--- passed"

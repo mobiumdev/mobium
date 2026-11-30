@@ -402,3 +402,52 @@ func TestLaunchOptionsReachTheDriver(t *testing.T) {
 		t.Errorf("a plain launch went through the options: %v, %v", err, d.got)
 	}
 }
+
+// coldDriver is an iOS cold start: the tree shows SpringBoard until the app's
+// own state has been asked, which says state; then it shows the app.
+type coldDriver struct {
+	openDriver
+	state string
+	asked bool
+	reads int
+}
+
+func (d *coldDriver) ForegroundApp(ctx context.Context) (string, error) {
+	d.reads++
+	if d.asked && d.state == device.AppForeground {
+		return "com.apple.MobileAddressBook", nil
+	}
+	return "com.apple.springboard", nil
+}
+func (d *coldDriver) AppState(ctx context.Context, appID string) (device.AppState, error) {
+	d.asked = true
+	return device.AppState{State: d.state}, nil
+}
+func (d *coldDriver) Background(ctx context.Context, appID string, t time.Duration) error { return nil }
+
+// TestLaunchWaitsForAColdStartTheSystemReports: on an iOS simulator Contacts
+// was in front by its own state at 1.8 s and in the tree only at 3.2 s, past
+// the wait, and launch said SpringBoard was in front. While the app's state
+// says foreground the tree is waited for; an app that is not in front is
+// answered when the wait ends, with no more (CHALLENGES 431).
+func TestLaunchWaitsForAColdStartTheSystemReports(t *testing.T) {
+	oldSettle, oldCold := settleAfterStart, coldStartWait
+	settleAfterStart, coldStartWait = 200*time.Millisecond, 2*time.Second
+	defer func() { settleAfterStart, coldStartWait = oldSettle, oldCold }()
+
+	h := NewHandlers()
+	want := "com.apple.MobileAddressBook"
+	d := &coldDriver{state: device.AppForeground}
+	if got := h.awaitForeground(context.Background(), &session{dev: fakeDevice(), driver: d}, want, "", ""); got != want {
+		t.Errorf("a cold start the system says is in front read as %q", got)
+	}
+
+	d = &coldDriver{state: device.AppBackground}
+	start := time.Now()
+	if got := h.awaitForeground(context.Background(), &session{dev: fakeDevice(), driver: d}, want, "", ""); got != "com.apple.springboard" {
+		t.Errorf("an app not in front read as %q", got)
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("an app not in front was waited for %s", took)
+	}
+}

@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-430 defects, 340 were found only by running against a real device. Nineteen
+432 defects, 342 were found only by running against a real device. Nineteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406 and 430 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9226,6 +9226,36 @@ sent its own Page.enable, which WebKit refuses the second time.
 records that. `frames.sh`, `console-load.sh`, `shadow-dom.sh` and
 `safari-zoom.sh` passed on the simulator, and the first three on the
 Android 17 emulator, where Chrome takes a second Page.enable.
+
+### 431. A cold launch on an iOS simulator said SpringBoard was in front
+
+**Found by:** launching Contacts on the iOS 27 simulator after it had been
+stopped: "launched com.apple.MobileAddressBook, but com.apple.springboard is
+in the foreground", three times in three, while `current` a moment later
+said Contacts. The launch waits 3 s for the app to be the one in front.
+Timed after `simctl launch`, WebDriverAgent's state for Contacts was
+foreground from the first read, at 1.8 s, and the tree still showed
+SpringBoard until 3.2 s.
+
+**Fixed:** when the wait ends on another app, the target's own state is
+asked, and while it is foreground the tree is given 5 s more. Three cold
+launches then said Contacts, in about 3 s each; an app that is not in front
+is answered when the wait ends, as before.
+
+### 432. A WebView's map did not say whether a checkbox was checked
+
+**Found by:** mapping a page in Chrome on the Android 17 emulator and in
+Safari on the iOS 27 simulator: a checked box and an unchecked one read the
+same, "(checkbox)", and the structured map carried no `checked`. `set` read
+the state; `map`, which an agent asserts from, did not. A native map says
+"(checkbox, checked)".
+
+**Fixed:** the page's map reads a checkbox or radio's `checked`, and a
+checkbox, radio or switch role's `aria-checked`, and says it as a native
+map does; anything that cannot be checked says nothing. An ARIA switch is
+a switch, not a button. Both devices read checked and unchecked boxes, a
+radio, a switch and a box in a shadow root, and followed `set`, `unset` and
+a tap (`shadow-dom.sh`).
 
 ## Findings that were not defects
 
