@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-427 defects, 338 were found only by running against a real device. Eighteen
+428 defects, 339 were found only by running against a real device. Eighteen
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388 and 406 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9165,6 +9165,32 @@ nothing until each protocol's `Page` domain was enabled. Then both lines
 were read back after a link and after a reload, on both devices
 (`console-load.sh`). What a page did before the context was entered is
 still gone.
+
+### 428. An app drawn below the status bar was read as a dialog over itself
+
+**Found by:** a test suite outside this repo, 2026-11-30, on the Android 15
+emulator of GitHub's runners and on the Pixel 7 AVD (Android 15). A tap at a
+target that is not there, `testid=noSuchButton` in API Demos, was refused
+with "a dialog is over the app — "API Demos" — and nothing on it matches",
+not `no_such_element`. The screenshot showed the app's home list and no
+dialog: "API Demos" is the app's own title bar. The CLI, a batch and the
+Python and .NET clients all met it, on some boots and not others: on the
+same AVD, 36 taps of 36 were refused as `no_such_element` in one sitting, and
+5 of 5 met the dialog in a later one.
+
+API Demos targets Android 13 (targetSdkVersion 33), so it is not drawn edge
+to edge. Its window is `[0,136][1080,2400]`, below the 136-pixel status bar,
+on a 1080x2400 screen, and a failing read held that window alone. On a phone,
+`floatingWindow` (internal/uitree/snapshot.go) takes the first window that
+does not cover the screen for a dialog. Its comment allows for the opposite
+case, an app window larger than a display reported without its navigation
+bar. An edge-to-edge app fills the screen and does not meet it; Android 15
+makes that the default from targetSdkVersion 35. What a passing read held was
+not captured.
+
+**Still so:** on v0.1.0-rc1, as `device_not_ready`, and on main at 92047bf,
+as `element_not_reachable`. A dialog rule cannot answer it: the window it
+names has no button.
 
 ## Findings that were not defects
 
