@@ -601,8 +601,8 @@ func nearMissCut(loc uitree.Locator, tree *uitree.Tree, dir string, resolveErr e
 	if !isNearMiss(resolveErr) {
 		return false
 	}
-	alt := nearMiss(loc, tree)
-	if alt == nil {
+	alt, n := nearMiss(loc, tree)
+	if alt == nil || n != 1 {
 		return false
 	}
 	m := alt.Resolve(tree)

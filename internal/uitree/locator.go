@@ -738,6 +738,7 @@ func abs(x int) int {
 func (l Locator) resolveOwn(t *Tree) []*Node {
 	var out, exact []*Node
 	byLabel := map[*Node]bool{}
+	named := map[*Node]bool{}
 	t.Walk(func(n *Node) bool {
 		if l.Matches(n) {
 			out = append(out, n)
@@ -747,6 +748,9 @@ func (l Locator) resolveOwn(t *Tree) []*Node {
 		} else if l.labelOnly(n) {
 			out = append(out, n)
 			byLabel[n] = true
+		} else if c := l.controlNamedBy(n); c != nil && !named[c] {
+			named[c] = true
+			out = append(out, c)
 		}
 		return true
 	})
@@ -897,6 +901,27 @@ func (l Locator) labelOnly(n *Node) bool {
 		return false
 	}
 	return l.field(n.Label)
+}
+
+// controlNamedBy is the control a text with a role names: a text node
+// without the role, inside the nearest actionable ancestor, which has the
+// role and no words of its own. A Compose button's words are a child's, and
+// map names the button by them; text="Checkout",role=button found nothing
+// (CHALLENGES 435).
+func (l Locator) controlNamedBy(n *Node) *Node {
+	if l.Kind != KindText || l.Role == "" || !l.field(n.Text) || HasRole(n, l.Role) {
+		return nil
+	}
+	for p, depth := n.Parent, 0; p != nil && depth < 3; p, depth = p.Parent, depth+1 {
+		if !Actionable(p) {
+			continue
+		}
+		if HasRole(p, l.Role) && clean(p.Text) == "" && clean(p.Label) == "" {
+			return p
+		}
+		return nil
+	}
+	return nil
 }
 
 // containsAny reports whether any of nodes is a descendant of n.

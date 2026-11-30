@@ -1583,11 +1583,17 @@ func notEnabledInPage(loc uitree.Locator, waited time.Duration) error {
 // placeholder — has no label "URL"; NetNewsWire's Add Feed sheet was refused
 // for label=URL, saying the keyboard might be covering a field at the top of
 // the screen. A remedy that names the locator that works is one that can.
-func nearMiss(loc uitree.Locator, tree *uitree.Tree) *uitree.Locator {
+//
+// Failing one, the first that finds several, with how many: a Compose
+// button's "+" is its text, twice in a cart, and label=+ was told the screen
+// may have changed (CHALLENGES 435).
+func nearMiss(loc uitree.Locator, tree *uitree.Tree) (*uitree.Locator, int) {
 	kinds := []uitree.Kind{uitree.KindText, uitree.KindLabel, uitree.KindTestID}
 	if !slices.Contains(kinds, loc.Kind) || loc.Value == "" {
-		return nil
+		return nil, 0
 	}
+	var many *uitree.Locator
+	count := 0
 	// Whole words only: "those words are its text" is true of an element whose
 	// text is those words, not of one that contains them. MobiumApp's Pager
 	// says "Card 8 starts off screen to the right.", and a scroll-to for
@@ -1600,11 +1606,27 @@ func nearMiss(loc uitree.Locator, tree *uitree.Tree) *uitree.Locator {
 		alt := loc
 		alt.Kind = k
 		alt.Exact = true
-		if len(alt.Resolve(tree)) == 1 {
-			return &alt
+		found := alt.Resolve(tree)
+		if len(found) == 1 {
+			return &alt, 1
+		}
+		// Several count only where the tree says what is shown: on a screen
+		// iOS reports whole, they may be off it, and scrolling is the answer.
+		if shown := countShown(found); shown > 1 && many == nil && !tree.VisibilityInferred {
+			many, count = &alt, shown
 		}
 	}
-	return nil
+	return many, count
+}
+
+func countShown(ns []*uitree.Node) int {
+	n := 0
+	for _, m := range ns {
+		if m.Displayed && !m.Bounds.Empty() {
+			n++
+		}
+	}
+	return n
 }
 
 // isNearMiss reports a miss that nearMiss explained: the element is on
@@ -1652,7 +1674,18 @@ func pickOne(loc uitree.Locator, tree *uitree.Tree) (*uitree.Node, error) {
 	}
 	switch len(matches) {
 	case 0:
-		if alt := nearMiss(loc, tree); alt != nil {
+		if alt, n := nearMiss(loc, tree); alt != nil && n > 1 {
+			first := *alt
+			if first.Nth == 0 {
+				first.Nth = 1
+			}
+			return nil, mobiumerr.New(mobiumerr.NoSuchElement, "no element matches %s, but %s matches %d: those words are "+
+				"their %s, not their %s — map prints an element's text when it has any",
+				loc, alt, n, alt.Kind, loc.Kind).
+				WithRemedy("tell them apart: "+first.String()+" is the first shown, \"within\" names a row, or use a ref from app_map").
+				WithDetail("locator", loc.String()).
+				WithDetail("near_miss", alt.String())
+		} else if alt != nil {
 			return nil, mobiumerr.New(mobiumerr.NoSuchElement, "no element matches %s, but %s does: those words are "+
 				"its %s, not its %s — map prints an element's text when it has any, and a field's placeholder is its text",
 				loc, alt, alt.Kind, loc.Kind).
@@ -1743,6 +1776,12 @@ func ambiguous(loc uitree.Locator, matches []*uitree.Node) error {
 	if hidden == len(matches) {
 		hint = "make it name only one — more of its words, or the whole of them — since none of them is on screen " +
 			"for app_map to give a ref"
+	} else if loc.Nth == 0 {
+		// A ref does not outlive the screen, so a script needs a locator
+		// that names one (CHALLENGES 435).
+		first := loc
+		first.Nth = 1
+		hint += `; in a script, ` + first.String() + ` is the first shown, and "within" names a row`
 	}
 	if loc.Kind != uitree.KindRole && loc.Role == "" && len(roles) > 1 {
 		names := make([]string, 0, len(roles))
