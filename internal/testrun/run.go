@@ -114,6 +114,9 @@ const (
 	Failed Status = "failed"
 	// Flaky is a pass after a failure. It passes the run, and it is said.
 	Flaky Status = "flaky"
+	// Skipped is a test that needs what its device lacks. It ran no step,
+	// and it does not fail the run.
+	Skipped Status = "skipped"
 )
 
 // Result is one test on one project.
@@ -126,6 +129,9 @@ type Result struct {
 	Status   Status        `json:"status"`
 	Attempts int           `json:"attempts"`
 	Duration time.Duration `json:"duration_ns"`
+	// Skip is why a skipped test did not run: what it needs, and why the
+	// device lacks it.
+	Skip string `json:"skip,omitempty"`
 	// Failure is the last attempt's, for a failed test, and the first
 	// attempt's for a flaky one: its first failure, when soft assertions
 	// failed before it.
@@ -176,7 +182,7 @@ type Summary struct {
 }
 
 // Counts are the run's totals by status.
-func (s Summary) Counts() (passed, failed, flaky int) {
+func (s Summary) Counts() (passed, failed, flaky, skipped int) {
 	for _, r := range s.Results {
 		switch r.Status {
 		case Passed:
@@ -185,6 +191,8 @@ func (s Summary) Counts() (passed, failed, flaky int) {
 			failed++
 		case Flaky:
 			flaky++
+		case Skipped:
+			skipped++
 		}
 	}
 	return
@@ -413,12 +421,17 @@ func Run(cfg *Config, opts Options, call Caller) (*Summary, error) {
 		go func() {
 			defer wg.Done()
 			for name := range queue {
+				var lacks map[string]string
+				asked := false
 				for _, j := range byProject[name] {
 					for _, t := range j.file.Tests {
 						if stopped.Load() {
 							break
 						}
-						r := runTest(j, t, opts, callers[name])
+						if len(t.Needs) > 0 && !asked {
+							lacks, asked = deviceLacks(callers[name], j.project), true
+						}
+						r := runTest(j, t, opts, callers[name], lacks)
 						if r.Failure != nil && r.Failure.Code == codeStopped {
 							stopped.Store(true)
 						}
@@ -445,10 +458,52 @@ func Run(cfg *Config, opts Options, call Caller) (*Summary, error) {
 	return sum, nil
 }
 
-// runTest runs a test, and again after a failure while retries remain.
-func runTest(j job, t Test, opts Options, call Caller) Result {
+// deviceLacks is what a project's device cannot do, by capability, as its
+// session's start answers. A start that fails lacks nothing here: the test
+// then runs, and fails saying why.
+func deviceLacks(call Caller, p Project) map[string]string {
+	args := projectArgs(p)
+	args["action"] = "start"
+	if p.Platform != "" {
+		args["platform"] = p.Platform
+	}
+	res, err := call("app_session", args)
+	if err != nil || res == nil {
+		return nil
+	}
+	v, ok := field(res.StructuredContent, "lacks")
+	if !ok {
+		return nil
+	}
+	m, _ := v.(map[string]interface{})
+	out := map[string]string{}
+	for k, reason := range m {
+		out[k] = fmt.Sprint(reason)
+	}
+	return out
+}
+
+// unmet says which of a test's needs the device lacks, and why; empty when
+// it lacks none.
+func unmet(needs []string, lacks map[string]string) string {
+	var out []string
+	for _, n := range needs {
+		if reason, ok := lacks[n]; ok {
+			out = append(out, fmt.Sprintf("needs %s: %s", n, reason))
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
+// runTest runs a test, and again after a failure while retries remain. A
+// test that needs what the device lacks is skipped and runs nothing.
+func runTest(j job, t Test, opts Options, call Caller, lacks map[string]string) Result {
 	r := Result{File: j.file.Path, Test: t.Name, Title: j.file.Title(t), Project: j.project.Name,
 		Device: j.project.Device}
+	if reason := unmet(t.Needs, lacks); reason != "" {
+		r.Status, r.Skip = Skipped, reason
+		return r
+	}
 	start := time.Now()
 	var first []*Failure
 	var firstTrace, lastTrace []TraceStep

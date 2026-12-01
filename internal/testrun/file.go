@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/mobiumdev/mobium/internal/agent"
+	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
@@ -42,6 +43,10 @@ type Test struct {
 	// Each runs the test once per case, a test over its data:
 	// ${key} in its name and steps is that case's value. See expandEach.
 	Each []map[string]interface{} `json:"each,omitempty"`
+	// Needs names capabilities the test cannot run without, as
+	// mobiumdriver.KnownCapabilities spells them. On a device that lacks
+	// one, the test is skipped.
+	Needs []string `json:"needs,omitempty"`
 }
 
 // Step is either a tool call — exactly an app_batch step — or an expect.
@@ -303,6 +308,12 @@ func LoadFile(path string) (*File, error) {
 		if len(t.Steps) == 0 {
 			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%s › %s has no steps", path, t.Name)
 		}
+		for _, n := range t.Needs {
+			if !knownCapability(n) {
+				return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%s › %s needs %q, which is not a capability (known: %s)",
+					path, t.Name, n, strings.Join(mobiumdriver.KnownCapabilities, ", "))
+			}
+		}
 		for i, s := range t.Steps {
 			if err := s.check(fmt.Sprintf("%s › %s step %d", path, t.Name, i+1)); err != nil {
 				return nil, err
@@ -310,6 +321,15 @@ func LoadFile(path string) (*File, error) {
 		}
 	}
 	return &f, nil
+}
+
+func knownCapability(name string) bool {
+	for _, c := range mobiumdriver.KnownCapabilities {
+		if c == name {
+			return true
+		}
+	}
+	return false
 }
 
 // check refuses a step that could not run: a tool call app_batch would
@@ -566,7 +586,7 @@ func expandEach(path string, tests []Test) ([]Test, error) {
 			if !named {
 				ct.Name = fmt.Sprintf("%s [%d]", t.Name, i+1)
 			}
-			ct.Description = t.Description
+			ct.Description, ct.Needs = t.Description, t.Needs
 			out = append(out, ct)
 		}
 	}

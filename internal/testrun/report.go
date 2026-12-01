@@ -14,12 +14,15 @@ import (
 
 // Line is the list reporter's line for one result.
 func Line(r Result) string {
-	mark := map[Status]string{Passed: "ok   ", Failed: "FAIL ", Flaky: "flaky"}[r.Status]
+	mark := map[Status]string{Passed: "ok   ", Failed: "FAIL ", Flaky: "flaky", Skipped: "skip "}[r.Status]
 	where := r.Project
 	if r.Device != "" && r.Device != r.Project {
 		where += " · " + r.Device
 	}
 	s := fmt.Sprintf("  %s [%s] %s (%s)", mark, where, r.Title, r.Duration.Round(100*time.Millisecond))
+	if r.Status == Skipped {
+		return fmt.Sprintf("  %s [%s] %s\n        %s", mark, where, r.Title, r.Skip)
+	}
 	if r.Status == Flaky {
 		s += fmt.Sprintf(" — passed on attempt %d", r.Attempts)
 	}
@@ -62,10 +65,13 @@ func failureLine(f *Failure) string {
 
 // SummaryLine is the run's last line.
 func SummaryLine(s *Summary) string {
-	p, f, k := s.Counts()
+	p, f, k, sk := s.Counts()
 	parts := []string{fmt.Sprintf("%d passed", p)}
 	if k > 0 {
 		parts = append(parts, fmt.Sprintf("%d flaky", k))
+	}
+	if sk > 0 {
+		parts = append(parts, fmt.Sprintf("%d skipped", sk))
 	}
 	if f > 0 {
 		parts = append(parts, fmt.Sprintf("%d failed", f))
@@ -85,7 +91,8 @@ func WriteJSON(dir string, s *Summary) (string, error) {
 
 // WriteJUnit writes junit.xml: a suite per project and file, a case per
 // test. JUnit has no "flaky", so a flaky test passes and says so in a
-// property, where CI systems that read properties show it.
+// property, where CI systems that read properties show it. A skipped test
+// is <skipped>, with why.
 func WriteJUnit(dir string, s *Summary) (string, error) {
 	type failure struct {
 		Message string `xml:"message,attr"`
@@ -99,17 +106,22 @@ func WriteJUnit(dir string, s *Summary) (string, error) {
 	type properties struct {
 		Property []property `xml:"property"`
 	}
+	type skipped struct {
+		Message string `xml:"message,attr"`
+	}
 	type testcase struct {
 		Name       string      `xml:"name,attr"`
 		Classname  string      `xml:"classname,attr"`
 		Time       string      `xml:"time,attr"`
 		Properties *properties `xml:"properties,omitempty"`
 		Failure    *failure    `xml:"failure,omitempty"`
+		Skipped    *skipped    `xml:"skipped,omitempty"`
 	}
 	type suite struct {
 		Name     string     `xml:"name,attr"`
 		Tests    int        `xml:"tests,attr"`
 		Failures int        `xml:"failures,attr"`
+		Skipped  int        `xml:"skipped,attr"`
 		Time     string     `xml:"time,attr"`
 		Cases    []testcase `xml:"testcase"`
 	}
@@ -118,6 +130,7 @@ func WriteJUnit(dir string, s *Summary) (string, error) {
 		Name     string   `xml:"name,attr"`
 		Tests    int      `xml:"tests,attr"`
 		Failures int      `xml:"failures,attr"`
+		Skipped  int      `xml:"skipped,attr"`
 		Time     string   `xml:"time,attr"`
 		Suites   []suite  `xml:"testsuite"`
 	}
@@ -144,6 +157,10 @@ func WriteJUnit(dir string, s *Summary) (string, error) {
 			c.Failure = &failure{Message: r.Failure.Message, Type: r.Failure.Code, Text: strings.Join(lines, "\n")}
 			st.Failures++
 		}
+		if r.Status == Skipped {
+			c.Skipped = &skipped{Message: r.Skip}
+			st.Skipped++
+		}
 		st.Tests++
 		st.Cases = append(st.Cases, c)
 	}
@@ -160,6 +177,7 @@ func WriteJUnit(dir string, s *Summary) (string, error) {
 		st.Time = secs(d)
 		out.Tests += st.Tests
 		out.Failures += st.Failures
+		out.Skipped += st.Skipped
 		out.Suites = append(out.Suites, *st)
 	}
 	b, err := xml.MarshalIndent(out, "", "  ")
@@ -174,7 +192,7 @@ func WriteJUnit(dir string, s *Summary) (string, error) {
 // screenshots beside it in artifacts/.
 func WriteHTML(dir string, s *Summary) (string, error) {
 	var b strings.Builder
-	p, f, k := s.Counts()
+	p, f, k, sk := s.Counts()
 	b.WriteString(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Mobium test report</title>
 <style>
@@ -182,7 +200,7 @@ func WriteHTML(dir string, s *Summary) (string, error) {
 @media (prefers-color-scheme:dark){:root{--bg:#161617;--fg:#f5f5f7;--muted:#a1a1a6;--line:#2c2c2e;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--code:#1f1f21}}
 body{margin:0;padding:24px 16px;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,system-ui,sans-serif}
 main{max-width:980px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}.muted{color:var(--muted)}
-.counts span{margin-right:16px;font-weight:600}.passed{color:var(--ok)}.failed{color:var(--bad)}.flaky{color:var(--warn)}
+.counts span{margin-right:16px;font-weight:600}.passed{color:var(--ok)}.failed{color:var(--bad)}.flaky{color:var(--warn)}.skipped{color:var(--muted)}
 details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;display:flex;gap:10px;flex-wrap:wrap}
 .tag{font-size:12px;border:1px solid var(--line);border-radius:10px;padding:0 8px}
 pre{background:var(--code);padding:10px;overflow:auto;font-size:12px;border-radius:6px;white-space:pre-wrap}
@@ -193,7 +211,7 @@ img{max-width:320px;width:100%;border:1px solid var(--line);border-radius:8px}
 </style></head><body><main>`)
 	fmt.Fprintf(&b, "<h1>Mobium test report</h1><p class=\"muted\">%s · %s</p>",
 		html.EscapeString(s.Started.Format("2006-01-02 15:04:05")), s.Duration.Round(100*time.Millisecond))
-	fmt.Fprintf(&b, `<p class="counts"><span class="passed">%d passed</span><span class="flaky">%d flaky</span><span class="failed">%d failed</span></p>`, p, k, f)
+	fmt.Fprintf(&b, `<p class="counts"><span class="passed">%d passed</span><span class="flaky">%d flaky</span><span class="failed">%d failed</span><span class="skipped">%d skipped</span></p>`, p, k, f, sk)
 	b.WriteString(`<p class="muted">A failure keeps a screenshot of the device. On a real phone that is a picture of somebody's screen; run with --no-screenshots to keep none.</p>`)
 	for _, r := range s.Results {
 		open := ""
@@ -206,6 +224,9 @@ img{max-width:320px;width:100%;border:1px solid var(--line);border-radius:8px}
 		}
 		fmt.Fprintf(&b, `<details%s><summary><strong class="%s">%s</strong><span>%s</span><span class="tag">%s</span>%s<span class="muted">%s</span></summary>`,
 			open, r.Status, r.Status, html.EscapeString(r.Title), html.EscapeString(r.Project), traced, r.Duration.Round(100*time.Millisecond))
+		if r.Skip != "" {
+			fmt.Fprintf(&b, "<p>Skipped</p><pre>%s</pre>", html.EscapeString(r.Skip))
+		}
 		for i, f := range r.all() {
 			label := "Failed"
 			if r.Status == Flaky {

@@ -1561,7 +1561,8 @@ func GetToolSchemas() []Tool {
 				"device's session without stopping the daemon. \"start\" opens it (or keeps " +
 				"one already open, reported as reused) and, given an app, launches it fresh — " +
 				"stopped first if it was running, so the session begins at the " +
-				"app's first screen; its data is kept — and waits for it to be in front. \"end\" closes it with the daemon's own teardown: " +
+				"app's first screen; its data is kept — and waits for it to be in front. Its answer's lacks names each " +
+				"capability the device does not have, and why. \"end\" closes it with the daemon's own teardown: " +
 				"accessibility settings put back, a recording or route stopped, WebViews " +
 				"detached, the device-side server stopped, and the device's refs and dialog " +
 				"rules forgotten — and the app start launched, if it did, is stopped; apps it " +
