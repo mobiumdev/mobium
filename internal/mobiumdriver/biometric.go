@@ -2,6 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -128,23 +129,67 @@ func androidBiometric(ctx context.Context, d Driver, adb fingerprintADB, action 
 // stranger's, and reads the fingerprint service's counters to say what it
 // made of it. A touch no prompt and no lock screen was listening for moves
 // none of them, and is refused as such rather than reported as sent.
+//
+// After a failure the emulator's sensor cools down — half a second, then 3
+// s from the third failure and 10 s from the fifth, by a count it never
+// resets — and a touch in that time is answered locked out, which is not
+// what the finger was. So a timed lockout is waited out and the finger
+// presented again, as a person would, and the answer says so; a permanent
+// one is reported as it is (CHALLENGES 445).
 func presentFingerprint(ctx context.Context, adb fingerprintADB, state BiometricState, before device.Fingerprints, match bool) (BiometricState, error) {
 	if match && !state.Enrolled {
 		return state, mobiumerr.New(mobiumerr.DeviceNotReady, "no fingerprint is enrolled on this emulator, so "+
 			"none can match — enroll one first").WithRemedy("app_biometric with action \"enroll\"")
 	}
+	got, after, err := touchOnce(ctx, adb, state, before, match)
+	if err != nil || got.Outcome != BioLockedOut || after.PermanentLockouts > before.PermanentLockouts {
+		return got, err
+	}
+	started := time.Now()
+	for {
+		now, err := adb.Fingerprints(ctx)
+		if err != nil {
+			return got, err
+		}
+		if !now.LockedOut {
+			again, _, err := touchOnce(ctx, adb, state, now, match)
+			if err == nil && again.Outcome != BioLockedOut {
+				again.Note = fmt.Sprintf("the sensor was cooling down after a failure; waited %.1f s and "+
+					"presented the finger again", time.Since(started).Seconds())
+			}
+			return again, err
+		}
+		if time.Since(started) > cooldownWait {
+			got.Note = "the sensor stayed locked out past its cooldown"
+			return got, nil
+		}
+		select {
+		case <-ctx.Done():
+			return got, ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
+// cooldownWait bounds the wait for a timed lockout to end: the emulator's
+// longest is 10 s.
+var cooldownWait = 12 * time.Second
+
+// touchOnce is one touch and the service's answer to it, with the counters
+// read after.
+func touchOnce(ctx context.Context, adb fingerprintADB, state BiometricState, before device.Fingerprints, match bool) (BiometricState, device.Fingerprints, error) {
 	finger := enrolledFinger
 	if !match {
 		finger = strangerFinger
 	}
 	if err := adb.FingerTouch(ctx, finger); err != nil {
-		return state, err
+		return state, before, err
 	}
 	deadline := time.Now().Add(fingerSettle)
 	for {
 		after, err := adb.Fingerprints(ctx)
 		if err != nil {
-			return state, err
+			return state, before, err
 		}
 		switch {
 		case after.Lockouts > before.Lockouts:
@@ -155,34 +200,28 @@ func presentFingerprint(ctx context.Context, adb fingerprintADB, state Biometric
 			state.Outcome = BioNotRecognized
 		}
 		if state.Outcome != "" {
-			if match && state.Outcome == BioLockedOut {
-				// Measured on the Pixel 7 AVD: failed touches carry over from one
-				// prompt to the next — neither a success nor the PIN reset them
-				// every time — so the first touch of a prompt can lock it out.
-				state.Note = "failed touches carry over from earlier prompts, and the sensor was at its limit"
-			}
 			if match != (state.Outcome == BioAccepted) && state.Outcome != BioLockedOut {
-				return state, mobiumerr.New(mobiumerr.NotConfirmed, "presented finger %d and the emulator "+
+				return state, after, mobiumerr.New(mobiumerr.NotConfirmed, "presented finger %d and the emulator "+
 					"answered %s; enrolling here uses finger %d, so a finger enrolled by hand may differ",
 					finger, state.Outcome, enrolledFinger)
 			}
-			return state, nil
+			return state, after, nil
 		}
 		if time.Now().After(deadline) && after.LockedOut {
-			return state, mobiumerr.New(mobiumerr.DeviceNotReady, "the fingerprint sensor is locked out after "+
-				"too many failed touches, and counts none until the lockout ends — about 30 seconds, or "+
-				"for good until the PIN is used").
+			return state, after, mobiumerr.New(mobiumerr.DeviceNotReady, "the fingerprint sensor is locked out "+
+				"after too many failed touches, and counts none until the lockout ends — seconds, or for good "+
+				"until the screen lock is used").
 				WithRemedy("wait for the lockout to end, or unlock with the screen lock")
 		}
 		if time.Now().After(deadline) {
-			return state, mobiumerr.New(mobiumerr.DeviceNotReady, "touched the sensor and nothing was asking "+
+			return state, after, mobiumerr.New(mobiumerr.DeviceNotReady, "touched the sensor and nothing was asking "+
 				"for a fingerprint — no prompt and no lock screen counted the touch; open the app's "+
 				"fingerprint prompt first, and present the finger while it is up").
 				WithRemedy("start the app's biometric sign-in, then app_biometric again")
 		}
 		select {
 		case <-ctx.Done():
-			return state, ctx.Err()
+			return state, after, ctx.Err()
 		case <-time.After(200 * time.Millisecond):
 		}
 	}

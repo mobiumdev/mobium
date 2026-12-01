@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-444 defects, 349 were found only by running against a real device. Twenty-four
+445 defects, 350 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9509,6 +9509,29 @@ interface, and right after a boot wlan0 had none for 4 to 6 s, read with
 hook on every interface it shapes, and refuses, naming the interface and
 saying to try again, if one never comes. Three cold boots shaped at once
 each took, 6 to 7 s.
+
+### 445. A finger presented after a stranger's was called locked out by carried-over failures
+
+**Found by:** a demo of biometric sign-in on the Android 17 emulator. A
+stranger's finger, then the enrolled one a second later, was answered
+"locked out; failed touches carry over from earlier prompts", every time,
+across reboots, re-enrolling, the PIN at the prompt and at the lock screen;
+the demo published that reading. The emulator's fingerprint HAL
+(`fingerprint-service.ranchu`, read in AOSP's device/generic/goldfish)
+says otherwise: after each failure it locks out for a cooldown — 500 ms,
+3 s from the third failure, 10 s from the fifth — by a failure count it
+never resets, not on a success, not on `resetLockout`; only a restart of
+the HAL clears it. A touch inside the cooldown is answered locked out. The
+same stranger, then the enrolled finger 11 s later, was accepted. And
+after a failure the prompt can give the fingerprint up for the device's
+PIN, where no finger counts at all: measured with a freshly restarted HAL.
+
+**Fixed:** a touch answered with a timed lockout is waited out, up to 12 s,
+and the finger presented again, and the answer says it waited; a permanent
+lockout is reported as it is. The note blaming carried-over failures is
+gone. Not measured on the device: the wait itself, since every run that
+reached it today had the prompt already on the PIN, where Mobium says that
+nothing was asking for a finger.
 
 ## Findings that were not defects
 
