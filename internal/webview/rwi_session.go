@@ -27,6 +27,10 @@ type IOSSession struct {
 	// pageOn is set once Page is enabled: WebKit refuses a second
 	// Page.enable, "Page domain already enabled".
 	pageOn bool
+	// errorsOn and uncaught are watchErrors': its listener is running, and
+	// the errors it has collected that no read has used yet.
+	errorsOn bool
+	uncaught []string
 }
 
 // AttachIOS opens a page for evaluation.

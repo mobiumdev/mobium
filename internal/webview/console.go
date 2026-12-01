@@ -116,6 +116,10 @@ func InstallConsole(ctx context.Context, e evaluator) error {
 	// modulo or a percent sign into the script.
 	script := consoleScript()
 	_, err := e.Evaluate(ctx, script)
+	if ios, ok := e.(*IOSSession); ok && err == nil {
+		// Best effort: without it, an error WebKit hides stays hidden.
+		_ = ios.watchErrors(ctx)
+	}
 	return err
 }
 
@@ -185,6 +189,9 @@ func Console(ctx context.Context, e evaluator, level string) ([]ConsoleEntry, er
 	var entries []ConsoleEntry
 	if err := json.Unmarshal([]byte(raw), &entries); err != nil {
 		return nil, fmt.Errorf("could not read the page's console buffer: %w", err)
+	}
+	if ios, ok := e.(*IOSSession); ok {
+		ios.fillHiddenErrors(entries)
 	}
 	return entries, nil
 }
