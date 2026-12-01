@@ -25,6 +25,7 @@ installed and a device running — and MobiumApp installed
 - [9. One test over several cases: `each`](#9-one-test-over-several-cases-each)
 - [10. A page to run tests from: `--ui`](#10-a-page-to-run-tests-from---ui)
 - [11. What the app played: `audio`](#11-what-the-app-played-audio)
+- [12. A test a device cannot run: `needs`](#12-a-test-a-device-cannot-run-needs)
 - [Writing tests](#writing-tests)
 - [The commands](#the-commands)
 
@@ -469,6 +470,42 @@ notification or another app's media over it — read from Android's audio
 service for `app` (on start; default the app in front). On an Android
 phone that is all a capture records, since nothing outside a phone hears
 its sound: `expect` is refused there, and `interruptions` is the answer.
+
+## 12. A test a device cannot run: `needs`
+
+A real iPhone cannot switch between light and dark; a simulator can. A test
+that does so would fail on the phone for a reason that is not the app's.
+`"needs"` names what the test cannot run without:
+
+```json
+{"name": "the address survives a change to dark mode",
+ "needs": ["appearance"],
+ "steps": [
+   {"fill": {"target": "testid=field_name", "text": "Ada Lovelace"}},
+   {"appearance": "dark"},
+   {"wait_for": {"target": "testid=field_name", "condition": "value", "text": "Ada Lovelace"}}
+ ]}
+```
+
+Before the first such test on a project, the runner asks the device's
+session what it lacks. A test that needs any of it is skipped: no step
+runs, no retry, no trace. The report says why, in the device's own words. On a real iPhone 15 Plus:
+
+```
+  skip  [ios · iPhone 15 Plus] checkout.test.json › the address survives a change to dark mode
+        needs appearance: a real iPhone cannot switch light and dark (simctl ui) here — that needs a simulator
+0 passed, 1 skipped (0s)
+```
+
+A skip does not fail the run, nor does `--last-failed` run it again. JUnit
+has it as `<skipped>`, with the reason. On a simulator or an Android device,
+which can switch, the same test runs.
+
+The names are the driver capabilities, as `app_session` start lists them in
+its answer's `lacks`: `appearance`, `interruptions`, `notifications`,
+`biometric`, `network`, and the rest in
+[the driver protocol](../../examples/drivers/PROTOCOL.md). A name that is not
+one is refused when the file is read.
 
 ## Writing tests
 

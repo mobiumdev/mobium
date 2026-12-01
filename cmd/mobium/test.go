@@ -51,7 +51,8 @@ func newTestCmd() *cobra.Command {
 			"project's device. With no files, runs every *.test.json under the config's\n" +
 			"testDir. With MOBIUM_GRID set, each project leases a device of its own from\n" +
 			"the grid — by its platform, or its device — for the whole run. Exits 0 when\n" +
-			"every test passed — a flaky one passes and is listed — and 1 when any failed.\n" +
+			"every test passed — a flaky one passes and is listed, and so does one skipped\n" +
+			"because its device lacks what it needs — and 1 when any failed.\n" +
 			"See docs/guides/test-runner.md.",
 		Example: `  mobium test                              # everything, every project
   mobium test tests/login.test.json
@@ -225,7 +226,7 @@ func newTestCmd() *cobra.Command {
 				}
 				fmt.Printf("%s report: %s\n", w.name, p)
 			}
-			if _, failed, _ := sum.Counts(); failed > 0 {
+			if _, failed, _, _ := sum.Counts(); failed > 0 {
 				return mobiumerr.New(mobiumerr.Unclassified, "%d of %d tests failed", failed, len(sum.Results))
 			}
 			return nil

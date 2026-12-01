@@ -397,3 +397,44 @@ func TestEndingASessionNamesEverythingItDiscards(t *testing.T) {
 		t.Errorf("end said %q", text)
 	}
 }
+
+// declineFake reports every capability, as WDA on a simulator does, and
+// declines one with its own reason.
+type declineFake struct {
+	fakeDriver
+	has map[string]bool
+}
+
+func (f *declineFake) HasCapability(name string) bool { return f.has == nil || f.has[name] }
+
+func (f *declineFake) DeclineReason(capability string) error {
+	if capability == "appearance" {
+		return mobiumerr.New(mobiumerr.Unsupported, "a real iPhone cannot switch light and dark")
+	}
+	return nil
+}
+
+func TestSessionLacksNamesWhatTheDriverDeclinesOrLacks(t *testing.T) {
+	s := &session{dev: &device.Device{Serial: "fake"}, driver: &declineFake{}, backend: BackendWDA}
+	got := sessionLacks(s)
+	if len(got) != 1 || got["appearance"] != "a real iPhone cannot switch light and dark" {
+		t.Errorf("lacks = %v, want appearance with its reason alone", got)
+	}
+
+	s.driver = &declineFake{has: map[string]bool{"gestures": true}}
+	got = sessionLacks(s)
+	if got["gestures"] != "" {
+		t.Errorf("gestures reported lacking: %q", got["gestures"])
+	}
+	if got["network"] != "the wda driver cannot do network" {
+		t.Errorf("network = %q", got["network"])
+	}
+	if got["appearance"] != "a real iPhone cannot switch light and dark" {
+		t.Errorf("appearance = %q, want the driver's own reason", got["appearance"])
+	}
+
+	s.driver = &fakeDriver{}
+	if got := sessionLacks(s); got != nil {
+		t.Errorf("a compiled-in driver that reports nothing lacks %v", got)
+	}
+}

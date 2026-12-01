@@ -108,7 +108,7 @@ func TestAFailureNamesItsStepAndCode(t *testing.T) {
 	dir := t.TempDir()
 	p := write(t, dir, "login.test.json", loginFile)
 	s := run(t, &Config{Dir: dir}, Options{Files: []string{p}}, &fake{})
-	pass, fail, flaky := s.Counts()
+	pass, fail, flaky, _ := s.Counts()
 	if pass != 1 || fail != 1 || flaky != 0 {
 		t.Fatalf("passed %d, failed %d, flaky %d — want 1, 1, 0", pass, fail, flaky)
 	}
@@ -591,7 +591,7 @@ func TestATraceIsEveryStepAndRetainOnFailureKeepsFailures(t *testing.T) {
 		if strings.Contains(got, "app_batch") {
 			t.Errorf("%s: a traced run batched its steps: %s", mode, got)
 		}
-		if p, fl, _ := s.Counts(); p != 1 || fl != 1 {
+		if p, fl, _, _ := s.Counts(); p != 1 || fl != 1 {
 			t.Fatalf("%s: passed %d, failed %d — want one of each, or the trace cases prove nothing", mode, p, fl)
 		}
 		for _, r := range s.Results {
@@ -824,7 +824,7 @@ func TestALongTestRunsAsSeveralBatches(t *testing.T) {
 		return 0, false
 	}}
 	s := run(t, &Config{Dir: dir}, Options{Files: []string{p}}, f)
-	if pass, fail, _ := s.Counts(); pass != 1 || fail != 0 {
+	if pass, fail, _, _ := s.Counts(); pass != 1 || fail != 0 {
 		t.Fatalf("passed %d, failed %d: %+v", pass, fail, s.Results)
 	}
 	total := 0

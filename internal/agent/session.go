@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/webview"
 )
@@ -35,6 +36,9 @@ type SessionView struct {
 	// Discarded names what end threw away unsaved: a screen recording, an
 	// audio capture. CHALLENGES 388.
 	Discarded []string `json:"discarded,omitempty"`
+	// Lacks is what start's device cannot do, by capability name, with why:
+	// what a test runner reads to skip a test that needs one.
+	Lacks map[string]string `json:"lacks,omitempty"`
 	// Ended says end closed a session; false means there was none to close.
 	Ended    bool          `json:"ended"`
 	Sessions []SessionInfo `json:"sessions"`
@@ -128,6 +132,7 @@ func (h *Handlers) sessionStart(ctx context.Context, args map[string]interface{}
 		Platform: sessionPlatform(s),
 		Driver:   string(s.backend),
 		Reused:   open[s],
+		Lacks:    sessionLacks(s),
 		Ended:    false,
 		Sessions: h.openSessions(),
 	}
@@ -170,6 +175,29 @@ func (h *Handlers) sessionStart(ctx context.Context, args map[string]interface{}
 		}
 	}
 	return Result(text, view), nil
+}
+
+// sessionLacks names each capability the session's driver lacks, with its
+// reason. Both questions are asked: WDA on a simulator reports every
+// capability and still declines interruptions.
+func sessionLacks(s *session) map[string]string {
+	var out map[string]string
+	capable, _ := s.driver.(mobiumdriver.Capable)
+	for _, c := range mobiumdriver.KnownCapabilities {
+		reason := ""
+		if err := mobiumdriver.Declined(s.driver, c); err != nil {
+			reason = err.Error()
+		} else if capable != nil && !capable.HasCapability(c) {
+			reason = fmt.Sprintf("the %s driver cannot do %s", s.backend, c)
+		}
+		if reason != "" {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[c] = reason
+		}
+	}
+	return out
 }
 
 func (h *Handlers) sessionEnd(args map[string]interface{}) (*ToolsCallResult, error) {

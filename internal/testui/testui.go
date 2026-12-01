@@ -64,6 +64,7 @@ type Run struct {
 	Passed   int               `json:"passed"`
 	Failed   int               `json:"failed"`
 	Flaky    int               `json:"flaky"`
+	Skipped  int               `json:"skipped"`
 	Selected []string          `json:"selected"`
 	statuses map[string]string // by test ID, for the list
 }
@@ -286,7 +287,7 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 			run.Error = err.Error()
 		}
 		if sum != nil {
-			run.Passed, run.Failed, run.Flaky = sum.Counts()
+			run.Passed, run.Failed, run.Flaky, run.Skipped = sum.Counts()
 		}
 	}()
 	reply(w, map[string]int{"id": run.ID})
