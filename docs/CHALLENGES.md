@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-449 defects, 354 were found only by running against a real device. Twenty-four
+450 defects, 355 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9601,6 +9601,22 @@ is never served from the two-second cache, since a tap changes it. Measured
 on the Pixel, in all three states: `map` named the state the page held,
 right after the tap too, and of the two waits the one for that state passed
 in about a second while the other timed out naming it. `slider.sh` passed.
+
+### 450. A real iPhone's network was refused in a simulator's terms
+
+**Found by:** running the bad-network demo on a real iPhone 15 Plus. Every
+`network` command was refused, as it should be, with the simulator's
+reasons: "simctl has no network command", and the Network Link Conditioner
+as a setting that would slow the test runner. A phone has no simctl, and its
+Network Link Conditioner is its own, under Settings > Developer — read on
+the phone, iOS 27.0.1, where it is listed.
+
+**Fixed:** a phone is refused in its own terms: devicectl has no network
+command (checked in Xcode 27.1's `device settings` and `device simulate`),
+and airplane mode and the phone's Network Link Conditioner are the whole
+phone's, with driving them not built. The remedy adds setting the
+conditioner by hand. A simulator's refusal is unchanged. Measured on the
+phone for a read, a shape and offline.
 
 ## Findings that were not defects
 
