@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-439 defects, 345 were found only by running against a real device. Twenty-three
+441 defects, 347 were found only by running against a real device. Twenty-three
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437 and 439 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9415,6 +9415,40 @@ came, never when iOS refused it outright.
 **Fixed:** that refusal is now `not_permitted`, naming the app and why, with
 a remedy that works: have the app ask, then `app_alert accept`. Measured:
 MobiumApp refused, then asked from its Dialog Demo, allowed, and posted.
+
+### 440. A page loaded with a base URL was listed as about:blank
+
+**Found by:** writing a demo of a hybrid app. On the Android 17 emulator,
+MobiumApp's Web storage page, a string loaded with the base URL
+`https://mobiumapp.test/`, was listed by `contexts` as `about:blank`, title
+and all, while `eval location.href` in it answered the base URL. The listing
+is Android's own: its devtools `/json/list` said `about:blank` for the
+page's whole life. On the iOS 27 simulator the listing gave the base URL
+once the page had loaded.
+
+**Fixed:** on Android a page listed as `about:blank` is asked, over its
+devtools socket, for its location and title, and those are listed. A page
+that really is blank, or does not answer within two seconds, keeps the
+listing's. Measured on the emulator: the Web storage page listed as
+`https://mobiumapp.test/`, the Web form, which has no base URL, still as
+`about:blank`; `contexts` took 130–145 ms either way.
+
+### 441. An uncaught error on iOS read "Script error."
+
+**Found by:** the same demo, reading the console after a button whose
+handler throws. On the iOS 27 simulator, on MobiumApp's Web form, `logs`
+gave `Script error. (?:?)`; Android gave `Uncaught ReferenceError: checkout
+is not defined`. WebKit tells `window.onerror`, which Mobium's capture rests
+on, only "Script error." when the script and the page share no origin, and
+a page loaded from a string has none: the same throw on the Web storage
+page, which has an origin, came back whole on iOS too.
+
+**Fixed:** WebKit's inspector is not held to that. An iOS session turns on
+its Console domain when it enters a page and keeps each uncaught error it
+announces, and a read of the console puts them, in order, in place of the
+entries reduced to "Script error."; one the page saw whole is dropped.
+Measured on the simulator: the Web form's throw read `ReferenceError: Can't
+find variable: checkout (about:blank:1)`.
 
 ## Findings that were not defects
 

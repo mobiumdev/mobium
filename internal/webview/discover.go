@@ -20,11 +20,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
@@ -257,7 +260,48 @@ func contextsOn(ctx context.Context, adb *device.ADB, s Socket) ([]Context, erro
 			WSURL: t.WebSocketDebuggerURL,
 		})
 	}
+	// Android lists a page loaded from a string with a base URL as
+	// about:blank for its whole life, while the page itself is at that base
+	// (CHALLENGES 440): such a page is asked where it is.
+	for i := range out {
+		if out[i].URL != "" && out[i].URL != "about:blank" {
+			continue
+		}
+		u, err := url.Parse(out[i].WSURL)
+		if err != nil {
+			continue
+		}
+		u.Host = "127.0.0.1:" + strconv.Itoa(port)
+		if href, title, ok := pageAddress(ctx, u.String()); ok {
+			out[i].URL, out[i].Title = href, title
+		}
+	}
 	return out, nil
+}
+
+// pageAddress asks the page at a CDP WebSocket for its location and title,
+// briefly: a page that does not answer keeps what the listing said.
+func pageAddress(ctx context.Context, ws string) (href, title string, ok bool) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	conn, resp, err := (&websocket.Dialer{HandshakeTimeout: 2 * time.Second}).DialContext(ctx, ws, nil)
+	if resp != nil {
+		resp.Body.Close()
+	}
+	if err != nil {
+		return "", "", false
+	}
+	s := &Session{conn: conn}
+	defer s.Close()
+	raw, err := s.Evaluate(ctx, "JSON.stringify([location.href, document.title])")
+	if err != nil {
+		return "", "", false
+	}
+	var v []string
+	if json.Unmarshal([]byte(raw), &v) != nil || len(v) != 2 || v[0] == "" || v[0] == "about:blank" {
+		return "", "", false
+	}
+	return v[0], v[1], true
 }
 
 // CloseTarget closes one page — a browser tab — by its target id, through
