@@ -709,7 +709,7 @@ func (h *Handlers) mapScreen(ctx context.Context, args map[string]interface{}) (
 	if err != nil {
 		return nil, h.lockedRead(ctx, s, err)
 	}
-	h.nameWebSliders(ctx, s, tree)
+	h.nameWebControls(ctx, s, tree)
 
 	entries := tree.Map()
 	table := &refTable{entries: map[string]uitree.Locator{}, taken: time.Now()}
@@ -1096,6 +1096,7 @@ func (h *Handlers) text(ctx context.Context, args map[string]interface{}) (*Tool
 	if err != nil {
 		return nil, h.lockedRead(ctx, s, err)
 	}
+	h.nameWebControls(ctx, s, tree)
 
 	target := stringArg(args, "target")
 	if target == "" {
@@ -2120,7 +2121,7 @@ func (h *Handlers) resolveNodeOnce(ctx context.Context, s *session, target strin
 		readTook = time.Since(readAt)
 		if err == nil {
 			s.fullReadTook = readTook
-			h.nameWebSliders(ctx, s, t)
+			h.nameWebControls(ctx, s, t)
 		}
 		if err != nil {
 			// Not fatal. UiAutomator2 fails to read the hierarchy while the
@@ -2392,6 +2393,8 @@ func (h *Handlers) settle(ctx context.Context, s *session, loc uitree.Locator,
 			}
 			continue
 		}
+		// Named as resolution named it, or what it found is not found again.
+		h.nameWebControls(ctx, s, t)
 		n, perr := pickOne(loc, t)
 		if perr != nil {
 			// It resolved a moment ago and does not now. On Android that is
@@ -2445,6 +2448,7 @@ func (h *Handlers) dialogArriving(ctx context.Context, s *session, loc uitree.Lo
 			if text := appDialogText(t); text != "" {
 				return nil, appDialogOver(text, loc, t.Root != nil && !uitree.IsIOS(t.Root))
 			}
+			h.nameWebControls(ctx, s, t)
 			if n, perr := pickOne(loc, t); perr == nil {
 				return n, nil
 			}
