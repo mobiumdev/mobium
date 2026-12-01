@@ -1341,7 +1341,9 @@ func (h *Handlers) nameWebControls(ctx context.Context, s *session, tree *uitree
 	}
 	all := strings.Join(keys, ",")
 	c := &s.sliderNames
-	if c.key != all || time.Since(c.at) > sliderNamesFor {
+	// A checkbox's state changes with a tap, so it is never read from the
+	// cache: what the page said two seconds ago may be the other state.
+	if c.key != all || time.Since(c.at) > sliderNamesFor || hasCheckbox(others) {
 		c.key, c.at, c.names = all, time.Now(), h.namesFromPage(ctx, s, tree.Package(), sliders, others, keys)
 	}
 	for i, n := range sliders {
@@ -1356,11 +1358,15 @@ func (h *Handlers) nameWebControls(ctx context.Context, s *session, tree *uitree
 		}
 		// An empty field is named as Android names one showing its
 		// placeholder, as WebView 124 did: the placeholder as its text and
-		// its hint, shown. A checkbox's text is its name.
+		// its hint, shown. A checkbox's text is its name, and its state is
+		// the page's: WebView 158 reports none (CHALLENGES 449).
 		if uitree.HasClassRole(n, "input") {
 			n.Hint, n.ShowingHint = nv[0], true
 		}
 		n.Text = nv[0]
+		if nv[1] != "" {
+			n.Checkable, n.Checked = true, nv[1] == "true"
+		}
 	}
 }
 
@@ -1436,10 +1442,24 @@ func pairOthers(frame *webview.Frame, els []webview.Element, others []*uitree.No
 			}
 		}
 		if len(match) == 1 && match[0].Label != "" {
-			names[keys[i]] = [2]string{match[0].Label, ""}
+			state := ""
+			if box && match[0].Checked != nil {
+				state = fmt.Sprint(*match[0].Checked)
+			}
+			names[keys[i]] = [2]string{match[0].Label, state}
 		}
 	}
 	return names
+}
+
+// hasCheckbox reports whether any of the nodes is a checkbox.
+func hasCheckbox(nodes []*uitree.Node) bool {
+	for _, n := range nodes {
+		if uitree.HasClassRole(n, "checkbox") {
+			return true
+		}
+	}
+	return false
 }
 
 // inside reports whether a lies within b.

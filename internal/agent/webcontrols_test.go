@@ -12,7 +12,7 @@ import (
 // field and the checkbox nameless: no placeholder as a hint, and no text of
 // the label wrapped around the checkbox. The page names them, matched by
 // rectangle: a field by its input, a checkbox by the one small box inside
-// its wide node. CHALLENGES 448.
+// its wide node, with the page's state. CHALLENGES 448, 449.
 func TestNamelessWebFieldsAreNamedFromThePage(t *testing.T) {
 	raw, err := os.ReadFile("../uitree/testdata/mobiumapp-webform-webview158-uia2.xml")
 	if err != nil {
@@ -47,7 +47,8 @@ func TestNamelessWebFieldsAreNamedFromThePage(t *testing.T) {
 		b := n.Bounds
 		if uitree.HasClassRole(n, "checkbox") {
 			box = n
-			els = append(els, webview.Element{Tag: "input", Type: "checkbox", Label: "A checkbox",
+			checked := true
+			els = append(els, webview.Element{Tag: "input", Type: "checkbox", Label: "A checkbox", Checked: &checked,
 				X: float64(b.X1), Y: float64(b.Y1), W: 40, H: float64(b.Height())})
 			continue
 		}
@@ -60,8 +61,11 @@ func TestNamelessWebFieldsAreNamedFromThePage(t *testing.T) {
 	if len(names) != 7 {
 		t.Fatalf("named %d of 7: %v", len(names), names)
 	}
-	if got := names[box.Bounds.String()][0]; got != "A checkbox" {
-		t.Errorf("the checkbox is %q, want A checkbox", got)
+	if got := names[box.Bounds.String()]; got != [2]string{"A checkbox", "true"} {
+		t.Errorf("the checkbox is %q, want A checkbox, checked: its state is the page's (CHALLENGES 449)", got)
+	}
+	if got := names[others[0].Bounds.String()][1]; got != "" {
+		t.Errorf("a field has a state, %q", got)
 	}
 
 	// Two checkboxes inside one node: neither is a guess.

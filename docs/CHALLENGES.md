@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-448 defects, 353 were found only by running against a real device. Twenty-four
+449 defects, 354 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9582,10 +9582,25 @@ checkbox inside its node, which spans the whole label. Every read that
 resolves a locator names them, so an action's second read finds what the
 first did. Measured on the Pixel: `map` matched the emulator line for line,
 and `fill text="text input"`, `tap text="A checkbox"` and refs reached them.
-`slider.sh` passed 4 of 5 there, and main's binary 4 of 4. The failed run
-listed Chrome's page first. The step it failed on, repeated ten times, listed
-MobiumApp's page every time. The checkbox still reports no state natively:
-WebView 158 marks it not checkable, and the page holds whether it is checked.
+`slider.sh` passed 12 of 13 there, and 12 of 12 without the change, the
+runs alternated. The failed run listed Chrome's page first. The step it
+failed on, repeated ten times, listed MobiumApp's page every time. The
+checkbox's state is 449.
+
+### 449. On WebView 158, a page's checkbox had no state natively
+
+**Found by:** checking 448 on the Pixel 8 Pro. The Web form's checkbox read
+`checkable="false" checked="false"` natively unchecked, checked and
+unchecked again, while the page said false, true, false. So `map` showed
+no state, and `wait --for checked` or `--for unchecked` refused the box as
+"not a checkbox, radio or switch", whatever it held. Nothing passed falsely,
+but nothing could be checked either.
+
+**Fixed:** 448's page read takes the checkbox's state from the page too. It
+is never served from the two-second cache, since a tap changes it. Measured
+on the Pixel, in all three states: `map` named the state the page held,
+right after the tap too, and of the two waits the one for that state passed
+in about a second while the other timed out naming it. `slider.sh` passed.
 
 ## Findings that were not defects
 
