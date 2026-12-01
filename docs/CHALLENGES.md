@@ -9469,8 +9469,14 @@ nothing. So `--expect silence` would have passed of an app making sound.
 heard it. A self-check that ran and heard nothing refuses the capture at
 its start, `unsupported`, saying a tap on this Mac hears nothing; one that
 could not play a tone leaves the capture as it was. On this Mac `audio
-start` now refuses. Not yet measured: the check passing on a Mac whose taps
-hear, and what macOS 26.7.3 changed.
+start` now refuses.
+
+**The cause, found after:** the permission was not on record. macOS's
+log showed `kTCCServiceAudioCapture` for iTerm2 not yet determined, an
+attempt to ask, and then "Refusing authorization request" with no dialog,
+though System Settings showed it on. With iTerm2 added under System Audio
+Recording Only, `audio-sim.sh` passed from iTerm2, five rows of five, and
+the self-check heard its tone: `audio start` captured, as before.
 
 ### 443. Offline, a download limit vanished from the answer
 
