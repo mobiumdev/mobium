@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-446 defects, 351 were found only by running against a real device. Twenty-four
+447 defects, 352 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9552,6 +9552,18 @@ on screen, is refused as presented to a prompt that went over to the PIN,
 with the way on: the PIN, or cancel and sign in again, leaving the cooldown
 before the next finger. Measured: two runs of two named the PIN pad, where
 the binary before said nothing was asking.
+
+### 447. A link nothing opens still failed in WebDriverAgent's words on a real iPhone
+
+**Found by:** running the deep-link demo on a real iPhone 15 Plus (iOS
+27.0.1). `open nosuchapp://x` failed as "unknown error: Error
+Domain=LSApplicationWorkspaceErrorDomain Code=115 …". 437 read simctl's
+`code=115`, and a phone opens links through WebDriverAgent, which writes
+`Code=115` and was never read at all.
+
+**Fixed:** the phone's open reads the error the way 437 does, and refuses
+alike: "no app on the device opens nosuchapp://x", with the same remedy.
+Measured on the phone; the binary before gave the raw error.
 
 ## Findings that were not defects
 
