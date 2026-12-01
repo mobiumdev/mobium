@@ -18,6 +18,8 @@ type netFake struct {
 	// order what was done to the proxy and the reverses, in order.
 	reversed map[int]bool
 	order    []string
+	// shapeErr, when set, is what Shape fails with.
+	shapeErr error
 }
 
 func (n *netFake) NetworkConditions(context.Context) (device.NetworkConditions, error) {
@@ -46,6 +48,9 @@ func (n *netFake) SetOffline(_ context.Context, off bool) error {
 	return nil
 }
 func (n *netFake) Shape(_ context.Context, l, d, u int) (device.NetworkConditions, error) {
+	if n.shapeErr != nil {
+		return n.c, n.shapeErr
+	}
 	n.c.LatencyMs, n.c.DownloadKbps, n.c.UploadKbps = l, d, u
 	return n.c, nil
 }
@@ -213,5 +218,61 @@ func TestTheEndOfTheSessionPutsTheProxyBack(t *testing.T) {
 	}
 	if n.c.Proxy != "10.0.0.5:8080" || n.reversed[8888] {
 		t.Errorf("after the end: %+v, reversed %v", n.c, n.reversed)
+	}
+}
+
+// Offline, a download limit reads as none: airplane mode removes what feeds
+// it, and coming back puts it back. The answer names it as held, not left
+// out, which on the Android 17 emulator read as a limit lost. CHALLENGES 443.
+func TestADownloadLimitHeldOfflineIsNamed(t *testing.T) {
+	h, _, n := withNet(t)
+	ctx := context.Background()
+	if _, err := h.network(ctx, map[string]interface{}{"latency_ms": 300, "download_kbps": 1600}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.network(ctx, map[string]interface{}{"offline": true}); err != nil {
+		t.Fatal(err)
+	}
+	n.c.DownloadKbps = 0 // what airplane mode does to it
+	res, err := h.network(ctx, map[string]interface{}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := res.StructuredContent.(NetworkView)
+	if v.HeldDownloadKbps != 1600 || !strings.Contains(res.Content[0].Text, "download limit of 1600 kbit/s is held") {
+		t.Errorf("offline: %+v, %q", v, res.Content[0].Text)
+	}
+	if res, err = h.network(ctx, map[string]interface{}{"offline": false}); err != nil {
+		t.Fatal(err)
+	}
+	if v := res.StructuredContent.(NetworkView); v.HeldDownloadKbps != 0 || v.DownloadKbps != 1600 {
+		t.Errorf("back online: %+v", v)
+	}
+}
+
+// A shaping that failed is not the one kept: right after a boot the
+// emulator refused a download limit, and the limit was named held, and put
+// back online, though it had never taken. CHALLENGES 443.
+func TestAFailedShapingIsNotKept(t *testing.T) {
+	h, _, n := withNet(t)
+	ctx := context.Background()
+	if _, err := h.network(ctx, map[string]interface{}{"download_kbps": 1600}); err != nil {
+		t.Fatal(err)
+	}
+	n.shapeErr = mobiumerr.New(mobiumerr.DeviceNotReady, "wlan0 has no ingress hook yet")
+	if _, err := h.network(ctx, map[string]interface{}{"download_kbps": 800}); err == nil {
+		t.Fatal("a failed shaping was reported done")
+	}
+	n.shapeErr = nil
+	if _, err := h.network(ctx, map[string]interface{}{"offline": true}); err != nil {
+		t.Fatal(err)
+	}
+	n.c.DownloadKbps = 0
+	res, err := h.network(ctx, map[string]interface{}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := res.StructuredContent.(NetworkView); v.HeldDownloadKbps != 1600 {
+		t.Errorf("held %d, want the 1600 that took", v.HeldDownloadKbps)
 	}
 }

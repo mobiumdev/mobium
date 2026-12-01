@@ -37,6 +37,10 @@ type NetworkView struct {
 	// ProxyReversed says the device's loopback port reaches this machine.
 	Proxy         string `json:"proxy,omitempty"`
 	ProxyReversed bool   `json:"proxy_reversed,omitempty"`
+	// HeldDownloadKbps is a download limit Mobium was asked for that is not
+	// applied while airplane mode is on, which removes what feeds it, and
+	// that coming back online with app_network puts back (CHALLENGES 443).
+	HeldDownloadKbps int `json:"held_download_kbps,omitempty"`
 	// Changed says whether this call changed anything.
 	Changed bool `json:"changed"`
 }
@@ -124,16 +128,24 @@ func (h *Handlers) network(ctx context.Context, args map[string]interface{}) (*T
 		return nil, err
 	}
 	if !reset && !hasOffline && !shaping && !hasProxy {
-		return Result(describeNetwork(before), networkView(s.dev.Serial, before, false)), nil
+		return h.networkResult(s.dev.Serial, before, false), nil
 	}
 	base, kept := h.netBaseline[s.dev.Serial]
 	if !kept {
 		base = networkBaseline{airplane: before.Airplane, proxy: before.Proxy}
 	}
+	// The shaping last asked for is kept, for coming back online and for
+	// naming a held limit, only once it has taken: a failed one leaves the
+	// one before (CHALLENGES 443).
+	prevLatency, prevDown, prevUp := base.latency, base.down, base.up
 	if shaping {
 		base.latency, base.down, base.up = latency, down, up
 	}
 	h.netBaseline[s.dev.Serial] = base
+	unshaped := func() {
+		base.latency, base.down, base.up = prevLatency, prevDown, prevUp
+		h.netBaseline[s.dev.Serial] = base
+	}
 	// Coming back online puts back the shaping last asked for, which
 	// airplane mode took part of on the way out.
 	if hasOffline && !offline && !shaping && (base.latency > 0 || base.down > 0 || base.up > 0) {
@@ -155,6 +167,7 @@ func (h *Handlers) network(ctx context.Context, args map[string]interface{}) (*T
 	// and after coming back.
 	if shaping && !(hasOffline && !offline) {
 		if _, err := n.Shape(ctx, latency, down, up); err != nil {
+			unshaped()
 			return nil, err
 		}
 	}
@@ -181,7 +194,21 @@ func (h *Handlers) network(ctx context.Context, args map[string]interface{}) (*T
 		return nil, err
 	}
 	changed := after != before
-	return Result(describeNetwork(after), networkView(s.dev.Serial, after, changed)), nil
+	return h.networkResult(s.dev.Serial, after, changed), nil
+}
+
+// networkResult answers with the conditions read back, and with a download
+// limit airplane mode is holding back named as held, not left out: offline,
+// the limit reads as none while it waits to be put back.
+func (h *Handlers) networkResult(serial string, c device.NetworkConditions, changed bool) *ToolsCallResult {
+	view := networkView(serial, c, changed)
+	text := describeNetwork(c)
+	if base, ok := h.netBaseline[serial]; ok && c.Airplane && c.DownloadKbps == 0 && base.down > 0 {
+		view.HeldDownloadKbps = base.down
+		text += fmt.Sprintf("; the download limit of %d kbit/s is held while airplane mode is on, and back online "+
+			"with --online", base.down)
+	}
+	return Result(text, view)
 }
 
 // setProxy points the device at proxy, "" for none: a loopback proxy's
