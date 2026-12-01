@@ -79,3 +79,22 @@ func TestAPermanentLockoutIsSaid(t *testing.T) {
 		t.Errorf("permanent: %+v, %v, touches %v", got, err, s.touched)
 	}
 }
+
+// A touch the sensor took and the prompt did not answer is not a touch
+// nobody asked for: on the Android 17 emulator a stranger inside the
+// cooldown after a failure moved only the acquired count, and the prompt
+// went over to the PIN; Mobium said nothing was asking. CHALLENGES 446.
+func TestATouchTakenButUnansweredNamesThePIN(t *testing.T) {
+	quickSettle(t)
+	s := &fakeSensor{emulator: true, answer: func(_ int, c *device.Fingerprints) { c.Acquired++ }}
+	s.counts.Enrolled = 1
+	_, err := presentFingerprint(context.Background(), s, BiometricState{Kind: device.BiometricFinger, Enrolled: true}, s.counts, false)
+	if err == nil || !strings.Contains(err.Error(), "device's PIN") || strings.Contains(err.Error(), "nothing was asking") {
+		t.Fatalf("taken, unanswered: %v", err)
+	}
+	quiet := &fakeSensor{emulator: true}
+	quiet.counts.Enrolled = 1
+	if _, err := presentFingerprint(context.Background(), quiet, BiometricState{Kind: device.BiometricFinger, Enrolled: true}, quiet.counts, false); err == nil || !strings.Contains(err.Error(), "nothing was asking") {
+		t.Errorf("nothing took it: %v", err)
+	}
+}

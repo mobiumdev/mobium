@@ -120,7 +120,14 @@ func androidBiometric(ctx context.Context, d Driver, adb fingerprintADB, action 
 	case BioUnenroll:
 		return unenrollFingerprint(ctx, adb, state)
 	case BioMatch, BioNoMatch:
-		return presentFingerprint(ctx, adb, state, before, action == BioMatch)
+		got, err := presentFingerprint(ctx, adb, state, before, action == BioMatch)
+		// A finger nothing counted, with the PIN pad up, went to a prompt
+		// that had given the fingerprint up (CHALLENGES 446).
+		if err != nil && strings.Contains(err.Error(), "nothing was asking") && pinPadUp(ctx, d) {
+			return got, onThePIN("the finger was presented to the device's PIN pad, which a biometric prompt went " +
+				"over to")
+		}
+		return got, err
 	}
 	return state, mobiumerr.New(mobiumerr.InvalidArgument, "unknown biometric action %q", action)
 }
@@ -171,6 +178,36 @@ func presentFingerprint(ctx context.Context, adb fingerprintADB, state Biometric
 	}
 }
 
+// onThePIN is the refusal for a finger presented once the prompt has gone
+// over to the device's PIN (CHALLENGES 446).
+func onThePIN(what string) error {
+	return mobiumerr.New(mobiumerr.DeviceNotReady, "%s: a touch inside the cooldown after a failure locks the "+
+		"sensor out, and Android's prompt then goes over to the device's PIN, where no finger counts", what).
+		WithRemedy("enter the PIN, or cancel and start the sign-in again; leave the cooldown after a failure — " +
+			"up to 10 s on an emulator — before the next finger")
+}
+
+// pinPadUp says the screen shows Android's credential view, the PIN pad a
+// biometric prompt goes over to: its ids, read on the Android 17 emulator.
+func pinPadUp(ctx context.Context, d Driver) bool {
+	if d == nil {
+		return false
+	}
+	t, err := d.Snapshot(ctx)
+	if err != nil {
+		return false
+	}
+	found := false
+	t.Walk(func(n *uitree.Node) bool {
+		if strings.HasSuffix(n.TestID, ":id/cred_pin_pad") || strings.HasSuffix(n.TestID, ":id/compose_credential_view") ||
+			n.TestID == "cred_pin_pad" {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
 // cooldownWait bounds the wait for a timed lockout to end: the emulator's
 // longest is 10 s.
 var cooldownWait = 12 * time.Second
@@ -212,6 +249,14 @@ func touchOnce(ctx context.Context, adb fingerprintADB, state BiometricState, be
 				"after too many failed touches, and counts none until the lockout ends — seconds, or for good "+
 				"until the screen lock is used").
 				WithRemedy("wait for the lockout to end, or unlock with the screen lock")
+		}
+		if time.Now().After(deadline) && after.Acquired > before.Acquired {
+			// The sensor took the touch and the prompt answered nothing: one
+			// that fell in the cooldown after a failure locked the sensor out,
+			// and Android's prompt went over to the device's PIN, where no
+			// finger counts (CHALLENGES 446).
+			return state, after, onThePIN("the sensor took the touch and the prompt counted it as neither a " +
+				"match nor a failure")
 		}
 		if time.Now().After(deadline) {
 			return state, after, mobiumerr.New(mobiumerr.DeviceNotReady, "touched the sensor and nothing was asking "+
