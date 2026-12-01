@@ -74,7 +74,12 @@ const (
 	simNeverOpened = "the app never opened audio while the capture ran, so there was nothing of it to hear"
 	simNoCycles    = "the tap received no audio at all: macOS's System Audio Recording is not allowed for " +
 		"the program that started mobium"
+	simDeaf = "a tap on this Mac hears nothing: a faint tone the capture played to itself and tapped came back " +
+		"as zeros, so every capture here would say silence, whatever the app played"
 )
+
+// simCheckWait bounds the wait for the helper's first word, its self-check.
+var simCheckWait = 5 * time.Second
 
 // StartSimulatorAudio captures what app plays in the simulator udid.
 func StartSimulatorAudio(ctx context.Context, udid, app string) (AudioRecording, error) {
@@ -95,7 +100,8 @@ func StartSimulatorAudio(ctx context.Context, udid, app string) (AudioRecording,
 	if err != nil {
 		return nil, err
 	}
-	r := &simAudio{started: time.Now(), cmd: cmd, stdin: stdin, done: make(chan struct{}), app: app}
+	r := &simAudio{started: time.Now(), cmd: cmd, stdin: stdin, done: make(chan struct{}), app: app,
+		spoke: make(chan struct{})}
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
@@ -107,6 +113,25 @@ func StartSimulatorAudio(ctx context.Context, udid, app string) (AudioRecording,
 		r.waited = cmd.Wait()
 		close(r.done)
 	}()
+	// The helper's first word is its self-check: a tap on this Mac that
+	// hears nothing makes every capture "silence" (CHALLENGES 442), so it is
+	// refused here rather than reported as silence at the stop. A helper
+	// that says something else first has no check to wait for.
+	select {
+	case <-r.spoke:
+	case <-time.After(simCheckWait):
+	case <-ctx.Done():
+	}
+	r.mu.Lock()
+	deaf := r.deaf
+	r.mu.Unlock()
+	if deaf {
+		_ = r.end(ctx)
+		return nil, mobiumerr.New(mobiumerr.Unsupported, "%s", simDeaf).
+			WithRemedy("allow System Audio Recording for the terminal or app that runs mobium (System Settings > " +
+				"Privacy & Security > Screen & System Audio Recording), quit it and start it again; on macOS 26.7.3 " +
+				"taps stayed deaf with it allowed, and an Android emulator's capture does not need it")
+	}
 	return r, nil
 }
 
@@ -117,6 +142,12 @@ type simAudio struct {
 	done    chan struct{}
 	app     string
 	waited  error
+
+	// spoke closes on the helper's first event; deaf is a self-check that
+	// ran and heard nothing.
+	spoke     chan struct{}
+	spokeOnce sync.Once
+	deaf      bool
 
 	mu        sync.Mutex
 	samples   []int16
@@ -130,6 +161,8 @@ type simAudio struct {
 
 type simEvent struct {
 	Event    string  `json:"event"`
+	Ran      bool    `json:"ran"`
+	Heard    bool    `json:"heard"`
 	Rate     float64 `json:"rate"`
 	Channels int     `json:"channels"`
 	Message  string  `json:"message"`
@@ -144,6 +177,8 @@ func (r *simAudio) readEvents(stderr io.Reader) {
 		}
 		r.mu.Lock()
 		switch e.Event {
+		case "self-check":
+			r.deaf = e.Ran && !e.Heard
 		case "tapping":
 			r.tapped, r.rate, r.channels = true, e.Rate, max(e.Channels, 1)
 		case "no-cycles":
@@ -152,6 +187,7 @@ func (r *simAudio) readEvents(stderr io.Reader) {
 			r.helperErr = e.Message
 		}
 		r.mu.Unlock()
+		r.spokeOnce.Do(func() { close(r.spoke) })
 	}
 }
 

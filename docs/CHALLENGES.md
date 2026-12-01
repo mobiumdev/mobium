@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-441 defects, 347 were found only by running against a real device. Twenty-three
+442 defects, 348 were found only by running against a real device. Twenty-three
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437 and 439 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9449,6 +9449,28 @@ announces, and a read of the console puts them, in order, in place of the
 entries reduced to "Script error."; one the page saw whole is dropped.
 Measured on the simulator: the Web form's throw read `ReferenceError: Can't
 find variable: checkout (about:blank:1)`.
+
+### 442. A simulator's capture said silence of an app playing a tone
+
+**Found by:** a demo of audio capture. On the iOS 26.5 and 27.0 simulators,
+MobiumApp's Audio Demo said "playing: 440 Hz 2 s, silence 1 s, 880 Hz 2 s"
+and `mobium audio` heard silence; `audio-sim.sh`, which passed on
+2026-10-22 under macOS 26.6.2, failed the same way under 26.7.3, installed
+on 2026-11-20, run from Claude Code and from a plain iTerm2 window alike.
+The tap was not denied as before, with no IO cycles, which Mobium names:
+it ran, 748 cycles in 8 s, and every sample was 0.0, while both of the
+app's CoreAudio process objects said they were running output. A tap on
+every process on the Mac, while `afplay` played a 440 Hz tone, was zeros
+too. Re-granting iTerm2 System Audio Recording, and quitting it, changed
+nothing. So `--expect silence` would have passed of an app making sound.
+
+**Fixed:** the helper's first act is a self-check. It plays a 1 kHz tone at
+−60 dBFS in its own process, taps itself muted, and says whether the tap
+heard it. A self-check that ran and heard nothing refuses the capture at
+its start, `unsupported`, saying a tap on this Mac hears nothing; one that
+could not play a tone leaves the capture as it was. On this Mac `audio
+start` now refuses. Not yet measured: the check passing on a Mac whose taps
+hear, and what macOS 26.7.3 changed.
 
 ## Findings that were not defects
 
