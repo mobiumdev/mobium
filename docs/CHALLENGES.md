@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-437 defects, 344 were found only by running against a real device. Twenty-two
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436 and 437 — were met while
+439 defects, 345 were found only by running against a real device. Twenty-three
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437 and 439 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9399,6 +9399,22 @@ stopped until the dialog came up: before, `wait testid=title` answered
 with the dialog's title in 5 ms; after, the rule pressed Wait and the wait
 found MobiumApp's title in 1.3 s, and map read the home screen. The CI
 emulator's hierarchy is the fixture.
+
+### 439. A notification iOS would not take failed in simctl's words
+
+**Found by:** posting a notification over Morpho Market's checkout on the
+iOS 27 simulator. `notifications --post` failed with simctl's "exit status
+211 … UNErrorDomain, code=2003" and the path of Mobium's own temporary
+payload file, nothing an agent could act on. The fourth line said why:
+"Repository could not save notification. Source is not authorized." An app
+may notify only once it has asked and been allowed, and Morpho Market never
+asks; MobiumApp, which asks, failed the same way until it had. Mobium's own
+explanation of this was given only when a post went through and no banner
+came, never when iOS refused it outright.
+
+**Fixed:** that refusal is now `not_permitted`, naming the app and why, with
+a remedy that works: have the app ask, then `app_alert accept`. Measured:
+MobiumApp refused, then asked from its Dialog Demo, allowed, and posted.
 
 ## Findings that were not defects
 

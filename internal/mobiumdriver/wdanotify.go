@@ -222,6 +222,20 @@ func walkUnder(n *uitree.Node, fn func(*uitree.Node)) {
 	}
 }
 
+// pushNotAuthorized reads simctl push's refusal for an app that may not
+// notify: UNErrorDomain 2003, "Source is not authorized", measured on the
+// iOS 27 simulator for an app never allowed to (CHALLENGES 439).
+func pushNotAuthorized(out string) bool {
+	return strings.Contains(out, "Source is not authorized") ||
+		strings.Contains(out, "UNErrorDomain") && strings.Contains(out, "code=2003")
+}
+
+func notAllowedToNotify(app string) error {
+	return mobiumerr.New(mobiumerr.NotPermitted, "%s is not allowed to post notifications on this simulator: "+
+		"iOS lets an app notify only after it has asked and the person allowed it", app).
+		WithRemedy("have the app ask, then answer its prompt with app_alert accept; an app that never asks cannot be posted as")
+}
+
 // PostNotification posts as the app in front, with simctl push, and confirms
 // it by finding it in Notification Center.
 func (w *WDA) PostNotification(ctx context.Context, tag, title, text string) error {
@@ -254,6 +268,9 @@ func (w *WDA) PostNotification(ctx context.Context, tag, title, text string) err
 		return err
 	}
 	if _, err := w.sim.Run(ctx, "push", w.sim.UDID, app, file); err != nil {
+		if pushNotAuthorized(err.Error()) {
+			return notAllowedToNotify(app)
+		}
 		return err
 	}
 	// Its banner is what confirms it: it comes within a second, and reading
