@@ -13,6 +13,12 @@
 //
 // stdout is the tapped audio, float32 little-endian, interleaved, as the tap
 // delivers it. stderr is one JSON object a line:
+//   {"event":"self-check","heard":true,"peak":0.0009}
+//                                              first: a faint tone this
+//                                              process plays, tapped muted;
+//                                              heard false, no tap here hears
+//                                              anything; ran false, it could
+//                                              not be played
 //   {"event":"waiting"}                        the app has not opened audio
 //   {"event":"tapping","rate":48000,"channels":2,"pid":123}
 //   {"event":"no-cycles"}                      tapping, and no audio arrives:
@@ -22,6 +28,7 @@
 //   {"event":"error","message":"..."}
 // It stops, putting everything back, when stdin closes or on SIGTERM.
 import AudioToolbox
+import AVFoundation
 import CoreAudio
 import Darwin
 import Foundation
@@ -71,6 +78,10 @@ final class Tap {
     var target = AudioObjectID(0)
     var cycles = 0
     let lock = NSLock()
+    let sink: (Data) -> Void
+    let announce: Bool
+
+    init(announce: Bool = true, sink: @escaping (Data) -> Void) { self.announce = announce; self.sink = sink }
 
     func start(_ object: AudioObjectID) -> Bool {
         target = object
@@ -102,12 +113,14 @@ final class Tap {
             for b in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inData)) {
                 if let p = b.mData { chunk.append(Data(bytes: p, count: Int(b.mDataByteSize))) }
             }
-            if !chunk.isEmpty { writes.async { out.write(chunk) } }
+            if !chunk.isEmpty { self.sink(chunk) }
         }
         guard st == noErr, AudioDeviceStart(device, proc) == noErr else {
             stop(); say(["event": "error", "message": "the tap's device did not start"]); return false
         }
-        say(["event": "tapping", "rate": asbd.mSampleRate, "channels": Int(asbd.mChannelsPerFrame), "pid": Int(pid(object))])
+        if announce {
+            say(["event": "tapping", "rate": asbd.mSampleRate, "channels": Int(asbd.mChannelsPerFrame), "pid": Int(pid(object))])
+        }
         return true
     }
 
@@ -120,7 +133,56 @@ final class Tap {
     }
 }
 
-let tap = Tap()
+// selfCheck plays a faint tone in this process, -60 dBFS, taps it muted, and
+// says whether the tap heard it. On macOS 26.7.3 every tap, of any process,
+// delivered zeros with System Audio Recording allowed, and a capture said
+// "silence" of an app playing a tone (CHALLENGES 442): a zero from here
+// means something only once a tap here has been heard to be non-zero.
+func selfCheck() -> (ran: Bool, peak: Float) {
+    let engine = AVAudioEngine()
+    let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+    let sr = rate > 0 ? rate : 48000
+    var phase = 0.0
+    let tone = AVAudioSourceNode { _, _, frames, list -> OSStatus in
+        for f in 0..<Int(frames) {
+            let v = Float(sin(phase) * 0.001)
+            phase += 2 * Double.pi * 1000 / sr
+            for b in UnsafeMutableAudioBufferListPointer(list) { b.mData?.assumingMemoryBound(to: Float.self)[f] = v }
+        }
+        return noErr
+    }
+    engine.attach(tone)
+    engine.connect(tone, to: engine.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1))
+    guard (try? engine.start()) != nil else { return (false, 0) }
+    defer { engine.stop() }
+    let me = getpid()
+    var mine: AudioObjectID?
+    for _ in 0..<30 {
+        mine = processObjects().first { pid($0) == me }
+        if mine != nil { break }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    guard let o = mine else { return (false, 0) }
+    let lock = NSLock()
+    var peak: Float = 0
+    let check = Tap(announce: false) { chunk in
+        chunk.withUnsafeBytes { raw in
+            var m: Float = 0
+            for v in raw.bindMemory(to: Float.self) { m = max(m, abs(v)) }
+            lock.lock(); peak = max(peak, m); lock.unlock()
+        }
+    }
+    guard check.start(o) else { return (false, 0) }
+    Thread.sleep(forTimeInterval: 0.6)
+    check.stop()
+    lock.lock(); defer { lock.unlock() }
+    return (true, peak)
+}
+
+let checked = selfCheck()
+say(["event": "self-check", "ran": checked.ran, "heard": checked.peak > 0, "peak": Double(checked.peak)])
+
+let tap = Tap { chunk in writes.async { out.write(chunk) } }
 let done = DispatchSemaphore(value: 0)
 func finish() { tap.stop(); writes.sync {}; exit(0) }
 signal(SIGTERM, SIG_IGN)

@@ -141,3 +141,30 @@ func TestTheSimulatorAudioHelperBuilds(t *testing.T) {
 		t.Errorf("the helper with no arguments said %q", out)
 	}
 }
+
+// A tap on this Mac that hears nothing makes every capture "silence": on
+// macOS 26.7.3 every tap, of any process, delivered zeros, and an app
+// playing a tone was heard as silence. The helper's self-check says so
+// first, and the capture is refused at its start. CHALLENGES 442.
+func TestADeafTapIsRefusedAtTheStart(t *testing.T) {
+	stubHelper(t, []string{`{"event":"self-check","ran":true,"heard":false,"peak":0}`,
+		`{"event":"tapping","rate":48000,"channels":2,"pid":1}`}, stereo(4800, 0))
+	_, err := StartSimulatorAudio(context.Background(), "UDID", "dev.mobium.mobiumapp")
+	if mobiumerr.CodeOf(err) != mobiumerr.Unsupported || !strings.Contains(err.Error(), "hears nothing") {
+		t.Fatalf("a deaf tap: %v", err)
+	}
+}
+
+// A self-check that heard its tone, or could not play one, leaves the
+// capture to go on.
+func TestAHeardOrMissingSelfCheckGoesOn(t *testing.T) {
+	for _, check := range []string{
+		`{"event":"self-check","ran":true,"heard":true,"peak":0.0009}`,
+		`{"event":"self-check","ran":false,"heard":false,"peak":0}`,
+	} {
+		stubHelper(t, []string{check, `{"event":"tapping","rate":48000,"channels":2,"pid":1}`}, stereo(4800, 440))
+		if _, err := capture(t); err != nil {
+			t.Errorf("%s: %v", check, err)
+		}
+	}
+}
