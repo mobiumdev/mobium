@@ -323,6 +323,13 @@ func (a *ADB) Shape(ctx context.Context, latencyMs, downloadKbps, uploadKbps int
 			"to shape — it is offline").WithRemedy("bring it back online first (offline false)")
 	}
 	ifaces := a.trafficInterfaces(ctx)
+	if downloadKbps > 0 {
+		if missing := a.awaitIngressHooks(ctx, ifaces); len(missing) > 0 {
+			return NetworkConditions{}, mobiumerr.New(mobiumerr.DeviceNotReady, "%s has no ingress hook yet, which "+
+				"Android adds once an interface is up and a download limit hangs on", strings.Join(missing, ", ")).
+				WithRemedy("try again in a few seconds: right after a boot the emulator's wlan0 gets its hook 4 to 6 s late")
+		}
+	}
 	if err := a.Unshape(ctx); err != nil {
 		return NetworkConditions{}, err
 	}
@@ -362,6 +369,32 @@ func (a *ADB) Shape(ctx context.Context, latencyMs, downloadKbps, uploadKbps int
 			got.DownloadKbps, got.UploadKbps)
 	}
 	return got, nil
+}
+
+// ingressHookWait bounds the wait for Android's ingress hook on each
+// interface a download limit is put on.
+var ingressHookWait = 10 * time.Second
+
+// awaitIngressHooks waits for the clsact hook Android keeps on each of
+// ifaces, which the download filter is added beside, and returns those still
+// without one. Right after a boot the emulator's wlan0 had none for 4 to 6 s,
+// and the filter failed "RTNETLINK answers: Invalid argument", 1 run in 2
+// (CHALLENGES 444).
+func (a *ADB) awaitIngressHooks(ctx context.Context, ifaces []string) []string {
+	deadline := time.Now().Add(ingressHookWait)
+	for {
+		var missing []string
+		for _, iface := range ifaces {
+			out, err := a.Shell(ctx, "tc", "qdisc", "show", "dev", iface)
+			if err != nil || !strings.Contains(string(out), "clsact") {
+				missing = append(missing, iface)
+			}
+		}
+		if len(missing) == 0 || time.Now().After(deadline) || ctx.Err() != nil {
+			return missing
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
 }
 
 // trafficInterfaces are the interfaces traffic can leave by: Wi-Fi, and the

@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-442 defects, 348 were found only by running against a real device. Twenty-three
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437 and 439 — were met while
+444 defects, 349 were found only by running against a real device. Twenty-four
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9471,6 +9471,38 @@ its start, `unsupported`, saying a tap on this Mac hears nothing; one that
 could not play a tone leaves the capture as it was. On this Mac `audio
 start` now refuses. Not yet measured: the check passing on a Mac whose taps
 hear, and what macOS 26.7.3 changed.
+
+### 443. Offline, a download limit vanished from the answer
+
+**Found by:** a demo of a bad network. On the Android 17 emulator,
+`mobium network --latency 300 --download 1600 --upload 750` and then
+`--offline` answered "300ms added to each round trip, upload 750 kbit/s":
+the download limit was gone from the answer, and came back with
+`--online`. The answer was true — airplane mode removes the filter that
+feeds the limit, so offline nothing is limiting downloads, and coming back
+online through Mobium puts it back — but it read as a limit lost. Then a
+second fault: the shaping asked for was kept before it was applied, so a
+shaping the device refused was named and put back as though it had taken.
+
+**Fixed:** offline, the answer names the limit Mobium is holding,
+`held_download_kbps`, and says it comes back with `--online`. The shaping
+kept is the one that took; a refused one leaves the one before. Measured on
+the emulator: offline read "the download limit of 1600 kbit/s is held",
+and `--online` put it back.
+
+### 444. A download limit right after a boot failed "Invalid argument"
+
+**Found by:** the check for 443, on an emulator booted a moment before.
+`mobium network --download 1600` failed "RTNETLINK answers: Invalid
+argument", once in two cold boots, and worked a few seconds later. The
+download filter is added beside the clsact hook Android keeps on each
+interface, and right after a boot wlan0 had none for 4 to 6 s, read with
+`tc qdisc show dev wlan0` every two seconds, twice.
+
+**Fixed:** before a download limit, Mobium waits up to ten seconds for the
+hook on every interface it shapes, and refuses, naming the interface and
+saying to try again, if one never comes. Three cold boots shaped at once
+each took, 6 to 7 s.
 
 ## Findings that were not defects
 
