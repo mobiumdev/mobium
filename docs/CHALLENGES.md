@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-445 defects, 350 were found only by running against a real device. Twenty-four
+446 defects, 351 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9529,9 +9529,29 @@ PIN, where no finger counts at all: measured with a freshly restarted HAL.
 **Fixed:** a touch answered with a timed lockout is waited out, up to 12 s,
 and the finger presented again, and the answer says it waited; a permanent
 lockout is reported as it is. The note blaming carried-over failures is
-gone. Not measured on the device: the wait itself, since every run that
-reached it today had the prompt already on the PIN, where Mobium says that
-nothing was asking for a finger.
+gone. Measured after, on the lock screen, which keeps listening through a
+cooldown: strangers in the cooldown were waited out 0.4 s, then 10 s, and
+presented again, not recognized; the enrolled finger, waited out 2.9 s and
+9.7 s in two runs, unlocked the device. An app's prompt does not keep
+listening (446).
+
+### 446. A finger presented to the PIN pad was said to have no prompt
+
+**Found by:** watching 445's wait on the Android 17 emulator. In MobiumApp's
+biometric sign-in, a stranger's finger, then another a second later: the
+second fell in the cooldown, the sensor locked out, and Android's prompt
+went over to the device's PIN pad. Mobium answered that nothing was asking
+for a fingerprint and to open the app's prompt first — with the prompt open
+on the PIN, and a remedy that could not work. In one run the sensor had
+taken the touch, `acquire` 11 to 12, with no accept, reject or lockout yet;
+in others the pad was up before the touch and nothing moved at all.
+
+**Fixed:** a touch the sensor took and the prompt did not answer, or one
+presented while the PIN pad (`cred_pin_pad`, `compose_credential_view`) is
+on screen, is refused as presented to a prompt that went over to the PIN,
+with the way on: the PIN, or cancel and sign in again, leaving the cooldown
+before the next finger. Measured: two runs of two named the PIN pad, where
+the binary before said nothing was asking.
 
 ## Findings that were not defects
 
