@@ -177,8 +177,12 @@ func (w *WDA) phoneTerminate(ctx context.Context, appID string) error {
 // phoneOpenURL opens a URL through WebDriverAgent. devicectl can only hand a
 // URL to an app it is told the bundle id of, and a URL names no app.
 func (w *WDA) phoneOpenURL(ctx context.Context, url string) error {
-	return w.w3c.do(ctx, http.MethodPost, w.w3c.sessionPath("/url"),
+	err := w.w3c.do(ctx, http.MethodPost, w.w3c.sessionPath("/url"),
 		map[string]interface{}{"url": url}, nil)
+	if err != nil && device.NoAppOpensIt(err.Error()) {
+		return device.NoAppOpens(url) // CHALLENGES 447
+	}
+	return err
 }
 
 // phoneScreenRecord records from the runner's screen stream, at the tunnel

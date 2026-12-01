@@ -18,16 +18,18 @@ func TestLinkHandlerOf(t *testing.T) {
 }
 
 // A link nothing handles is said plainly on both platforms. The outputs are
-// the Android 17 emulator's and the iOS 27 simulator's for nosuchapp://x.
-// CHALLENGES 437.
+// the Android 17 emulator's, the iOS 27 simulator's and a real iPhone's
+// for nosuchapp://x. CHALLENGES 437, 447.
 func TestNoAppOpensIt(t *testing.T) {
 	for out, want := range map[string]bool{
 		"exit status 1: Error: Activity not started, unable to resolve Intent { act=android.intent.action.VIEW dat=nosuchapp://x/... flg=0x10000000 xflg=0x4 }":                  true,
 		"exit status 115: An error was encountered processing the command (domain=LSApplicationWorkspaceErrorDomain, code=115):\nSimulator device failed to open nosuchapp://x.": true,
-		"Starting: Intent { act=android.intent.action.VIEW dat=mobiumshop://reset }":                                                                                             false,
-		"exit status 1: Error: Activity class does not exist.":                                                                                                                   false,
+		// A real iPhone 15 Plus (iOS 27.0.1) through WebDriverAgent's /url, CHALLENGES 447.
+		"unknown error: Error Domain=LSApplicationWorkspaceErrorDomain Code=115 \"(null)\" UserInfo={_LSFile=LSDOpenService.mm, _LSLine=282}": true,
+		"Starting: Intent { act=android.intent.action.VIEW dat=mobiumshop://reset }":                                                          false,
+		"exit status 1: Error: Activity class does not exist.":                                                                                false,
 	} {
-		if got := noAppOpensIt(out); got != want {
+		if got := NoAppOpensIt(out); got != want {
 			t.Errorf("%q: %v, want %v", out, got, want)
 		}
 	}

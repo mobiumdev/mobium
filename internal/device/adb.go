@@ -853,33 +853,34 @@ func (a *ADB) heldByPlayProtect(ctx context.Context, stop context.CancelFunc) bo
 func (a *ADB) OpenURL(ctx context.Context, url string) error {
 	out, err := a.Shell(ctx, "am", "start", "-a", "android.intent.action.VIEW", "-d", shellQuote(url))
 	if err != nil {
-		if noAppOpensIt(err.Error() + string(out)) {
-			return noAppOpens(url)
+		if NoAppOpensIt(err.Error() + string(out)) {
+			return NoAppOpens(url)
 		}
 		return err
 	}
 	if e := string(out); strings.Contains(e, "Error:") {
-		if noAppOpensIt(e) {
-			return noAppOpens(url)
+		if NoAppOpensIt(e) {
+			return NoAppOpens(url)
 		}
 		return mobiumerr.New(mobiumerr.DeviceServer, "open %s: %s", url, strings.TrimSpace(firstLine(e)))
 	}
 	return nil
 }
 
-// noAppOpens is the refusal for a link nothing on the device handles,
+// NoAppOpens is the refusal for a link nothing on the device handles,
 // which each platform reports in its own words (CHALLENGES 437).
-func noAppOpens(url string) error {
+func NoAppOpens(url string) error {
 	return mobiumerr.New(mobiumerr.InvalidArgument, "no app on the device opens %s", url).
 		WithRemedy("check the link's scheme, or install the app that handles it; app_list_apps lists what is installed")
 }
 
-// noAppOpensIt reads Android's "unable to resolve Intent" and iOS's
+// NoAppOpensIt reads Android's "unable to resolve Intent" and iOS's
 // LSApplicationWorkspaceErrorDomain error 115, both measured on a link
-// with an unknown scheme.
-func noAppOpensIt(out string) bool {
+// with an unknown scheme. simctl writes "code=115"; WebDriverAgent on a
+// real iPhone writes "Code=115" (CHALLENGES 447).
+func NoAppOpensIt(out string) bool {
 	return strings.Contains(out, "unable to resolve Intent") ||
-		strings.Contains(out, "LSApplicationWorkspaceErrorDomain") && strings.Contains(out, "code=115")
+		strings.Contains(out, "LSApplicationWorkspaceErrorDomain") && strings.Contains(strings.ToLower(out), "code=115")
 }
 
 // LinkHandler names the package OpenURL's intent would start for url,
