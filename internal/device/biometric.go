@@ -31,7 +31,10 @@ type Fingerprints struct {
 	Acquired int
 	// LockedOut says the sensor is locked out now, timed or for good, for
 	// strong biometrics: while it is, no touch is counted at all.
-	LockedOut bool
+	// PermanentLockouts counts the lockouts only the screen lock ends;
+	// Lockouts counts those and the timed ones together.
+	LockedOut         bool
+	PermanentLockouts int
 }
 
 // lockoutNow is the service's live lockout state, one line per user:
@@ -67,6 +70,7 @@ func ParseFingerprints(out []byte) (Fingerprints, error) {
 			f.Accepted += p.Accept + p.AcceptCrypto
 			f.Rejected += p.Reject + p.RejectCrypto
 			f.Lockouts += p.Lockout + p.PermanentLockout
+			f.PermanentLockouts += p.PermanentLockout
 			f.Acquired += p.Acquire + p.AcquireCrypto
 		}
 	}
