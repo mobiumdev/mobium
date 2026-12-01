@@ -1304,45 +1304,71 @@ func sliderKeys(nodes []*uitree.Node) []string {
 	return keys
 }
 
-// nameWebSliders names, from the page, each seek bar a WebView drew with no
-// name of its own and none from a label before it. WebView 155, on the Pixel
-// 8 Pro, keeps an aria-label slider's name and value only in the page:
-// MobiumApp's "Minimum price" and "9:00, Start hour" mapped as "SeekBar" and
-// "h0", and a locator by either name found nothing (CHALLENGES 347). Only
-// when such a seek bar is on screen, so every other read costs nothing;
-// never while the session is switched into a page, whose reads are its own.
-func (h *Handlers) nameWebSliders(ctx context.Context, s *session, tree *uitree.Tree) {
+// nameWebControls names, from the page, what a WebView drew with no name
+// of its own and none from a label before it: seek bars, text fields and
+// checkboxes. WebView 155, on the Pixel 8 Pro, keeps an aria-label slider's
+// name and value only in the page: MobiumApp's "Minimum price" and "9:00,
+// Start hour" mapped as "SeekBar" and "h0", and a locator by either name
+// found nothing (CHALLENGES 347). WebView 158 drops a field's placeholder
+// and a wrapping label's text too: the Web form's fields mapped as
+// "EditText" and its checkbox as "CheckBox", where WebView 124 named them
+// "text input" and "A checkbox" (CHALLENGES 448). Only when such a control
+// is on screen, so every other read costs nothing; never while the session
+// is switched into a page, whose reads are its own.
+func (h *Handlers) nameWebControls(ctx context.Context, s *session, tree *uitree.Tree) {
 	if s.web != nil || tree == nil || s.backend == BackendWDA {
 		return
 	}
-	var nameless []*uitree.Node
+	var sliders, others []*uitree.Node
 	tree.WalkFront(func(n *uitree.Node) bool {
-		if uitree.HasClassRole(n, "slider") && inWebView(n) && n.Text == "" && n.Label == "" && !n.Bounds.Empty() {
-			nameless = append(nameless, n)
+		if !inWebView(n) || n.Bounds.Empty() || n.Text != "" || n.Label != "" {
+			return true
+		}
+		switch {
+		case uitree.HasClassRole(n, "slider"):
+			sliders = append(sliders, n)
+		case uitree.HasClassRole(n, "checkbox"), uitree.HasClassRole(n, "input") && n.Hint == "":
+			others = append(others, n)
 		}
 		return true
 	})
-	if len(nameless) == 0 {
+	if len(sliders) == 0 && len(others) == 0 {
 		return
 	}
-	keys := sliderKeys(nameless)
+	keys := sliderKeys(sliders)
+	for _, n := range others {
+		keys = append(keys, "control "+n.Bounds.String())
+	}
 	all := strings.Join(keys, ",")
 	c := &s.sliderNames
 	if c.key != all || time.Since(c.at) > sliderNamesFor {
-		c.key, c.at, c.names = all, time.Now(), h.sliderNamesFromPage(ctx, s, tree.Package(), nameless, keys)
+		c.key, c.at, c.names = all, time.Now(), h.namesFromPage(ctx, s, tree.Package(), sliders, others, keys)
 	}
-	for i, n := range nameless {
+	for i, n := range sliders {
 		if nv, ok := c.names[keys[i]]; ok {
 			n.Text, n.Value, n.ValueSteps = nv[0], nv[1], false
 		}
 	}
+	for i, n := range others {
+		nv, ok := c.names[keys[len(sliders)+i]]
+		if !ok {
+			continue
+		}
+		// An empty field is named as Android names one showing its
+		// placeholder, as WebView 124 did: the placeholder as its text and
+		// its hint, shown. A checkbox's text is its name.
+		if uitree.HasClassRole(n, "input") {
+			n.Hint, n.ShowingHint = nv[0], true
+		}
+		n.Text = nv[0]
+	}
 }
 
-// sliderNamesFromPage reads the names and values of the nameless seek bars
-// from the front app's own page. Only its pages are listed: listing every
-// WebView on the device took 20 of a 22-second map on the Pixel 8 Pro, with
-// seven Chrome tabs open behind MobiumApp, each asked in turn.
-func (h *Handlers) sliderNamesFromPage(ctx context.Context, s *session, front string, nodes []*uitree.Node,
+// namesFromPage reads the names of the nameless controls from the front
+// app's own page. Only its pages are listed: listing every WebView on the
+// device took 20 of a 22-second map on the Pixel 8 Pro, with seven Chrome
+// tabs open behind MobiumApp, each asked in turn.
+func (h *Handlers) namesFromPage(ctx context.Context, s *session, front string, sliders, others []*uitree.Node,
 	keys []string) map[string][2]string {
 	adb, err := h.adbFor(ctx, s)
 	if err != nil || front == "" {
@@ -1358,7 +1384,7 @@ func (h *Handlers) sliderNamesFromPage(ctx context.Context, s *session, front st
 			continue
 		}
 		s.web, s.webCtx, s.webApp = page, c.ID, c.App
-		names := h.pairSliders(ctx, s, nodes, keys)
+		names := h.pairWebControls(ctx, s, sliders, others, keys)
 		s.closeWeb()
 		if len(names) > 0 {
 			return names
@@ -1367,15 +1393,10 @@ func (h *Handlers) sliderNamesFromPage(ctx context.Context, s *session, front st
 	return nil
 }
 
-// pairSliders matches the attached page's sliders — ranges and ARIA sliders
-// — to the nameless seek bars by rectangle, reading the page once: at least
-// two thirds of their union, as pageElementAt asks. Seek bars sharing one
-// rectangle are a two-thumb control, its ranges laid on one track —
-// MobiumApp's price was two seek bars with the same bounds, which
-// pageElementAt rightly refuses as ambiguous — and are paired in order with
-// the page's sliders there, only when there are as many of each. Anything
-// else is left nameless rather than named by a guess.
-func (h *Handlers) pairSliders(ctx context.Context, s *session, nodes []*uitree.Node, keys []string) map[string][2]string {
+// pairWebControls reads the attached page once and names what it can: the
+// seek bars as pairSliders does, the rest as pairOthers does.
+func (h *Handlers) pairWebControls(ctx context.Context, s *session, sliders, others []*uitree.Node,
+	keys []string) map[string][2]string {
 	pctx, cancel := context.WithTimeout(ctx, pageAnswerTimeout)
 	defer cancel()
 	frame, err := h.webFrame(pctx, s)
@@ -1384,6 +1405,58 @@ func (h *Handlers) pairSliders(ctx context.Context, s *session, nodes []*uitree.
 	}
 	els, err := s.web.Map(pctx)
 	if err != nil {
+		return nil
+	}
+	names := pairSliders(frame, els, sliders, keys[:len(sliders)])
+	if names == nil {
+		names = map[string][2]string{}
+	}
+	for k, v := range pairOthers(frame, els, others, keys[len(sliders):]) {
+		names[k] = v
+	}
+	return names
+}
+
+// pairOthers names nameless fields and checkboxes from the page's elements.
+// A field is the page's input over at least two thirds of it. A checkbox's
+// node spans its whole label, around a box much smaller than it, so it is
+// the page's one checkbox inside the node, and none is named when two are.
+func pairOthers(frame *webview.Frame, els []webview.Element, others []*uitree.Node, keys []string) map[string][2]string {
+	names := map[string][2]string{}
+	for i, n := range others {
+		box := uitree.HasClassRole(n, "checkbox")
+		var match []webview.Element
+		for _, e := range els {
+			at := frame.ToDevice(e.X, e.Y, e.W, e.H)
+			switch {
+			case box && e.NeutralRole() == "checkbox" && inside(at, n.Bounds):
+				match = append(match, e)
+			case !box && e.NeutralRole() == "input" && overlap(at, n.Bounds) >= 2.0/3:
+				match = append(match, e)
+			}
+		}
+		if len(match) == 1 && match[0].Label != "" {
+			names[keys[i]] = [2]string{match[0].Label, ""}
+		}
+	}
+	return names
+}
+
+// inside reports whether a lies within b.
+func inside(a, b uitree.Rect) bool {
+	return !a.Empty() && a.X1 >= b.X1 && a.Y1 >= b.Y1 && a.X2 <= b.X2 && a.Y2 <= b.Y2
+}
+
+// pairSliders matches the page's sliders — ranges and ARIA sliders
+// — to the nameless seek bars by rectangle, reading the page once: at least
+// two thirds of their union, as pageElementAt asks. Seek bars sharing one
+// rectangle are a two-thumb control, its ranges laid on one track —
+// MobiumApp's price was two seek bars with the same bounds, which
+// pageElementAt rightly refuses as ambiguous — and are paired in order with
+// the page's sliders there, only when there are as many of each. Anything
+// else is left nameless rather than named by a guess.
+func pairSliders(frame *webview.Frame, els []webview.Element, nodes []*uitree.Node, keys []string) map[string][2]string {
+	if len(nodes) == 0 {
 		return nil
 	}
 	byRect := map[uitree.Rect][]webview.Element{}

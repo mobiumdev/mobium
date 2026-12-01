@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-447 defects, 352 were found only by running against a real device. Twenty-four
+448 defects, 353 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9564,6 +9564,28 @@ Domain=LSApplicationWorkspaceErrorDomain Code=115 …". 437 read simctl's
 **Fixed:** the phone's open reads the error the way 437 does, and refuses
 alike: "no app on the device opens nosuchapp://x", with the same remedy.
 Measured on the phone; the binary before gave the raw error.
+
+### 448. On WebView 158, a page's fields and checkbox had no names
+
+**Found by:** running the hybrid-app demo on a Pixel 8 Pro. Inside the
+page every line matched the emulator's, but natively `map` listed the Web
+form's fields as `EditText` and its checkbox as `CheckBox`, where the
+emulator's WebView 124 named them "text input", "notes" and "A checkbox".
+WebView 158 reports no placeholder as a field's hint and no text for a
+checkbox wrapped in its label. The label before each field is a node of
+its own, as 347 found for ranges. A locator by name found nothing.
+
+**Fixed:** 347's page read now names nameless fields and checkboxes too. A
+field is the page's input over two thirds of it, and takes the page's name
+as Android names a field showing its placeholder. A checkbox is the one page
+checkbox inside its node, which spans the whole label. Every read that
+resolves a locator names them, so an action's second read finds what the
+first did. Measured on the Pixel: `map` matched the emulator line for line,
+and `fill text="text input"`, `tap text="A checkbox"` and refs reached them.
+`slider.sh` passed 4 of 5 there, and main's binary 4 of 4. The failed run
+listed Chrome's page first. The step it failed on, repeated ten times, listed
+MobiumApp's page every time. The checkbox still reports no state natively:
+WebView 158 marks it not checkable, and the page holds whether it is checked.
 
 ## Findings that were not defects
 

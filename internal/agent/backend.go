@@ -127,7 +127,7 @@ type session struct {
 
 	// sliderNames is what the page last said of the seek bars its WebView
 	// drew without a name, by their rectangles: a locator polls the screen,
-	// and each read would otherwise attach to the page (nameWebSliders).
+	// and each read would otherwise attach to the page (nameWebControls). Fields and checkboxes too.
 	sliderNames sliderNameCache
 
 	// insp is the iOS session's Remote Web Inspector connection, held open

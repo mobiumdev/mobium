@@ -92,6 +92,7 @@ func (h *Handlers) waitNotBusy(ctx context.Context, s *session) (*uitree.Tree, e
 		if err != nil {
 			return nil, err
 		}
+		h.nameWebControls(ctx, s, tree)
 		c := scrollContainer(tree)
 		if c == nil || !busyIn(tree, c) || time.Now().After(deadline) {
 			return tree, nil
@@ -202,6 +203,7 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 		if tree, err = s.driver.Snapshot(ctx); err != nil {
 			return nil, nil, 0, err
 		}
+		h.nameWebControls(ctx, s, tree)
 	}
 
 	// Already there? Resolve against the container it will be measured
@@ -242,6 +244,7 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 		if tree, err = s.driver.Snapshot(ctx); err != nil {
 			return nil, nil, 0, err
 		}
+		h.nameWebControls(ctx, s, tree)
 		container = scrollContainerFor(tree, dir)
 		if n, resolveErr = resolvedAndVisible(pick, tree, container); resolveErr == nil {
 			return n, tree, 0, nil
@@ -261,6 +264,7 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 			if tree, err = s.driver.Snapshot(ctx); err != nil {
 				return nil, nil, 0, err
 			}
+			h.nameWebControls(ctx, s, tree)
 			container = scrollContainerFor(tree, dir)
 			if n, resolveErr = resolvedAndVisible(pick, tree, container); resolveErr == nil {
 				return n, tree, 0, nil
@@ -336,6 +340,7 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 		if err != nil {
 			return nil, nil, i, err
 		}
+		h.nameWebControls(ctx, s, tree)
 		answered := false // a rule answered a dialog, which took this swipe
 		if now := tree.Package(); app != "" && now != "" && now != app {
 			handled, derr := h.dialogOverScroll(ctx, s, loc, tree)
@@ -346,6 +351,7 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 				if tree, err = s.driver.Snapshot(ctx); err != nil {
 					return nil, nil, i, err
 				}
+				h.nameWebControls(ctx, s, tree)
 				now = tree.Package()
 				answered = true
 			}
