@@ -121,7 +121,8 @@ refused clipboard "real iPhone's clipboard" clipboard
 refused call "cannot be made to ring" call
 refused uninstall "is not installed" uninstall com.example.not.installed
 
-# Orientation reads and turns through WebDriverAgent's rotation endpoint.
+# Orientation reads through WebDriverAgent's rotation endpoint, and turns
+# through devicectl with Xcode 27.1 or through that endpoint before it.
 # Settings supports portrait alone on an iPhone, so it reads portrait and a
 # turn to landscape is refused, naming where it stayed, rather than reported
 # done; Safari turning is in orientation.sh.

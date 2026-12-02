@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-452 defects, 357 were found only by running against a real device. Twenty-four
+453 defects, 358 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9668,6 +9668,40 @@ put back all eleven settings `info appearance` reports, compared before and
 after. devicectl answers `increaseContrast` as a bool and `textSize` as a
 name, "Large". reduce_transparency on took 2.2 s, read back on, and the
 session's end put it back.
+
+### 453. A turn a phone's Rotation Lock refused was blamed on the app
+
+**Found by:** measuring Xcode 27.1's devicectl on a real iPhone 15 Plus,
+iOS 27.0.1. `devicectl device orientation set landscapeLeft` turned
+Calculator, 1290x2796 to 2796x1290. With Rotation Lock turned on in
+Control Center, the same turn left Calculator upright, and Mobium answered
+that "the usual cause is an app that supports only some orientations" — of
+an app that had just turned. `devicectl device orientation get` was no
+help: its `deviceIsOrientationLocked` read false with the lock on, twice,
+and with it off.
+
+**Fixed:** a phone's refusal names both causes: an app that supports only
+some orientations, or the phone's Rotation Lock, which Control Center sets
+and nothing outside the phone reads; the remedy is to turn the lock off or
+use an app that turns. The lock is still reported as unreadable. A turn on
+a phone whose devicectl has `device orientation set` goes through it, and
+Mobium's landscape is its landscapeLeft, WebDriverAgent's 270; the turn is
+read back from the app in front, an app still upright is refused with the
+request taken back (218), and the session's end turns the phone back (308).
+On an older Xcode a phone turns through WebDriverAgent as before, and a
+simulator is unchanged. Measured on the phone, in Calculator: landscape in
+0.43 s, the screenshot 2796×1290, WebDriverAgent's read agreeing; a session
+ended in landscape left the phone in portrait; Morpho Market, portrait only,
+was refused and taken back; with the lock on, the turn was refused, and with
+it off again, it took.
+
+Measuring this found one more: the session's end turned the phone back only
+when the app in front read otherwise. Ended on the home screen, which is
+portrait only, it read portrait and sent nothing, and left the phone in
+landscapeLeft, so the next app that turns would open sideways (218). The
+undo now always sends the saved orientation, through WebDriverAgent too.
+Measured: Calculator turned, the home screen in front, the phone still in
+landscapeLeft; the session's end left it in portrait.
 
 ## Findings that were not defects
 

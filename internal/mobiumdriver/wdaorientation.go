@@ -41,8 +41,8 @@ func iosOrientationForZ(z int) (string, error) {
 }
 
 // Orientation reports which way the front app is turned. Whether rotation is
-// locked cannot be read from outside an iPhone or a simulator, so it is
-// never claimed: locked is false, and the tool says what that means here.
+// locked cannot be read on iOS: locked is false here, and the tool says what
+// that means.
 func (w *WDA) Orientation(ctx context.Context) (string, bool, error) {
 	var resp struct {
 		Value struct {
@@ -90,8 +90,7 @@ func (w *WDA) SetOrientation(ctx context.Context, mode string) error {
 		// read until it shows, so a refused turn is asked for once and taken
 		// back once.
 		if !sent {
-			setErr = w.w3c.do(ctx, http.MethodPost, w.w3c.sessionPath("/rotation"),
-				map[string]interface{}{"x": 0, "y": 0, "z": z}, nil)
+			setErr = w.sendRotation(ctx, mode, z)
 			sent = setErr == nil
 		}
 		got, _, readErr = w.Orientation(ctx)
@@ -114,16 +113,42 @@ func (w *WDA) SetOrientation(ctx context.Context, mode string) error {
 	// everything after it until the phone was turned by hand. So the request
 	// is taken back, to where the app stayed, before the refusal.
 	if back, ok := iosRotationZ[got]; ok {
-		_ = w.w3c.do(ctx, http.MethodPost, w.w3c.sessionPath("/rotation"),
-			map[string]interface{}{"x": 0, "y": 0, "z": back}, nil)
+		_ = w.sendRotation(ctx, got, back)
 	}
 	cause := "an app that supports only some orientations, which cannot be turned from outside"
+	remedy := "use an app that turns, or turn the device by hand"
+	if w.phone != nil {
+		// devicectl reported the lock off with it on (CHALLENGES 453).
+		cause += ", or the phone's Rotation Lock, which Control Center sets and nothing outside the phone reads"
+		remedy = "turn Rotation Lock off in Control Center, or use an app that turns"
+	}
 	if mode == OrientationPortraitReverse {
-		cause = "that a Face ID iPhone never turns upside down, in any app"
+		cause, remedy = "that a Face ID iPhone never turns upside down, in any app", "use another orientation"
 	}
 	return mobiumerr.New(mobiumerr.NotConfirmed, "asked for %s and the app in front is still %s, and the request "+
 		"was taken back so the next app is not turned. The usual cause is %s", mode, got, cause).
+		WithRemedy(remedy).
 		WithDetail("orientation", got)
+}
+
+// phoneOrientations are devicectl's names for each turn. Its landscapeLeft
+// is UIKit's, the home side on the right: WebDriverAgent's 270.
+var phoneOrientations = map[string]string{
+	OrientationPortrait:         "portrait",
+	OrientationLandscape:        "landscapeLeft",
+	OrientationPortraitReverse:  "portraitUpsideDown",
+	OrientationLandscapeReverse: "landscapeRight",
+}
+
+// sendRotation asks for a turn: through devicectl on a phone whose Xcode has
+// `device orientation set` (CHALLENGES 453), and otherwise through
+// WebDriverAgent's rotation endpoint.
+func (w *WDA) sendRotation(ctx context.Context, mode string, z int) error {
+	if w.phone != nil && w.phone.Supports(ctx, "orientation", "set") {
+		return w.phone.SetOrientation(ctx, phoneOrientations[mode])
+	}
+	return w.w3c.do(ctx, http.MethodPost, w.w3c.sessionPath("/rotation"),
+		map[string]interface{}{"x": 0, "y": 0, "z": z}, nil)
 }
 
 // SaveOrientation keeps the device's orientation as it is and returns the
@@ -136,10 +161,10 @@ func (w *WDA) SaveOrientation(ctx context.Context) (func(context.Context) error,
 	if err != nil {
 		return nil, err
 	}
+	// Sent even when the app in front reads it already: a portrait-only app,
+	// the home screen too, reads portrait over a phone still turned, and the
+	// next app that turns opened sideways (CHALLENGES 453).
 	return func(ctx context.Context) error {
-		if now, _, err := w.Orientation(ctx); err == nil && now == mode {
-			return nil
-		}
 		return w.SetOrientation(ctx, mode)
 	}, nil
 }

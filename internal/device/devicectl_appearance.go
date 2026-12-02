@@ -3,7 +3,6 @@ package device
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
@@ -43,7 +42,7 @@ type devicectlAppearance struct {
 func parsePhoneAppearance(raw json.RawMessage) (PhoneAppearance, error) {
 	var a devicectlAppearance
 	if err := json.Unmarshal(raw, &a); err != nil {
-		return PhoneAppearance{}, fmt.Errorf("parse devicectl appearance: %w", err)
+		return PhoneAppearance{}, mobiumerr.New(mobiumerr.DeviceServer, "parse devicectl appearance: %w", err)
 	}
 	return PhoneAppearance{
 		Style:              strings.ToLower(a.UserInterfaceStyle),
