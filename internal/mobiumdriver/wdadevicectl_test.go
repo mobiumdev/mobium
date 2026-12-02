@@ -104,3 +104,84 @@ func TestAPhoneOnAnOlderXcodeNamesXcode271(t *testing.T) {
 		t.Errorf("an older devicectl was asked to act: %q", c)
 	}
 }
+
+// The accessibility cases keep reduce motion, the text size and Larger
+// Accessibility Sizes in files beside the state file.
+const fakeAX = `  *"settings appearance"*) set -- $*
+    while [ $# -gt 0 ]; do case "$1" in
+      --reduce-motion) echo "$2" > "$STATE.rm" ;;
+      --text-size) echo "$2" > "$STATE.ts" ;;
+      --larger-accessibility-sizes) echo "$2" > "$STATE.las" ;;
+    esac; shift; done; ok '{}' ;;
+  *"info appearance"*) rm=$(cat "$STATE.rm" 2>/dev/null || echo off); las=$(cat "$STATE.las" 2>/dev/null || echo off)
+    ts=$(cat "$STATE.ts" 2>/dev/null || echo large)
+    b() { [ "$1" = on ] && echo true || echo false; }
+    ok "{\"userInterfaceStyle\":\"light\",\"reduceMotion\":{\"enabled\":$(b $rm)},\"textSize\":\"$ts\",\"largerAccessibilitySizesEnabled\":$(b $las)}" ;;
+`
+
+func TestAPhoneSetsAccessibilityThroughDevicectlAndPutsItBack(t *testing.T) {
+	w, calls, state := devicectlPhone(t, []string{"settings appearance"}, fakeAX)
+	ctx := context.Background()
+	read := func(f string) string { b, _ := os.ReadFile(state + "." + f); return strings.TrimSpace(string(b)) }
+
+	if v, err := w.AccessibilitySetting(ctx, device.AXReduceMotion); err != nil || v != device.AXOff {
+		t.Fatalf("reduce_motion read %q, %v", v, err)
+	}
+	undoMotion, err := w.SetAccessibilitySetting(ctx, device.AXReduceMotion, "on")
+	if err != nil || read("rm") != "on" {
+		t.Fatalf("reduce_motion on: %v; phone has %q", err, read("rm"))
+	}
+	undoSize, err := w.SetAccessibilitySetting(ctx, device.AXTextSize, "accessibility-large")
+	if err != nil || read("ts") != "accessibility-large" || read("las") != "on" {
+		t.Fatalf("text size: %v; phone has %q, larger sizes %q", err, read("ts"), read("las"))
+	}
+	if err := undoMotion(ctx); err != nil || read("rm") != "off" {
+		t.Errorf("reduce_motion put back: %v; phone has %q", err, read("rm"))
+	}
+	if err := undoSize(ctx); err != nil || read("ts") != "large" || read("las") != "off" {
+		t.Errorf("text size put back: %v; phone has %q, larger sizes %q", err, read("ts"), read("las"))
+	}
+	want := []string{
+		"devicectl device settings appearance --device 00008120-TEST --reduce-motion on --json-output -",
+		"devicectl device settings appearance --device 00008120-TEST --text-size accessibility-large --larger-accessibility-sizes on --json-output -",
+		"devicectl device settings appearance --device 00008120-TEST --reduce-motion off --json-output -",
+		"devicectl device settings appearance --device 00008120-TEST --text-size large --larger-accessibility-sizes off --json-output -",
+	}
+	var sets []string
+	for _, c := range calls() {
+		if strings.Contains(c, "settings appearance") {
+			sets = append(sets, c)
+		}
+	}
+	if strings.Join(sets, "\n") != strings.Join(want, "\n") {
+		t.Errorf("sets\n %q\nwant\n %q", sets, want)
+	}
+	if _, err := w.SetAccessibilitySetting(ctx, device.AXTextSize, "huge"); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+		t.Errorf("an unknown size: %v", err)
+	}
+}
+
+// A text size devicectl reports in a form not read is refused, not guessed,
+// and nothing is changed.
+func TestAPhoneTextSizeInAnUnknownFormIsRefused(t *testing.T) {
+	w, calls, _ := devicectlPhone(t, []string{"settings appearance"},
+		`  *"info appearance"*) ok '{"userInterfaceStyle":"light","textSize":{"category":3}}' ;;
+`)
+	if _, err := w.SetAccessibilitySetting(context.Background(), device.AXTextSize, "large"); mobiumerr.CodeOf(err) != mobiumerr.Unsupported {
+		t.Errorf("set: %v", err)
+	}
+	for _, c := range calls() {
+		if strings.Contains(c, "settings appearance") {
+			t.Errorf("changed the phone: %s", c)
+		}
+	}
+}
+
+// On an older Xcode, text size keeps its refusal and names Xcode 27.1.
+func TestAPhoneTextSizeOnAnOlderXcode(t *testing.T) {
+	w, _, _ := devicectlPhone(t, nil, "")
+	_, err := w.AccessibilitySetting(context.Background(), device.AXTextSize)
+	if mobiumerr.CodeOf(err) != mobiumerr.Unsupported || !strings.Contains(err.Error(), "Xcode 27.1") {
+		t.Errorf("refusal: %v", err)
+	}
+}

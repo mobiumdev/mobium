@@ -194,8 +194,10 @@ Mode and Settings > Developer > Enable UI Automation, add an Apple ID to
 Xcode, and the first command builds and signs WebDriverAgent for your team.
 Appearance is set through Xcode 27.1's `devicectl` and put back when the
 session ends. Controls that only `simctl` has — permissions, clipboard,
-simulated location — are refused on a phone with the reason; accessibility
-settings go through the phone's own Settings app.
+simulated location — are refused on a phone with the reason. Reduce Motion,
+Increase Contrast, Reduce Transparency and text size go through `devicectl`
+too; the other accessibility settings go through the phone's own Settings
+app.
 [docs/SETUP.md](docs/SETUP.md#ios-real-device) has the steps.
 
 **TVs** are driven with a remote: a Fire TV over `adb connect`, an Android

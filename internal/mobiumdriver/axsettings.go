@@ -35,12 +35,15 @@ func (u *UIA2) SetAccessibilitySetting(ctx context.Context, name, value string) 
 }
 
 // AccessibilitySetting reads one accessibility setting: from simctl on a
-// simulator, and on a phone from the Settings app's own switch.
+// simulator, and on a phone from devicectl or the Settings app's own switch.
 func (w *WDA) AccessibilitySetting(ctx context.Context, name string) (string, error) {
 	if name == device.AXScreenReader {
 		return w.voiceOverSetting(ctx)
 	}
 	if w.phone != nil {
+		if v, handled, err := w.devicectlAX(ctx, name); handled {
+			return v, err
+		}
 		return w.phoneAX(ctx, name, "")
 	}
 	return w.sim.AccessibilitySetting(ctx, name)
@@ -55,6 +58,12 @@ func (w *WDA) SetAccessibilitySetting(ctx context.Context, name, value string) (
 	}
 	if w.phone == nil {
 		return w.sim.SetAccessibilitySetting(ctx, name, value)
+	}
+	if _, handled, err := w.devicectlAX(ctx, name); handled {
+		if err != nil {
+			return nil, err
+		}
+		return w.setDevicectlAX(ctx, name, value)
 	}
 	// What the change will be undone to is read from the switch itself, never
 	// from what the last visit to Settings saw: a read answers from that

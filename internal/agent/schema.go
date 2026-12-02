@@ -1719,9 +1719,10 @@ func GetToolSchemas() []Tool {
 				"argument to read them all, with a setting to read one, and with a setting and a value " +
 				"to change it; each change is confirmed by reading it back and put back exactly as it " +
 				"was when the session ends. Settings a platform lacks are refused with the reason. On a " +
-				"real iPhone, where nothing outside can change them, the six switches are read and " +
-				"set through the Settings app, about ten seconds each, and the app that was in front " +
-				"is brought back. Changing one invalidates the refs from the previous screen.",
+				"real iPhone, reduce_motion, increase_contrast, reduce_transparency and text_size are " +
+				"read and set through Xcode 27.1's devicectl; the other switches, and these with an " +
+				"older Xcode, through the Settings app, about ten seconds each, and the app that was in " +
+				"front is brought back. Changing one invalidates the refs from the previous screen.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
