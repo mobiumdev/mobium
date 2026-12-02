@@ -165,3 +165,46 @@ func TestRecordDoesNotStartOverAPhonesShade(t *testing.T) {
 		t.Errorf("started over a phone's shade: %v, recording %v", err, s.recording)
 	}
 }
+
+// simRecording is a simulator's recorder: simctl, still running or not.
+type simRecording struct {
+	fakeRecording
+	running bool
+}
+
+func (r *simRecording) Running() bool { return r.running }
+
+// Another session on the same simulator restarts WebDriverAgent, and the
+// session that was recording is replaced when next used. A simulator's
+// recording never needed WebDriverAgent: it goes on in the session that
+// replaces it, and a stopped one, or another kind, is discarded as before.
+// Measured on the iPhone 18 Pro simulator, iOS 27.0: a `mobium test` run
+// beside a recording lost it. CHALLENGES 456.
+func TestASimulatorRecordingOutlivesItsSession(t *testing.T) {
+	h := NewHandlers()
+	live := &simRecording{running: true}
+	old := &session{dev: fakeDevice(), recording: live}
+	h.retire("sim", old, "the device stopped answering — it restarted, or went away")
+	if live.discarded {
+		t.Fatal("a running simulator recording was discarded")
+	}
+	next := &session{dev: fakeDevice()}
+	h.adopt("sim", next)
+	if next.recording != live {
+		t.Fatal("the new session did not take the recording")
+	}
+
+	for _, rec := range []device.Recording{&simRecording{running: false}, &fakeRecording{}} {
+		h.retire("other", &session{dev: fakeDevice(), recording: rec}, "gone")
+		if _, held := h.heldRecordings["other"]; held {
+			t.Errorf("%T was held", rec)
+		}
+	}
+
+	h.retire("left", &session{dev: fakeDevice(), recording: &simRecording{running: true}}, "gone")
+	held := h.heldRecordings["left"].(*simRecording)
+	h.closeSessions()
+	if !held.discarded || len(h.heldRecordings) != 0 {
+		t.Error("a held recording outlived the daemon")
+	}
+}

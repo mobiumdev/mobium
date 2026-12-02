@@ -169,6 +169,18 @@ func (s *Simctl) StartScreenRecord(ctx context.Context, dir string) (Recording, 
 
 func (r *simRecording) Started() time.Time { return r.started }
 
+// Running reports whether simctl is still recording. The recorder is a
+// process on the Mac and needs no WebDriverAgent, so it outlives the session
+// that started it (CHALLENGES 456).
+func (r *simRecording) Running() bool {
+	select {
+	case <-r.done:
+		return false
+	default:
+		return true
+	}
+}
+
 func (r *simRecording) finish() error {
 	_ = r.cmd.Process.Signal(os.Interrupt)
 	select {
