@@ -357,3 +357,36 @@ func TestAPhoneSimulatesLocationThroughDevicectl(t *testing.T) {
 		t.Errorf("the backstop: %v", err)
 	}
 }
+
+func TestAPhoneClipboardThroughDevicectl(t *testing.T) {
+	w, calls, _ := devicectlPhone(t, []string{"pasteboard copy", "pasteboard paste"},
+		`  *"pasteboard copy"*) cat > "$STATE"; ok '{}' ;;
+  *"pasteboard paste"*) set -- $*; ok '{"contentType":"public.utf8-plain-text","contentSize":1}' > "$9"; cat "$STATE" ;;
+`)
+	ctx := context.Background()
+	if !w.HasCapability(CapClipboard) || !w.HasCapability(CapClipboardRead) {
+		t.Fatal("a phone with Xcode 27.1's devicectl declined the clipboard")
+	}
+	if err := w.SetClipboard(ctx, "mobium clip"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.ClipboardText(ctx); err != nil || got != "mobium clip" {
+		t.Errorf("read %q, %v", got, err)
+	}
+	if c := calls(); len(c) != 2 || c[0] != "devicectl device pasteboard copy --device 00008120-TEST --json-output -" {
+		t.Errorf("calls %q", c)
+	}
+
+	old, oldCalls, _ := devicectlPhone(t, nil, "")
+	for _, capability := range []string{CapClipboard, CapClipboardRead} {
+		if err := Declined(old, capability); err == nil || !strings.Contains(err.Error(), "Xcode 27.1") {
+			t.Errorf("%s on an older Xcode: %v", capability, err)
+		}
+	}
+	if _, err := old.ClipboardText(ctx); mobiumerr.CodeOf(err) != mobiumerr.Unsupported {
+		t.Errorf("the backstop: %v", err)
+	}
+	if c := oldCalls(); len(c) != 0 {
+		t.Errorf("an older devicectl was asked to act: %q", c)
+	}
+}

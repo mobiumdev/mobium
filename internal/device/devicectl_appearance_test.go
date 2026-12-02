@@ -180,3 +180,54 @@ func TestPhoneLocationArgv(t *testing.T) {
 		t.Errorf("route file\n %s\nwant\n %s", b, wantRoute)
 	}
 }
+
+// Copy hands the text over on standard input; paste takes it from standard
+// output, with the JSON in a file, since paste refuses `--json-output -`.
+func TestPhonePasteboardArgv(t *testing.T) {
+	d, calls := fakeDevicectl(t, `  *"pasteboard copy"*) cat > "$(dirname "$0")/pasted"; echo '{"info":{"outcome":"success"},"result":{}}' ;;
+  *"pasteboard paste"*) set -- $*; [ "$7" = "-q" ] && [ "$8" = "--json-output" ] && [ "$9" != "-" ] || exit 9
+    echo '{"info":{"outcome":"success"},"result":{"contentType":"public.utf8-plain-text","contentSize":12}}' > "$9"; printf '%s' "$(cat "$(dirname "$0")/pasted")" ;;
+`)
+	ctx := context.Background()
+	const text = "héllo\nwörld"
+	if err := d.Copy(ctx, text); err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.Paste(ctx)
+	if err != nil || got != text {
+		t.Fatalf("pasted %q, %v", got, err)
+	}
+	c := calls()
+	if c[0] != "devicectl device pasteboard copy --device 00008120-TEST --json-output -" {
+		t.Errorf("copy %q", c[0])
+	}
+	f := strings.Fields(c[1])
+	if len(f) != 9 || strings.Join(f[:8], " ") != "devicectl device pasteboard paste --device 00008120-TEST -q --json-output" || f[8] == "-" {
+		t.Fatalf("paste %q", c[1])
+	}
+	if _, err := os.Stat(f[8]); !os.IsNotExist(err) {
+		t.Errorf("devicectl's answer file was left behind: %v", err)
+	}
+}
+
+// An empty pasteboard reads as "", whatever devicectl prints: without -q,
+// on a real iPhone, it printed "Pasteboard is empty." where the text goes,
+// and Mobium answered that the clipboard held those words. CHALLENGES 455.
+func TestPhoneEmptyPasteboardIsEmpty(t *testing.T) {
+	for _, result := range []string{`{}`, `{"contentType":"public.utf8-plain-text","contentSize":0}`} {
+		d, _ := fakeDevicectl(t, `  *"pasteboard paste"*) set -- $*; echo '{"info":{"outcome":"success"},"result":`+result+`}' > "$9"; echo "Pasteboard is empty." ;;
+`)
+		if got, err := d.Paste(context.Background()); err != nil || got != "" {
+			t.Errorf("result %s: pasted %q, %v", result, got, err)
+		}
+	}
+}
+
+// A paste devicectl reports failed is an error, never an empty clipboard.
+func TestPhonePasteFailureIsNotEmpty(t *testing.T) {
+	d, _ := fakeDevicectl(t, `  *"pasteboard paste"*) set -- $*; echo '{"info":{"outcome":"failed"},"error":{"code":1,"domain":"X","userInfo":{"NSLocalizedDescription":{"string":"no text"}}}}' > "$9"; exit 1 ;;
+`)
+	if _, err := d.Paste(context.Background()); err == nil || !strings.Contains(err.Error(), "no text") {
+		t.Errorf("paste: %v", err)
+	}
+}

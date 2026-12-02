@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-454 defects, 359 were found only by running against a real device. Twenty-four
+455 defects, 360 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9730,6 +9730,34 @@ app then read fixes far from it. A three-point route returned in 0.23 s,
 the app's position moved along it, and the session's end cleared it too.
 The device's own position was compared, never printed. The refusal on an
 older Xcode is unit-tested only.
+
+### 455. A real iPhone's clipboard was refused as simulator-only
+
+**Found by:** measuring Xcode 27.1's devicectl on a real iPhone 15 Plus,
+iOS 27.0.1. Mobium refused `clipboard` on a phone: "devicectl has no
+equivalent". It has: `devicectl device pasteboard copy` reads standard input
+as UTF-8 text and puts it on the phone's pasteboard, in 0.4 s; `pasteboard
+paste` writes the text to standard output, and refuses `--json-output -`
+since standard output is the data; `pasteboard info` lists the items
+without their data. Both worked with the phone locked, where WebDriverAgent
+does not. There is no clear: copying empty text leaves one empty item.
+
+**Fixed:** on a phone whose devicectl has the commands, a write goes to
+`pasteboard copy` on standard input and is read back with `pasteboard
+paste`, whose JSON goes to a file deleted afterwards. A phone's clipboard
+is its owner's, and what a write replaced is not put back: there is no
+clear, and keeping it would mean reading it. The write's answer says so.
+Nothing reads the clipboard but an explicit read, and a write that reads
+back as something else does not print what it read. The device checks no
+longer read or write a phone's clipboard. An older devicectl keeps the
+refusal, naming Xcode 27.1. A simulator is unchanged. Measured on the
+phone: a write read back in 0.42 s. The first read of an empty clipboard
+answered that it held "Pasteboard is empty.\n": devicectl prints that where
+the text goes unless run with -q. Paste now runs quiet and takes emptiness
+from its result, no content type or no bytes, and an empty clipboard reads
+as empty. devicectl itself wrote and read with the phone locked; a Mobium
+session needs it unlocked to start. The refusal on an older Xcode is
+unit-tested only.
 
 ## Findings that were not defects
 

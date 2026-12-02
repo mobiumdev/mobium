@@ -472,9 +472,9 @@ settle "leaving the pager"
 
 CLIP="mobium clip $$"
 if [ -n "$PHONE" ]; then
-  $M clipboard 2>&1 | grep -q "real iPhone's clipboard" \
-    || fail "the clipboard on a real iPhone did not refuse with its own reason"
-  echo "    clipboard      SKIPPED on a real iPhone -- refused, with the phone's reason"
+  # A phone's clipboard is its owner's: a read would print it, and a write
+  # cannot be put back (CHALLENGES 455). Neither is done here.
+  echo "    clipboard      SKIPPED on a real iPhone -- its clipboard is its owner's"
 elif [ "$PLATFORM" = "ios" ]; then
   $M clipboard "$CLIP" >/dev/null
   $M clipboard | grep -q "$CLIP" || fail "the clipboard did not read back"

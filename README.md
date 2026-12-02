@@ -193,8 +193,9 @@ with `simctl`. **A real iPhone** takes the same backend: turn on Developer
 Mode and Settings > Developer > Enable UI Automation, add an Apple ID to
 Xcode, and the first command builds and signs WebDriverAgent for your team.
 Appearance and a simulated location or route are set through Xcode 27.1's
-`devicectl` and put back when the session ends. Controls that only `simctl`
-has — permissions, clipboard — are refused on a phone with the reason. Reduce Motion,
+`devicectl` and put back when the session ends. So is the clipboard, which
+cannot be put back: it is the owner's. Permissions, which only `simctl` sets,
+are refused on a phone with the reason. Reduce Motion,
 Increase Contrast, Reduce Transparency and text size go through `devicectl`
 too; the other accessibility settings go through the phone's own Settings
 app.

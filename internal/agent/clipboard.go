@@ -11,7 +11,8 @@ import (
 // clipboard is app_clipboard: read the device clipboard, or write it.
 //
 // The platforms are not symmetric and the tool says so. iOS reads and writes
-// through simctl, so a write is confirmed by reading it back. Android writes
+// through simctl, or devicectl on a phone, so a write is confirmed by reading
+// it back. A phone's clipboard is not put back (CHALLENGES 455). Android writes
 // through the UiAutomator2 server and **cannot read**: `get_clipboard` returns
 // an empty string on Android 10 and later whatever the clipboard holds,
 // because reading requires the requesting app to have focus and that server
@@ -31,13 +32,12 @@ func (h *Handlers) clipboardOn(ctx context.Context, s *session, args map[string]
 	raw, writing := args["text"]
 
 	if !writing {
-		// On WebDriverAgent the read is missing only on a real iPhone, where
-		// the write is missing too — so the Android explanation below, and its
-		// advice to write instead, would both be wrong.
+		// On WebDriverAgent the read is missing only on a real iPhone whose
+		// devicectl lacks the pasteboard, where the write is missing too — so
+		// the Android explanation below, and its advice to write instead,
+		// would both be wrong.
 		if !canRead && s.backend == BackendWDA {
-			return nil, mobiumerr.New(mobiumerr.Unsupported, "a real iPhone's clipboard cannot be read or written "+
-				"here: a simulator's is reached through simctl, and devicectl has no "+
-				"equivalent. Use a simulator for clipboard checks")
+			return nil, cannot(s, mobiumdriver.CapClipboardRead, "read the clipboard")
 		}
 		if !canRead {
 			return nil, mobiumerr.New(mobiumerr.Unsupported,
@@ -88,9 +88,18 @@ func (h *Handlers) clipboardOn(ctx context.Context, s *session, args map[string]
 		return nil, err
 	}
 	if got != text {
+		// A phone's clipboard is its owner's: what it held is not printed.
+		if s.onPhone() {
+			return nil, mobiumerr.New(mobiumerr.NotConfirmed, "wrote %q to the iPhone's clipboard and it reads "+
+				"back as something else", text)
+		}
 		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "wrote %q to the clipboard and it reads back as %q", text, got)
 	}
 	view.Known = true
+	if s.onPhone() {
+		return Result(fmt.Sprintf("the clipboard holds %q, written and read back — a real iPhone's clipboard "+
+			"is its owner's, and what it held before is not put back", text), view), nil
+	}
 	return Result(fmt.Sprintf("the clipboard holds %q, written and read back", text), view), nil
 }
 
