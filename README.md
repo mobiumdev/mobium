@@ -192,7 +192,8 @@ idle and so cannot read one that animates.
 with `simctl`. **A real iPhone** takes the same backend: turn on Developer
 Mode and Settings > Developer > Enable UI Automation, add an Apple ID to
 Xcode, and the first command builds and signs WebDriverAgent for your team.
-Controls that only `simctl` has — permissions, appearance, clipboard,
+Appearance is set through Xcode 27.1's `devicectl` and put back when the
+session ends. Controls that only `simctl` has — permissions, clipboard,
 simulated location — are refused on a phone with the reason; accessibility
 settings go through the phone's own Settings app.
 [docs/SETUP.md](docs/SETUP.md#ios-real-device) has the steps.

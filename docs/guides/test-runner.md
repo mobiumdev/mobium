@@ -473,33 +473,35 @@ its sound: `expect` is refused there, and `interruptions` is the answer.
 
 ## 12. A test a device cannot run: `needs`
 
-A real iPhone cannot switch between light and dark; a simulator can. A test
-that does so would fail on the phone for a reason that is not the app's.
-`"needs"` names what the test cannot run without:
+Nothing outside a real iPhone can make it ring; an Android emulator can. A
+test that rings one would fail on the phone for a reason that is not the
+app's. `"needs"` names what the test cannot run without:
 
 ```json
-{"name": "the address survives a change to dark mode",
- "needs": ["appearance"],
+{"name": "the address survives a call",
+ "needs": ["interruptions"],
  "steps": [
    {"fill": {"target": "testid=field_name", "text": "Ada Lovelace"}},
-   {"appearance": "dark"},
+   {"call": {"action": "ring"}},
+   {"call": {"action": "hang"}},
    {"wait_for": {"target": "testid=field_name", "condition": "value", "text": "Ada Lovelace"}}
  ]}
 ```
 
 Before the first such test on a project, the runner asks the device's
 session what it lacks. A test that needs any of it is skipped: no step
-runs, no retry, no trace. The report says why, in the device's own words. On a real iPhone 15 Plus:
+runs, no retry, no trace. The report says why, in the device's own words.
+On a real iPhone 15 Plus:
 
 ```
-  skip  [ios · iPhone 15 Plus] checkout.test.json › the address survives a change to dark mode
-        needs appearance: a real iPhone cannot switch light and dark (simctl ui) here — that needs a simulator
+  skip  [ios · iPhone 15 Plus] checkout.test.json › the address survives a call
+        needs interruptions: iOS has no call or message to simulate: a simulator has no telephony, and a real iPhone cannot be made to ring from outside
 0 passed, 1 skipped (0s)
 ```
 
 A skip does not fail the run, nor does `--last-failed` run it again. JUnit
-has it as `<skipped>`, with the reason. On a simulator or an Android device,
-which can switch, the same test runs.
+has it as `<skipped>`, with the reason. On an Android emulator, which can
+ring, the same test runs.
 
 The names are the driver capabilities, as `app_session` start lists them in
 its answer's `lacks`: `appearance`, `interruptions`, `notifications`,

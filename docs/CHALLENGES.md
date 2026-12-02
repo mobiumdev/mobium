@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-450 defects, 355 were found only by running against a real device. Twenty-four
+451 defects, 356 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9617,6 +9617,29 @@ and airplane mode and the phone's Network Link Conditioner are the whole
 phone's, with driving them not built. The remedy adds setting the
 conditioner by hand. A simulator's refusal is unchanged. Measured on the
 phone for a read, a shape and offline.
+
+### 451. A real iPhone's appearance was refused as simulator-only
+
+**Found by:** measuring Xcode 27.1's devicectl on a real iPhone 15 Plus,
+iOS 27.0.1. Mobium refused `appearance` on a phone: "a real iPhone cannot
+switch light and dark (simctl ui) here — that needs a simulator". But
+`devicectl device settings appearance --mode dark` (or `light`) switched the
+phone at once, and the app on screen changed with it: its brightness went
+from 226 to 65 and back. `devicectl device info appearance` reads the style
+back as `userInterfaceStyle`, "light" or "dark".
+
+**Fixed:** on a phone, `appearance` reads the style with `device info
+appearance` and sets it with `device settings appearance --mode`, then reads
+it back until it shows. The phone's appearance is its owner's: the
+session's first change keeps what it found, and the session's end puts it
+back. An older devicectl lacks the command; that is detected once per
+session from its help, and the refusal names Xcode 27.1. A simulator is
+unchanged. Measured on the phone: dark set in 0.63 s, Morpho
+Market's screen went from a mean brightness of 226 to 65, a second set
+answered "already dark", and the session's end put the phone back to
+light. Morpho Market's dark-mode test, skipped there by `needs` before,
+ran and passed (21.3 s). The refusal on an older Xcode is unit-tested
+only: no older Xcode was at hand.
 
 ## Findings that were not defects
 

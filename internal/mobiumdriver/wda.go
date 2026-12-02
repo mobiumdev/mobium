@@ -1161,31 +1161,69 @@ func (w *WDA) ResetPermissions(ctx context.Context, appID string) error {
 	return w.sim.ResetPrivacy(ctx, "all", appID)
 }
 
-// Appearance reports the simulator's interface style.
+// Appearance reports the interface style: simctl on a simulator, devicectl
+// on a phone.
 func (w *WDA) Appearance(ctx context.Context) (string, error) {
-	if err := w.simOnly(CapAppearance); err != nil {
-		return "", err
+	if w.phone != nil {
+		if err := w.phoneCan(ctx, CapAppearance); err != nil {
+			return "", err
+		}
+		return w.phoneAppearance(ctx)
 	}
 	return w.sim.Appearance(ctx)
 }
 
-// SetAppearance switches the simulator between light and dark.
+// SetAppearance switches between light and dark and reads it back.
 //
-// iOS has no "auto": the simulator is one or the other, and asking for a
-// third thing is refused rather than quietly picking one.
+// iOS has no "auto" here: simctl and devicectl set one or the other, and
+// asking for a third thing is refused rather than quietly picking one.
 func (w *WDA) SetAppearance(ctx context.Context, mode string) error {
 	if mode == appearanceAuto {
-		return mobiumerr.New(mobiumerr.Unsupported, "the iOS simulator has no automatic appearance — set %q or %q",
+		return mobiumerr.New(mobiumerr.Unsupported, "iOS has no automatic appearance here — set %q or %q",
 			appearanceLight, appearanceDark)
 	}
 	if mode != appearanceLight && mode != appearanceDark {
 		return mobiumerr.New(mobiumerr.InvalidArgument, "unknown appearance %q (want %q or %q)",
 			mode, appearanceLight, appearanceDark)
 	}
-	if err := w.simOnly(CapAppearance); err != nil {
+	if w.phone == nil {
+		return w.sim.SetAppearance(ctx, mode)
+	}
+	if err := w.phoneCan(ctx, CapAppearance); err != nil {
 		return err
 	}
-	return w.sim.SetAppearance(ctx, mode)
+	if err := w.phone.SetAppearance(ctx, "--mode", mode); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(phoneSettingWait)
+	for {
+		got, err := w.phoneAppearance(ctx)
+		if err == nil && got == mode {
+			return nil
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			if err != nil {
+				return err
+			}
+			return mobiumerr.New(mobiumerr.NotConfirmed, "asked the iPhone for %s and it reports %s", mode, got)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// phoneSettingWait bounds reading back a setting devicectl changed. The
+// change was measured instant; the wait is for a phone under load.
+const phoneSettingWait = 2 * time.Second
+
+func (w *WDA) phoneAppearance(ctx context.Context) (string, error) {
+	a, err := w.phone.Appearance(ctx)
+	if err != nil {
+		return "", err
+	}
+	if a.Style != appearanceLight && a.Style != appearanceDark {
+		return "", mobiumerr.New(mobiumerr.DeviceServer, "devicectl reported the appearance as %q, not light or dark", a.Style)
+	}
+	return a.Style, nil
 }
 
 // ListApps reports installed apps on the simulator.

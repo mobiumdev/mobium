@@ -116,7 +116,6 @@ refused() { # refused <what> <phrase> <mobium args...>
 # The phrase is the reason, not the refusal: until 2026-09-25 these matched
 # "cannot read or change the appearance", which says no more than "no", and
 # the check passed on refusals that gave no reason at all.
-refused appearance "switch light and dark (simctl ui)" appearance
 refused permissions "grant or revoke permissions (simctl privacy)" grant com.apple.Preferences location
 refused clipboard "real iPhone's clipboard" clipboard
 refused call "cannot be made to ring" call
