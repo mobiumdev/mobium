@@ -204,8 +204,6 @@ var simulatorOnly = map[string]string{
 	CapPermissions:   "grant or revoke permissions (simctl privacy)",
 	CapClipboard:     "write the clipboard (simctl pbcopy)",
 	CapClipboardRead: "read the clipboard (simctl pbpaste)",
-	CapGeolocation:   "simulate a location (simctl location)",
-	CapRoutes:        "simulate a route (simctl location)",
 	CapClearData:     "clear an app's data in place (simctl; devicectl cannot delete from an app's container)",
 	// Built on a simulator through Notification Center; a phone's is its
 	// owner's, and reading it there is not built.
@@ -216,7 +214,9 @@ var simulatorOnly = map[string]string{
 // phoneDevicectl is what a phone does only through Xcode 27.1's devicectl:
 // what it is, for a refusal, and the subcommand that does it.
 var phoneDevicectl = map[string]phoneCommand{
-	CapAppearance: {"switch light and dark", []string{"settings", "appearance"}},
+	CapAppearance:  {"switch light and dark", []string{"settings", "appearance"}},
+	CapGeolocation: {"simulate a location", []string{"simulate", "location", "coordinate"}},
+	CapRoutes:      {"simulate a route", []string{"simulate", "location", "route"}},
 }
 
 type phoneCommand struct {

@@ -1429,14 +1429,14 @@ func GetToolSchemas() []Tool {
 				"**The two platforms answer different numbers of questions and this says " +
 				"which.** Android sets through a test provider and reads the position back " +
 				"tagged as injected, so a set can be confirmed — and it works on real " +
-				"hardware, which `adb emu geo fix` does not. iOS sets through simctl and " +
-				"cannot be read at all: `simctl location` has set, clear, run and start and " +
-				"no get, so there the answer confirms the request was accepted and nothing " +
-				"more. Reading a position back is only evidence a set took because the reply " +
+				"hardware, which `adb emu geo fix` does not. iOS sets through simctl, and on " +
+				"a real iPhone through Xcode 27.1's devicectl, and cannot be read at all: " +
+				"neither has a get, so there the answer confirms the request was accepted and " +
+				"nothing more; a phone's is cleared when the session ends. Reading a position back is only evidence a set took because the reply " +
 				"also says the fix was injected: a device holds its last position across " +
 				"boots, so asking for a place it already was would otherwise look identical " +
 				"to success. Pass waypoints or gpx to move along a route instead: the " +
-				"simulator interpolates one itself, while on Android the daemon steps a " +
+				"simulator or iPhone interpolates one itself, while on Android the daemon steps a " +
 				"test provider once a second because the platform has no route command.",
 			InputSchema: map[string]interface{}{
 				"type": "object",

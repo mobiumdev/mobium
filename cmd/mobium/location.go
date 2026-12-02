@@ -30,9 +30,10 @@ func newLocationCmd() *cobra.Command {
 			"The platforms differ and mobium says how. Android sets through a test\n" +
 			"provider, reads the position back, and labels it mock — so a set is\n" +
 			"confirmed, and it works on a real phone as well as an emulator. iOS sets\n" +
-			"through simctl and cannot be read at all: `simctl location` has set,\n" +
-			"clear, run and start, and no get. There the answer says the request was\n" +
-			"accepted and nothing stronger.\n\n" +
+			"through simctl, and on a real iPhone through Xcode 27.1's devicectl, and\n" +
+			"cannot be read at all: neither has a get. There the answer says the\n" +
+			"request was accepted and nothing stronger. A phone's simulated position\n" +
+			"is cleared when the session ends.\n\n" +
 			"Clearing removes the test provider. It does not clear the device's last\n" +
 			"known position, which Android caches — so a read straight afterwards\n" +
 			"still returns the injected fix, and says so.",

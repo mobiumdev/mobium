@@ -14,8 +14,8 @@ import (
 //
 // The two platforms answer different numbers of questions here and the tool
 // says which. Android sets through a test provider and reads the position back
-// tagged as injected; iOS sets through simctl and cannot be read at all, since
-// `simctl location` has set, clear, run and start and no get. That asymmetry
+// tagged as injected; iOS sets through simctl, or devicectl on a phone, and
+// cannot be read at all, since neither has a get. That asymmetry
 // is stated per platform rather than flattened into one pessimistic sentence
 // that would be wrong on Android — the mistake CHALLENGES 50 records.
 func (h *Handlers) location(ctx context.Context, args map[string]interface{}) (*ToolsCallResult, error) {
@@ -47,8 +47,9 @@ func (h *Handlers) locationOn(ctx context.Context, s *session, args map[string]i
 		if !canRead {
 			return nil, mobiumerr.New(mobiumerr.Unsupported,
 				"the %s backend cannot report where the device is — `simctl location` "+
-					"has set, clear, run and start and no get, so on iOS a position can be "+
-					"set but never read back. Pass latitude and longitude to set one",
+					"has set, clear, run and start and no get, and a real iPhone's devicectl "+
+					"none either, so on iOS a position can be set but never read back. Pass "+
+					"latitude and longitude to set one",
 				s.backend)
 		}
 		fix, err := reader.Location(ctx)
@@ -80,10 +81,15 @@ func (h *Handlers) locationOn(ctx context.Context, s *session, args map[string]i
 		if err := ctrl.ClearLocation(ctx); err != nil {
 			return nil, err
 		}
+		s.locationSet = false
 		// Say exactly what was cleared, per platform. The mechanisms differ
 		// and a message naming the wrong one is worse than a vague one: on
 		// Android removing the provider leaves the last-known location behind,
 		// and there is no such cache to warn about on iOS.
+		if !canRead && s.onPhone() {
+			return Result("the simulated position is cleared — a real iPhone went on reporting it "+
+				"until a real fix arrived, about 10 s later", LocationView{Serial: s.dev.Serial}), nil
+		}
 		if !canRead {
 			return Result("the simulated position is cleared", LocationView{Serial: s.dev.Serial}), nil
 		}
@@ -113,6 +119,10 @@ func (h *Handlers) locationOn(ctx context.Context, s *session, args map[string]i
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "longitude %v is outside -180..180", lon)
 	}
 
+	// Kept before the call: a failure may still have moved the phone.
+	if s.onPhone() {
+		s.locationSet = true
+	}
 	if err := ctrl.SetLocation(ctx, lat, lon); err != nil {
 		return nil, err
 	}
@@ -121,9 +131,13 @@ func (h *Handlers) locationOn(ctx context.Context, s *session, args map[string]i
 	if !canRead {
 		// Say which question was answered. The set is real; the state is not
 		// observable, and claiming otherwise would be the shape of defect 27.
-		return Result(fmt.Sprintf("the device was sent to %.6f,%.6f — iOS cannot report "+
+		msg := fmt.Sprintf("the device was sent to %.6f,%.6f — iOS cannot report "+
 			"its position back, so this confirms the request was accepted and not that "+
-			"an app will read it", lat, lon), view), nil
+			"an app will read it", lat, lon)
+		if s.onPhone() {
+			msg += "; the phone's simulated position is cleared when the session ends"
+		}
+		return Result(msg, view), nil
 	}
 	view.Mock, view.Mocking, view.Known = true, true, true
 	return Result(fmt.Sprintf("the device is at %.6f,%.6f, injected and read back", lat, lon),
@@ -178,6 +192,9 @@ func (h *Handlers) startRoute(ctx context.Context, s *session, ctrl mobiumdriver
 	s.stopRoute()
 
 	if runner, ok := mobiumdriver.AsRouteRunner(s.driver); ok {
+		if s.onPhone() {
+			s.locationSet = true
+		}
 		if err := runner.StartRoute(ctx, pts, speed); err != nil {
 			return nil, err
 		}
@@ -195,10 +212,15 @@ func (h *Handlers) startRoute(ctx context.Context, s *session, ctrl mobiumdriver
 			defer cancel()
 			_ = ctrl.ClearLocation(cctx)
 		}
+		who := "the simulator interpolates this itself"
+		if s.onPhone() {
+			who = "the iPhone interpolates this itself, and its simulated position is cleared " +
+				"when the session ends"
+		}
 		return Result(fmt.Sprintf("following %d waypoints at %.0f m/s, about %s — "+
-			"the simulator interpolates this itself. It reports that the waypoints "+
+			"%s. It reports that the waypoints "+
 			"parsed, not that an app sees the device move; read that from inside an app",
-			len(pts), speed, took.Round(time.Second)), view), nil
+			len(pts), speed, took.Round(time.Second), who), view), nil
 	}
 
 	// Background, so the call returns rather than blocking for the length of
@@ -228,6 +250,20 @@ func describeFix(f *device.Fix) string {
 	default:
 		return fmt.Sprintf("the device is at %.6f,%.6f, which it reports on its own",
 			f.Lat, f.Lon)
+	}
+}
+
+// clearPhoneLocation ends a simulated location the session left on a phone.
+// CHALLENGES 454.
+func (s *session) clearPhoneLocation() {
+	if !s.locationSet {
+		return
+	}
+	s.locationSet = false
+	if ctrl, ok := mobiumdriver.AsGeolocation(s.driver); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = ctrl.ClearLocation(ctx) // a device that has gone is a device nothing more can be done to
 	}
 }
 

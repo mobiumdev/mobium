@@ -324,3 +324,36 @@ func TestAPhoneOnAnOlderXcodeTurnsAsBefore(t *testing.T) {
 		t.Errorf("turn through WebDriverAgent: %v", err)
 	}
 }
+
+func TestAPhoneSimulatesLocationThroughDevicectl(t *testing.T) {
+	w, calls, _ := devicectlPhone(t, []string{"simulate location coordinate", "simulate location route"}, "")
+	ctx := context.Background()
+	if !w.HasCapability(CapGeolocation) || !w.HasCapability(CapRoutes) {
+		t.Fatal("a phone with Xcode 27.1's devicectl declined a location")
+	}
+	if err := w.SetLocation(ctx, 51.5074, -0.1278); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.StartRoute(ctx, []device.Point{{Lat: 1, Lon: 2}, {Lat: 3, Lon: 4}}, 5); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.ClearLocation(ctx); err != nil {
+		t.Fatal(err)
+	}
+	c := calls()
+	if len(c) != 3 || c[0] != "devicectl device simulate location coordinate --device 00008120-TEST --latitude=51.5074 --longitude=-0.1278 --json-output -" ||
+		!strings.HasPrefix(c[1], "devicectl device simulate location route --device 00008120-TEST --route-file ") ||
+		c[2] != "devicectl device simulate location clear --device 00008120-TEST --json-output -" {
+		t.Errorf("calls %q", c)
+	}
+
+	old, _, _ := devicectlPhone(t, nil, "")
+	for _, capability := range []string{CapGeolocation, CapRoutes} {
+		if err := Declined(old, capability); err == nil || !strings.Contains(err.Error(), "Xcode 27.1") {
+			t.Errorf("%s on an older Xcode: %v", capability, err)
+		}
+	}
+	if err := old.SetLocation(ctx, 1, 2); mobiumerr.CodeOf(err) != mobiumerr.Unsupported {
+		t.Errorf("the backstop: %v", err)
+	}
+}
