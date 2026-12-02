@@ -118,6 +118,9 @@ type session struct {
 	// appearanceFound is a phone's appearance as the session's first change
 	// found it, put back when the session ends; empty when unchanged.
 	appearanceFound string
+	// locationSet is a phone given a simulated location or route by this
+	// session, cleared when it ends.
+	locationSet bool
 
 	// webCtx is the WebView context this session is switched into, empty for
 	// the native shell; web is its attachment.
@@ -276,6 +279,7 @@ func (s *session) close() {
 	}
 	s.stopRoute()
 	// Before the driver closes: an undo needs the device to reach.
+	s.clearPhoneLocation()
 	s.restoreOrientation()
 	s.restoreAppearance()
 	s.restoreAccessibility()

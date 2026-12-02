@@ -140,3 +140,43 @@ func TestPhoneOrientationArgv(t *testing.T) {
 		t.Errorf("calls %q, want %q", got, want)
 	}
 }
+
+// A negative coordinate goes with "=", or devicectl reads it as an option;
+// a route goes in a file, which is gone afterwards.
+func TestPhoneLocationArgv(t *testing.T) {
+	d, calls := fakeDevicectl(t, `  *"location route"*) set -- $*; cp "$9" "$(dirname "$0")/route.json"; echo '{"info":{"outcome":"success"},"result":{}}' ;;
+`)
+	ctx := context.Background()
+	if err := d.SimulateLocation(ctx, -33.8688, -122.4194); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.ClearLocation(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SimulateRoute(ctx, []Point{{37.7749, -122.4194}, {-33.8688, 151.2093}}, 12.5); err != nil {
+		t.Fatal(err)
+	}
+	got := calls()
+	want := []string{
+		"devicectl device simulate location coordinate --device 00008120-TEST --latitude=-33.8688 --longitude=-122.4194 --json-output -",
+		"devicectl device simulate location clear --device 00008120-TEST --json-output -",
+	}
+	if len(got) != 3 || strings.Join(got[:2], "\n") != strings.Join(want, "\n") {
+		t.Fatalf("calls\n %q\nwant\n %q", got, want)
+	}
+	route := strings.Fields(got[2])
+	if strings.Join(route[:8], " ") != "devicectl device simulate location route --device 00008120-TEST --route-file" {
+		t.Errorf("route call %q", got[2])
+	}
+	if _, err := os.Stat(route[8]); !os.IsNotExist(err) {
+		t.Errorf("the route file was left behind: %v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(d.Path), "route.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const wantRoute = `{"mode":"interval","interval":1,"speed":12.5,"waypoints":[{"latitude":37.7749,"longitude":-122.4194},{"latitude":-33.8688,"longitude":151.2093}]}`
+	if string(b) != wantRoute {
+		t.Errorf("route file\n %s\nwant\n %s", b, wantRoute)
+	}
+}

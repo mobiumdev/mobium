@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-453 defects, 358 were found only by running against a real device. Twenty-four
+454 defects, 359 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9702,6 +9702,34 @@ landscapeLeft, so the next app that turns would open sideways (218). The
 undo now always sends the saved orientation, through WebDriverAgent too.
 Measured: Calculator turned, the home screen in front, the phone still in
 landscapeLeft; the session's end left it in portrait.
+
+### 454. A real iPhone's simulated location and routes were refused as simulator-only
+
+**Found by:** measuring Xcode 27.1's devicectl on a real iPhone 15 Plus,
+iOS 27.0.1. Mobium refused `location` on a phone: "a real iPhone cannot
+simulate a location (simctl location) here". But `devicectl device simulate
+location coordinate --latitude=<lat> --longitude=<lon>` placed the phone,
+and the app on screen received exactly that coordinate. A negative value
+has to be given with `=`, or devicectl reads it as an option. `simulate
+location clear` ended it, though the last simulated fix lingered until a
+real one arrived, about 10 s later. `simulate location route` takes
+waypoints and a speed, and as a `--route-file`.
+
+**Fixed:** on a phone whose devicectl has the commands, `location` sets a
+position with `simulate location coordinate`, both values in the `=` form,
+clears with `simulate location clear`, and hands a route over with
+`simulate location route --route-file`, a position a second, from a file
+deleted afterwards. As on a simulator, nothing reads a position back. A
+simulated position is its owner's whereabouts to the phone's apps: any the
+session set, by a position or a route, is cleared when the session ends, and
+the answers say so. The clear's answer says the fix lingers. An older
+devicectl keeps the refusal, naming Xcode 27.1. A simulator is unchanged.
+Measured on the phone: 37.3349, -122.009 set,
+and MobiumApp read exactly that point; the session's end cleared it, and the
+app then read fixes far from it. A three-point route returned in 0.23 s,
+the app's position moved along it, and the session's end cleared it too.
+The device's own position was compared, never printed. The refusal on an
+older Xcode is unit-tested only.
 
 ## Findings that were not defects
 

@@ -59,9 +59,10 @@ check_lock "$DEV"
 #
 # PHONE is set on a real iPhone. It drives every screen the simulator does,
 # WebViews included — reached through usbmuxd and lockdown rather than a
-# socket on the Mac — and has no simulated location or clipboard: a simulator
-# gets those from simctl and a phone has no equivalent, so those sections
-# assert the refusal instead. A section that is skipped says so where it runs.
+# socket on the Mac. Its simulated location and clipboard need Xcode 27.1's
+# devicectl, and what they would show is its owner's, so those sections do
+# not open the app's screens for them. A section that is skipped says so
+# where it runs.
 PHONE=""
 case "$DEV" in
   [0-9A-Fa-f]*-[0-9A-Fa-f]*-[0-9A-Fa-f]*-[0-9A-Fa-f]*-[0-9A-Fa-f]*)
@@ -307,12 +308,17 @@ $M map | grep -q 'hunter2' && fail "the password was printed in map output"
 echo "    redact         password not in map output                      ok"
 
 if [ -n "$PHONE" ]; then
-  # Simulated location is simctl's, and the Location screen would show the
-  # phone's real position -- which is somebody's whereabouts, not test data.
-  # Not opened; the refusal is asserted instead.
-  $M location --lat 48.8566 --lon 2.3522 2>&1 | grep -qi 'cannot' \
-    || fail "location on a real iPhone did not refuse"
-  echo "    location       SKIPPED on a real iPhone -- setting one refused"
+  # Xcode 27.1's devicectl sets a phone's position (CHALLENGES 454); an older
+  # one is refused. The Location screen is not opened: after a clear it
+  # shows the phone's real position, which is somebody's whereabouts.
+  if $M location --lat 48.8566 --lon 2.3522 >/dev/null 2>&1; then
+    $M location --clear >/dev/null || fail "the phone's simulated location did not clear"
+    echo "    location       set and cleared on a real iPhone; not observed in the app"
+  else
+    $M location --lat 48.8566 --lon 2.3522 2>&1 | grep -q 'Xcode 27.1' \
+      || fail "location on a real iPhone did not refuse with its reason"
+    echo "    location       SKIPPED on a real iPhone -- needs Xcode 27.1's devicectl"
+  fi
 else
 # --- geolocation, observed from inside the app ------------------------------
 # The reason this app has a Location screen. iOS can set a position and cannot
