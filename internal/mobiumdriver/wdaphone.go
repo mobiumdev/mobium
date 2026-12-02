@@ -201,10 +201,8 @@ func (w *WDA) phoneScreenRecord(ctx context.Context) (device.Recording, error) {
 // simulatorOnly is what a real iPhone lacks, and why. Each is done by simctl
 // on a simulator, and devicectl has no counterpart.
 var simulatorOnly = map[string]string{
-	CapPermissions:   "grant or revoke permissions (simctl privacy)",
-	CapClipboard:     "write the clipboard (simctl pbcopy)",
-	CapClipboardRead: "read the clipboard (simctl pbpaste)",
-	CapClearData:     "clear an app's data in place (simctl; devicectl cannot delete from an app's container)",
+	CapPermissions: "grant or revoke permissions (simctl privacy)",
+	CapClearData:   "clear an app's data in place (simctl; devicectl cannot delete from an app's container)",
 	// Built on a simulator through Notification Center; a phone's is its
 	// owner's, and reading it there is not built.
 	CapNotifications: "read or post notifications (simctl push, and a simulator's Notification Center; a phone's " +
@@ -217,6 +215,9 @@ var phoneDevicectl = map[string]phoneCommand{
 	CapAppearance:  {"switch light and dark", []string{"settings", "appearance"}},
 	CapGeolocation: {"simulate a location", []string{"simulate", "location", "coordinate"}},
 	CapRoutes:      {"simulate a route", []string{"simulate", "location", "route"}},
+	CapClipboard:   {"write the clipboard", []string{"pasteboard", "copy"}},
+	// The clipboard is read only when asked to: on a phone it is its owner's.
+	CapClipboardRead: {"read the clipboard", []string{"pasteboard", "paste"}},
 }
 
 type phoneCommand struct {

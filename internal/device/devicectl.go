@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
+	"io"
+	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -171,27 +173,50 @@ func (r *devicectlResult) message() string {
 // exits 1 with an error object; an uninstall of one exits 0 and says
 // "success", which is why UninstallApp checks the app is there first.
 func runDevicectl(ctx context.Context, xcrun string, args ...string) (json.RawMessage, error) {
+	res, _, err := execDevicectl(ctx, xcrun, nil, false, args...)
+	return res, err
+}
+
+// execDevicectl is runDevicectl with in on standard input and, with data, the
+// JSON written to a file so standard output is the command's own: `device
+// pasteboard paste` writes the pasteboard there and refuses `--json-output -`.
+func execDevicectl(ctx context.Context, xcrun string, in io.Reader, data bool, args ...string) (json.RawMessage, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
 
+	jsonOut := "-"
+	if data {
+		f, err := os.CreateTemp("", "mobium-devicectl-*.json")
+		if err != nil {
+			return nil, nil, mobiumerr.New(mobiumerr.Internal, "a file for devicectl's answer: %w", err)
+		}
+		f.Close()
+		defer os.Remove(f.Name())
+		jsonOut = f.Name()
+	}
 	full := append([]string{"devicectl"}, args...)
-	full = append(full, "--json-output", "-")
+	full = append(full, "--json-output", jsonOut)
 	cmd := exec.CommandContext(ctx, xcrun, full...)
 	var stdout, stderr bytes.Buffer
+	cmd.Stdin = in
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	runErr := cmd.Run()
 
 	what := "devicectl " + strings.Join(args, " ")
 	if ctx.Err() == context.DeadlineExceeded {
-		return nil, mobiumerr.New(mobiumerr.Timeout, "%s timed out after %s", what, defaultTimeout)
+		return nil, nil, mobiumerr.New(mobiumerr.Timeout, "%s timed out after %s", what, defaultTimeout)
+	}
+	answer := stdout.Bytes()
+	if data {
+		answer, _ = os.ReadFile(jsonOut)
 	}
 	var res devicectlResult
-	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+	if err := json.Unmarshal(answer, &res); err != nil {
 		if runErr != nil {
-			return nil, fmt.Errorf("%s: %w: %s", what, runErr, lastLine(strings.TrimSpace(stderr.String())))
+			return nil, nil, fmt.Errorf("%s: %w: %s", what, runErr, lastLine(strings.TrimSpace(stderr.String())))
 		}
-		return nil, fmt.Errorf("%s: unreadable output: %w", what, err)
+		return nil, nil, fmt.Errorf("%s: unreadable output: %w", what, err)
 	}
 	if res.Info.Outcome != "success" || runErr != nil {
 		msg := res.message()
@@ -204,9 +229,12 @@ func runDevicectl(ctx context.Context, xcrun string, args ...string) (json.RawMe
 		if res.Error != nil {
 			e = e.WithDetail("devicectl_domain", res.Error.Domain).WithDetail("devicectl_code", res.Error.Code)
 		}
-		return nil, e
+		return nil, nil, e
 	}
-	return res.Result, nil
+	if !data {
+		return res.Result, nil, nil
+	}
+	return res.Result, stdout.Bytes(), nil
 }
 
 // devicectlDevices mirrors the part of `devicectl list devices` read here.

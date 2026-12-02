@@ -19,8 +19,8 @@
 # Needs MobiumApp installed (mobiumdev/mobium-app). Permissions are reset for
 # MobiumApp alone, on a phone too — except a real iPhone, which cannot reset
 # them from outside, so there it needs MOBIUMAPP_BUNDLE (the .app) and
-# reinstalls the app instead. An iPhone's clipboard cannot be seeded, so paste is not
-# checked there.
+# reinstalls the app instead. An iPhone's clipboard is its owner's, and a write
+# cannot be put back, so paste is not checked there.
 set -e
 DEV="$1"
 if [ -z "$DEV" ]; then echo "usage: $0 <serial|udid>" >&2; exit 2; fi
@@ -229,9 +229,9 @@ paste_can_prompt() {
   return 0
 }
 if [ -n "$PHONE" ] && [ "$PLATFORM" = ios ]; then
-  # An iPhone's clipboard cannot be written from outside, so nothing can put
-  # another app's text there for the prompt to be about.
-  printf '    %-18s %s\n' "paste" "NOT CHECKED — an iPhone's clipboard cannot be seeded from outside"
+  # An iPhone's clipboard is its owner's, and what a write replaces is not
+  # put back (CHALLENGES 455), so nothing is put there for the prompt.
+  printf '    %-18s %s\n' "paste" "NOT CHECKED — an iPhone's clipboard is its owner's"
 elif ! $M clipboard "$CLIP" >/dev/null; then
   fail "the clipboard could not be seeded"
 elif [ "$PLATFORM" = ios ] && ! paste_can_prompt; then

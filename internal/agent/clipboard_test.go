@@ -124,3 +124,31 @@ func TestClipboardReadsEmptyWithoutClaimingItCannot(t *testing.T) {
 		t.Errorf("an empty clipboard on a readable platform came back as %+v", v)
 	}
 }
+
+// phoneClipboard is a real iPhone's clipboard through devicectl.
+type phoneClipboard struct{ readWriteClipboard }
+
+func (*phoneClipboard) OnPhone() bool { return true }
+
+// A phone's clipboard is its owner's: a write says it is not put back, and
+// a write that did not take never prints what the owner had. CHALLENGES 455.
+func TestAPhoneClipboardWriteSaysItIsNotPutBack(t *testing.T) {
+	d := &phoneClipboard{readWriteClipboard{text: "the owner's secret"}}
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendWDA}
+	h := NewHandlers()
+	ctx := context.Background()
+	res, err := h.clipboardOn(ctx, s, map[string]interface{}{"text": "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(textOf(res), "is not put back") {
+		t.Errorf("the answer does not say the clipboard is not put back: %q", textOf(res))
+	}
+
+	stuck := &phoneClipboard{readWriteClipboard{text: "the owner's secret", stuck: true}}
+	s = &session{dev: fakeDevice(), driver: stuck, backend: BackendWDA}
+	_, err = h.clipboardOn(ctx, s, map[string]interface{}{"text": "hello"})
+	if err == nil || strings.Contains(err.Error(), "secret") {
+		t.Errorf("a write that did not take: %v", err)
+	}
+}

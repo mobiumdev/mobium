@@ -11,15 +11,21 @@ func (u *UIA2) SetClipboard(ctx context.Context, text string) error {
 	return u.w3c.setClipboard(ctx, text)
 }
 
-// SetClipboard writes the simulator's clipboard.
+// SetClipboard writes the clipboard: simctl on a simulator, devicectl on a
+// phone. A phone's is its owner's, and what it held is not put back: there
+// is no clear, and keeping it would mean reading it.
 func (w *WDA) SetClipboard(ctx context.Context, text string) error {
-	if err := w.simOnly(CapClipboard); err != nil {
-		return err
+	if w.phone != nil {
+		if err := w.phoneCan(ctx, CapClipboard); err != nil {
+			return err
+		}
+		return w.phone.Copy(ctx, text)
 	}
 	return w.sim.SetPasteboard(ctx, text)
 }
 
-// ClipboardText reads the simulator's clipboard.
+// ClipboardText reads the clipboard: simctl on a simulator, devicectl on a
+// phone.
 //
 // UIA2 deliberately has no counterpart: UiAutomator2's get_clipboard returns
 // an empty string on Android 10 and later however full the clipboard is,
@@ -27,8 +33,11 @@ func (w *WDA) SetClipboard(ctx context.Context, text string) error {
 // no activity of its own. Implementing it here would turn "cannot read" into
 // "is empty".
 func (w *WDA) ClipboardText(ctx context.Context) (string, error) {
-	if err := w.simOnly(CapClipboardRead); err != nil {
-		return "", err
+	if w.phone != nil {
+		if err := w.phoneCan(ctx, CapClipboardRead); err != nil {
+			return "", err
+		}
+		return w.phone.Paste(ctx)
 	}
 	return w.sim.Pasteboard(ctx)
 }

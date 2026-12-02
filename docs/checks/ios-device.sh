@@ -117,7 +117,6 @@ refused() { # refused <what> <phrase> <mobium args...>
 # "cannot read or change the appearance", which says no more than "no", and
 # the check passed on refusals that gave no reason at all.
 refused permissions "grant or revoke permissions (simctl privacy)" grant com.apple.Preferences location
-refused clipboard "real iPhone's clipboard" clipboard
 refused call "cannot be made to ring" call
 refused uninstall "is not installed" uninstall com.example.not.installed
 

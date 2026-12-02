@@ -1404,7 +1404,9 @@ func GetToolSchemas() []Tool {
 			Name: "app_clipboard",
 			Description: "Read the device clipboard, or write it by passing text. " +
 				"**The platforms are not symmetric.** iOS reads and writes through " +
-				"simctl, so a write is confirmed by reading it back. Android can only " +
+				"simctl, and on a real iPhone through Xcode 27.1's devicectl, so a write is " +
+				"confirmed by reading it back. A phone's clipboard is its owner's, and what it " +
+				"held before a write is not put back. Android can only " +
 				"write: on Android 10 and later reading the clipboard requires the " +
 				"requesting app to have focus, and the UiAutomator2 server has no " +
 				"activity of its own, so it answers with an empty string however full " +
