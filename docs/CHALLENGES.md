@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-455 defects, 360 were found only by running against a real device. Twenty-four
+456 defects, 361 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9758,6 +9758,28 @@ from its result, no content type or no bytes, and an empty clipboard reads
 as empty. devicectl itself wrote and read with the phone locked; a Mobium
 session needs it unlocked to start. The refusal on an older Xcode is
 unit-tested only.
+
+### 456. A simulator's recording was thrown away when another session started
+
+**Found by:** checking a demo's note that a simulator's recording "lives in
+a WebDriverAgent session, which the test's own replaces". On the iPhone 18
+Pro simulator, iOS 27.0, a recording was started in one Mobium session and
+`mobium test` ran a test beside it, in a session of its own. The test
+passed; `record stop` then answered that the recording "was lost: the
+device stopped answering — it restarted, or went away". A new session on a
+simulator restarts its WebDriverAgent runner (148), so the recording
+session's next call found its runner gone and replaced the session, and
+closing it discarded the recording. The recording never needed the runner:
+on a simulator it is `simctl io recordVideo`, a process on the Mac, and it
+was still recording. On a real iPhone the same test kept the recording.
+
+**Fixed:** a session replaced that way hands a simulator's recording that
+is still running to the session replacing it, as a trace is handed over
+(212); a stopped one, and a phone's or an Android device's, is discarded as
+before, and stopping the daemon discards one never taken up. Measured on
+the simulator: the same test between start and stop, and the recording was
+saved, 747 frames over 32.2 s, showing the runner's restart and the whole
+test. The binary before lost it.
 
 ## Findings that were not defects
 

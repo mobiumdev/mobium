@@ -549,6 +549,12 @@ func (h *Handlers) closeSessions() {
 		s.close()
 		delete(h.sessions, serial)
 	}
+	for serial, r := range h.heldRecordings {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		r.Discard(ctx)
+		cancel()
+		delete(h.heldRecordings, serial)
+	}
 }
 
 // iosSessionFor resolves an iOS simulator or a real iPhone and its
@@ -766,22 +772,34 @@ func uiAutomationHeld(ctx context.Context, adb *device.ADB, serial string, cause
 // the caller's, not the session's: on a Fire TV whose Wi-Fi link dropped
 // mid-recording, the trace went with the session and the stop that
 // followed found none (CHALLENGES 212).
+//
+// A simulator's recording is kept too while simctl still records: another
+// session on the same simulator restarts WebDriverAgent, and this one's
+// recording, which never needed it, was thrown away (CHALLENGES 456).
 func (h *Handlers) retire(key string, s *session, why string) {
 	if s.trace != nil {
 		h.heldTraces[key] = s.trace
 		s.trace = nil
+	}
+	if r, ok := s.recording.(interface{ Running() bool }); ok && r.Running() {
+		h.heldRecordings[key] = s.recording
+		s.recording = nil
 	}
 	s.closeWhy = why
 	s.close()
 	delete(h.sessions, key)
 }
 
-// adopt caches a new session, and carries on a trace a retired session on
-// the same device was recording.
+// adopt caches a new session, and carries on a trace or a simulator's
+// recording a retired session on the same device left.
 func (h *Handlers) adopt(key string, s *session) {
 	if t, ok := h.heldTraces[key]; ok {
 		s.trace = t
 		delete(h.heldTraces, key)
+	}
+	if r, ok := h.heldRecordings[key]; ok {
+		s.recording = r
+		delete(h.heldRecordings, key)
 	}
 	h.sessions[key] = s
 }

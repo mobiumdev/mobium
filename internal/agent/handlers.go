@@ -81,6 +81,9 @@ type Handlers struct {
 	// TV whose Wi-Fi link dropped mid-recording had its session replaced,
 	// and the trace went with it — the stop that followed found none.
 	heldTraces map[string]*sessionTrace
+	// heldRecordings are a simulator's recordings whose session was replaced,
+	// by serial, still recording, until a session opens there again.
+	heldRecordings map[string]device.Recording
 
 	// policy is what whoever started Mobium allows (policy.go): read-only,
 	// an app list. Every dispatch is held to it.
@@ -147,6 +150,7 @@ func NewHandlers() *Handlers {
 		lastMaps:       map[string]*lastMap{},
 		sessions:       map[string]*session{},
 		heldTraces:     map[string]*sessionTrace{},
+		heldRecordings: map[string]device.Recording{},
 		dialogRules:    map[string][]dialogRule{},
 		netBaseline:    map[string]networkBaseline{},
 		backend:        DefaultBackend,
@@ -195,7 +199,7 @@ func (h *Handlers) SetCallParent(ctx context.Context) {
 func (h *Handlers) Recording() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.heldTraces) > 0 {
+	if len(h.heldTraces) > 0 || len(h.heldRecordings) > 0 {
 		return true
 	}
 	for _, s := range h.sessions {
