@@ -92,29 +92,35 @@ func androidShape(ctx context.Context, adb *device.ADB, latencyMs, downloadKbps,
 	return adb.Shape(ctx, latencyMs, downloadKbps, uploadKbps)
 }
 
-// NetworkConditions is refused: iOS has no outside control of the network —
-// simctl has no network command,
-// and the only Apple tool, the Network Link Conditioner, is a system-wide
-// preference pane that would throttle the test runner with the app.
+// NetworkConditions is refused on iOS; noNetwork says why for the device.
 func (w *WDA) NetworkConditions(context.Context) (device.NetworkConditions, error) {
-	return device.NetworkConditions{}, iosNoNetwork()
+	return device.NetworkConditions{}, w.noNetwork()
 }
 
 // SetOffline is refused on iOS; see NetworkConditions.
-func (w *WDA) SetOffline(context.Context, bool) error { return iosNoNetwork() }
+func (w *WDA) SetOffline(context.Context, bool) error { return w.noNetwork() }
 
 // Shape is refused on iOS; see NetworkConditions.
 func (w *WDA) Shape(context.Context, int, int, int) (device.NetworkConditions, error) {
-	return device.NetworkConditions{}, iosNoNetwork()
+	return device.NetworkConditions{}, w.noNetwork()
 }
 
 // SetProxy is refused on iOS; see NetworkConditions.
-func (w *WDA) SetProxy(context.Context, string) error { return iosNoNetwork() }
+func (w *WDA) SetProxy(context.Context, string) error { return w.noNetwork() }
 
 // ReversePort is refused on iOS; see NetworkConditions.
-func (w *WDA) ReversePort(context.Context, int, bool) (bool, error) { return false, iosNoNetwork() }
+func (w *WDA) ReversePort(context.Context, int, bool) (bool, error) { return false, w.noNetwork() }
 
-func iosNoNetwork() error {
+// noNetwork is the refusal, in the device's own terms: a simulator's
+// network is the Mac's, and a phone's is its own (CHALLENGES 450).
+func (w *WDA) noNetwork() error {
+	if w.phone != nil {
+		return mobiumerr.New(mobiumerr.Unsupported, "a real iPhone's network is not read, shaped or turned off from "+
+			"outside: devicectl has no network command, and the phone's own switches — airplane mode, and the "+
+			"Network Link Conditioner under Settings > Developer — are the whole phone's, and driving them is not "+
+			"built. Network conditions are Android's, on an emulator for latency and bandwidth").
+			WithRemedy("run the flow on Android, or set Settings > Developer > Network Link Conditioner on the phone by hand")
+	}
 	return mobiumerr.New(mobiumerr.Unsupported, "iOS has no outside control of the network: simctl has no network "+
 		"command, and Apple's Network Link Conditioner is a system-wide setting that would slow the test runner "+
 		"along with the app. Network conditions are Android's, on an emulator for latency and bandwidth").
