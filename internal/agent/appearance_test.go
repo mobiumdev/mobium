@@ -1053,3 +1053,38 @@ func TestASessionPutsTheOrientationBack(t *testing.T) {
 		t.Errorf("a read kept %d and undid %d", d.saves, d.undone)
 	}
 }
+
+// phoneTheme is themeDriver on a real iPhone.
+type phoneTheme struct{ themeDriver }
+
+func (*phoneTheme) OnPhone() bool { return true }
+
+// A phone's appearance is its owner's: the session's end puts back what the
+// first change found, and a simulator's is left as the session set it.
+func TestAPhoneAppearanceIsPutBackWhenTheSessionEnds(t *testing.T) {
+	d := &phoneTheme{themeDriver{mode: "light"}}
+	h := NewHandlers()
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendWDA}
+	for _, mode := range []string{"dark", "light", "dark"} {
+		res, err := appearance(h, s, map[string]interface{}{"appearance": mode})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(textOf(res), "put back when the session ends") {
+			t.Errorf("the answer does not say it is put back: %q", textOf(res))
+		}
+	}
+	s.close()
+	if d.mode != "light" {
+		t.Errorf("the phone was left %s", d.mode)
+	}
+
+	sim, sess, _ := withTheme(t, "light")
+	if _, err := appearance(sim, sess, map[string]interface{}{"appearance": "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	sess.close()
+	if got := sess.driver.(*themeDriver).mode; got != "dark" {
+		t.Errorf("a device that is not a phone was changed at the end: %s", got)
+	}
+}

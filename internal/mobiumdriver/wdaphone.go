@@ -202,7 +202,6 @@ func (w *WDA) phoneScreenRecord(ctx context.Context) (device.Recording, error) {
 // on a simulator, and devicectl has no counterpart.
 var simulatorOnly = map[string]string{
 	CapPermissions:   "grant or revoke permissions (simctl privacy)",
-	CapAppearance:    "switch light and dark (simctl ui)",
 	CapClipboard:     "write the clipboard (simctl pbcopy)",
 	CapClipboardRead: "read the clipboard (simctl pbpaste)",
 	CapGeolocation:   "simulate a location (simctl location)",
@@ -212,6 +211,26 @@ var simulatorOnly = map[string]string{
 	// owner's, and reading it there is not built.
 	CapNotifications: "read or post notifications (simctl push, and a simulator's Notification Center; a phone's " +
 		"is its owner's, and reading it is not built)",
+}
+
+// phoneDevicectl is what a phone does only through Xcode 27.1's devicectl:
+// what it is, for a refusal, and the subcommand that does it.
+var phoneDevicectl = map[string]phoneCommand{
+	CapAppearance: {"switch light and dark", []string{"settings", "appearance"}},
+}
+
+type phoneCommand struct {
+	what string
+	sub  []string
+}
+
+// phoneCan refuses on a phone whose devicectl lacks the capability's command.
+func (w *WDA) phoneCan(ctx context.Context, capability string) error {
+	c := phoneDevicectl[capability]
+	if w.phone.Supports(ctx, c.sub...) {
+		return nil
+	}
+	return w.phone.NeedsNewer(c.what, c.sub...)
 }
 
 // phoneRemedies replaces "that needs a simulator" where a phone has a route
@@ -228,6 +247,9 @@ var phoneRemedies = map[string]string{
 func (w *WDA) HasCapability(name string) bool {
 	if w.phone == nil {
 		return true
+	}
+	if _, ok := phoneDevicectl[name]; ok {
+		return w.phoneCan(context.Background(), name) == nil
 	}
 	_, simOnly := simulatorOnly[name]
 	return !simOnly
@@ -250,6 +272,9 @@ func (w *WDA) DeclineReason(capability string) error {
 	}
 	if w.phone == nil {
 		return nil
+	}
+	if _, ok := phoneDevicectl[capability]; ok {
+		return w.phoneCan(context.Background(), capability)
 	}
 	if _, simOnly := simulatorOnly[capability]; !simOnly {
 		return nil

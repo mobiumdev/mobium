@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -68,6 +69,53 @@ type Devicectl struct {
 	// Phone is the device as it was when it was selected. TunnelIP can
 	// change on reconnect; Refresh reads it again.
 	Phone Phone
+
+	hasMu sync.Mutex
+	has   map[string]bool
+}
+
+// Supports reports whether this Xcode's devicectl has `devicectl device
+// <sub...>`, asked once per Devicectl. An unknown subcommand is not an error:
+// Xcode 27.1's devicectl printed the nearest parent's help for one and exited
+// 0, so the answer is whether the help's USAGE line names the command.
+func (d *Devicectl) Supports(ctx context.Context, sub ...string) bool {
+	key := strings.Join(sub, " ")
+	d.hasMu.Lock()
+	defer d.hasMu.Unlock()
+	if v, ok := d.has[key]; ok {
+		return v
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	args := append(append([]string{"devicectl", "device"}, sub...), "--help")
+	out, _ := exec.CommandContext(ctx, d.Path, args...).Output()
+	v := helpNames(out, "devicectl device "+key)
+	if ctx.Err() == nil {
+		if d.has == nil {
+			d.has = map[string]bool{}
+		}
+		d.has[key] = v
+	}
+	return v
+}
+
+// helpNames reports whether a help text's USAGE line is cmd's own.
+func helpNames(help []byte, cmd string) bool {
+	for _, line := range strings.Split(string(help), "\n") {
+		rest, ok := strings.CutPrefix(strings.TrimSpace(line), "USAGE: "+cmd)
+		if ok && (rest == "" || rest[0] == ' ') {
+			return true
+		}
+	}
+	return false
+}
+
+// NeedsNewer refuses, on a phone, what only Xcode 27.1's devicectl does.
+func (d *Devicectl) NeedsNewer(what string, sub ...string) error {
+	return mobiumerr.New(mobiumerr.Unsupported, "a real iPhone can %s only through Xcode 27.1's devicectl, and "+
+		"the one here has no `devicectl device %s`", what, strings.Join(sub, " ")).
+		WithRemedy("install Xcode 27.1 or later, select it with `sudo xcode-select -s /Applications/Xcode.app`, " +
+			"and run `mobium daemon stop` so the next session asks again — or use a simulator")
 }
 
 // FindDevicectl checks that xcrun can run devicectl. It ships with Xcode 15

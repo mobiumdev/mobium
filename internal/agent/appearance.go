@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"strings"
+	"time"
 
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 )
@@ -66,6 +67,11 @@ func (h *Handlers) appearanceOn(ctx context.Context, s *session, args map[string
 		return Result(fmt.Sprintf("already %s", want),
 			AppearanceView{Appearance: want, Device: s.dev.Serial}), nil
 	}
+	// Kept before the change: the driver may have changed something even
+	// when it could not confirm it.
+	if s.onPhone() && s.appearanceFound == "" {
+		s.appearanceFound = before
+	}
 	// The driver confirms the change by reading it back, so reaching here
 	// means the setting really moved rather than the command having said so.
 	if err := ctrl.SetAppearance(ctx, want); err != nil {
@@ -76,8 +82,27 @@ func (h *Handlers) appearanceOn(ctx context.Context, s *session, args map[string
 	// not, and a stale ref is worse than no ref.
 	delete(h.refs, s.dev.Serial)
 
-	return Result(fmt.Sprintf("%s (was %s)", want, before),
-		AppearanceView{Appearance: want, Previous: before, Device: s.dev.Serial}), nil
+	msg := fmt.Sprintf("%s (was %s)", want, before)
+	if s.appearanceFound != "" {
+		msg += " — the phone's own setting, put back when the session ends"
+	}
+	return Result(msg, AppearanceView{Appearance: want, Previous: before, Device: s.dev.Serial}), nil
+}
+
+// restoreAppearance puts a phone's appearance back as the session found it.
+// CHALLENGES 451.
+func (s *session) restoreAppearance() {
+	if s.appearanceFound == "" {
+		return
+	}
+	if ctrl, ok := mobiumdriver.AsAppearance(s.driver); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if now, err := ctrl.Appearance(ctx); err != nil || now != s.appearanceFound {
+			_ = ctrl.SetAppearance(ctx, s.appearanceFound) // a device that has gone is a device nothing more can be done to
+		}
+	}
+	s.appearanceFound = ""
 }
 
 // AppearanceView is the result of app_appearance.

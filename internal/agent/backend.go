@@ -115,6 +115,9 @@ type session struct {
 	// orientUndo puts the orientation back as the session found it, lock and
 	// all, when it ends; set by the session's first app_orientation change.
 	orientUndo func(context.Context) error
+	// appearanceFound is a phone's appearance as the session's first change
+	// found it, put back when the session ends; empty when unchanged.
+	appearanceFound string
 
 	// webCtx is the WebView context this session is switched into, empty for
 	// the native shell; web is its attachment.
@@ -274,6 +277,7 @@ func (s *session) close() {
 	s.stopRoute()
 	// Before the driver closes: an undo needs the device to reach.
 	s.restoreOrientation()
+	s.restoreAppearance()
 	s.restoreAccessibility()
 	s.closeWeb()
 	if s.insp != nil {
@@ -283,6 +287,13 @@ func (s *session) close() {
 	if starter, ok := mobiumdriver.AsStarter(s.driver); ok {
 		starter.Close()
 	}
+}
+
+// onPhone reports whether the session drives a real iPhone, whose
+// device-wide changes are put back when the session ends.
+func (s *session) onPhone() bool {
+	p, ok := s.driver.(interface{ OnPhone() bool })
+	return ok && p.OnPhone()
 }
 
 // healthy reports whether the cached driver can still be used. A backend that
