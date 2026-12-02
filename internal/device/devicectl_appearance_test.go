@@ -2,6 +2,7 @@ package device
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,3 +91,41 @@ func TestPhoneAppearanceArgvAndParse(t *testing.T) {
 		t.Errorf("calls\n %q\nwant\n %q", got, want)
 	}
 }
+
+// The keys `device info appearance` returned on the iPhone 15 Plus, with the
+// switches as `reduceMotion.enabled`. increaseContrast and textSize are given
+// in each shape they might take, since theirs was not recorded.
+func TestParsePhoneAppearanceSettings(t *testing.T) {
+	const base = `"userInterfaceStyle":"light","reduceMotion":{"enabled":true},"reduceTransparency":{"enabled":false},` +
+		`"showBorders":{"enabled":false},"colorFilter":{"enabled":false},"largerAccessibilitySizesEnabled":false,` +
+		`"lookAndFeel":"clear","liquidGlassOpacity":0.5,"supportedLooksAndFeels":["clear","tinted"],"deviceIdentifier":"X"`
+	cases := []struct {
+		contrast, size string
+		wantOn         *bool
+		wantSize       string
+	}{
+		{`true`, `"large"`, ptr(true), "large"},
+		{`{"enabled":false}`, `"accessibility-medium"`, ptr(false), "accessibility-medium"},
+		{`"on"`, `"UICTContentSizeCategoryAccessibilityXL"`, ptr(true), "accessibility-extra-large"},
+		{`"disabled"`, `"xxl"`, ptr(false), "extra-extra-large"},
+		{`{"level":2}`, `{"category":"large"}`, nil, ""},
+	}
+	for _, c := range cases {
+		a, err := parsePhoneAppearance(json.RawMessage(`{` + base + `,"increaseContrast":` + c.contrast + `,"textSize":` + c.size + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Style != "light" || a.ReduceMotion == nil || !*a.ReduceMotion || a.ReduceTransparency == nil ||
+			*a.ReduceTransparency || a.LargerSizes == nil || *a.LargerSizes {
+			t.Errorf("%s: switches read %+v", c.contrast, a)
+		}
+		if (a.IncreaseContrast == nil) != (c.wantOn == nil) || a.IncreaseContrast != nil && *a.IncreaseContrast != *c.wantOn {
+			t.Errorf("increaseContrast %s read %v", c.contrast, a.IncreaseContrast)
+		}
+		if a.TextSize != c.wantSize {
+			t.Errorf("textSize %s read %q, want %q", c.size, a.TextSize, c.wantSize)
+		}
+	}
+}
+
+func ptr(b bool) *bool { return &b }

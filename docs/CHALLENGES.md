@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-451 defects, 356 were found only by running against a real device. Twenty-four
+452 defects, 357 were found only by running against a real device. Twenty-four
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
@@ -9640,6 +9640,34 @@ answered "already dark", and the session's end put the phone back to
 light. Morpho Market's dark-mode test, skipped there by `needs` before,
 ran and passed (21.3 s). The refusal on an older Xcode is unit-tested
 only: no older Xcode was at hand.
+
+### 452. A real iPhone's accessibility settings went through Settings where devicectl sets them
+
+**Found by:** measuring Xcode 27.1's devicectl on a real iPhone 15 Plus,
+iOS 27.0.1. Mobium changed a phone's accessibility settings by driving the
+Settings app, about ten seconds a change, with the undo that once ran out of
+time (160). `devicectl device settings appearance --reduce-motion on` did
+the same at once, and MobiumApp honored it at once: its Motion Demo went
+from 3.2 s to 0.97 s. The same command takes `--increase-contrast`,
+`--reduce-transparency`, `--text-size` and `--larger-accessibility-sizes`,
+and `device info appearance` reads them back. Text size had been refused on
+a phone outright.
+
+**Fixed:** on a phone whose devicectl has the command, reduce_motion,
+increase_contrast, reduce_transparency and text_size are read with `device
+info appearance` and set with `device settings appearance`, each confirmed
+by reading it back. An accessibility text size turns Larger Accessibility
+Sizes on, and its undo puts both back. A switch devicectl reports in a form
+not read falls back to Settings; a text size so reported is refused before
+anything changes. The other switches, and all of them on an older Xcode, go
+through Settings as before. Measured on the phone: reduce_motion on in
+1.2 s and increase_contrast on in 1.4 s, against about 10 s each through
+Settings; MobiumApp honored the first (its Motion Demo's tap 3.2 s → 0.8 s).
+text_size extra-large reached the phone as "Extra Large". The session's end
+put back all eleven settings `info appearance` reports, compared before and
+after. devicectl answers `increaseContrast` as a bool and `textSize` as a
+name, "Large". reduce_transparency on took 2.2 s, read back on, and the
+session's end put it back.
 
 ## Findings that were not defects
 
