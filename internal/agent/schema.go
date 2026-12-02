@@ -1633,7 +1633,9 @@ func GetToolSchemas() []Tool {
 				"activity that locks its own orientation cannot be turned from outside, and " +
 				"that is refused, the request taken back so the next app does not open turned. " +
 				"For the session: when it ends, the orientation — and on Android the rotation " +
-				"lock, which a turn sets — goes back as the session found it.",
+				"lock, which a turn sets — goes back as the session found it. On a real iPhone " +
+				"the turn goes through Xcode 27.1's devicectl. iOS's rotation lock cannot be read: " +
+				"a phone's Rotation Lock refuses a turn as a portrait-only app does, and the refusal names both.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{

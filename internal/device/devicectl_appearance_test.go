@@ -129,3 +129,14 @@ func TestParsePhoneAppearanceSettings(t *testing.T) {
 }
 
 func ptr(b bool) *bool { return &b }
+
+func TestPhoneOrientationArgv(t *testing.T) {
+	d, calls := fakeDevicectl(t, "")
+	if err := d.SetOrientation(context.Background(), "landscapeLeft"); err != nil {
+		t.Fatal(err)
+	}
+	want := "devicectl device orientation set --device 00008120-TEST landscapeLeft --json-output -"
+	if got := calls(); len(got) != 1 || got[0] != want {
+		t.Errorf("calls %q, want %q", got, want)
+	}
+}

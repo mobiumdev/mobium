@@ -1088,3 +1088,17 @@ func TestAPhoneAppearanceIsPutBackWhenTheSessionEnds(t *testing.T) {
 		t.Errorf("a device that is not a phone was changed at the end: %s", got)
 	}
 }
+
+// A phone's rotation lock is not claimed: devicectl reported it off with
+// the lock on, on an iPhone 15 Plus (iOS 27.0.1). CHALLENGES 453.
+func TestAPhoneRotationLockIsNotClaimed(t *testing.T) {
+	h := NewHandlers()
+	s := &session{dev: fakeDevice(), driver: &rotateDriver{mode: "portrait"}, backend: BackendWDA}
+	res, err := callOrientation(h, s, map[string]interface{}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := textOf(res); !strings.Contains(got, "its rotation lock cannot be read") || strings.Contains(got, "rotation lock off") {
+		t.Errorf("answer %q", got)
+	}
+}

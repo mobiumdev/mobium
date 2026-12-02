@@ -45,8 +45,8 @@ func (h *Handlers) orientationOn(ctx context.Context, s *session, args map[strin
 	}
 
 	if want == "" {
-		return Result(describeOrientation(s, before, lockedBefore),
-			OrientationView{Orientation: before, Locked: lockedBefore, Device: s.dev.Serial}), nil
+		msg, locked := describeOrientation(ctx, s, before, lockedBefore)
+		return Result(msg, OrientationView{Orientation: before, Locked: locked, Device: s.dev.Serial}), nil
 	}
 
 	// "auto" is about the lock, not the angle, so it is never a no-op merely
@@ -80,7 +80,7 @@ func (h *Handlers) orientationOn(ctx context.Context, s *session, args map[strin
 	if err != nil {
 		return nil, err
 	}
-	msg := describeOrientation(s, after, locked)
+	msg, locked := describeOrientation(ctx, s, after, locked)
 	if after != before {
 		msg = fmt.Sprintf("%s (was %s)", msg, before)
 	}
@@ -91,16 +91,16 @@ func (h *Handlers) orientationOn(ctx context.Context, s *session, args map[strin
 
 // describeOrientation says both facts, because they are different questions:
 // which way the screen is pointing, and whether it will stay there. On iOS
-// the second cannot be read: nothing outside the device sees its rotation
-// lock, and a turn made here holds until the device is physically turned.
-func describeOrientation(s *session, mode string, locked bool) string {
+// the lock cannot be read: devicectl's answer reported a phone's off with it
+// on (CHALLENGES 453). A turn made here holds until the device is turned.
+func describeOrientation(ctx context.Context, s *session, mode string, locked bool) (string, bool) {
 	if s.backend == BackendWDA {
-		return mode + " (iOS: holds until the device is physically turned; its rotation lock cannot be read)"
+		return mode + " (iOS: holds until the device is physically turned; its rotation lock cannot be read)", locked
 	}
 	if locked {
-		return mode + " (locked)"
+		return mode + " (locked)", locked
 	}
-	return mode + " (following the sensor)"
+	return mode + " (following the sensor)", locked
 }
 
 // OrientationView is the result of app_orientation.
