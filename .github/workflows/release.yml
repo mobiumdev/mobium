@@ -174,7 +174,7 @@ jobs:
           packages-dir: packages/python/
 
   npm:
-    name: Publish the JavaScript client to npm
+    name: Stage the JavaScript client on npm
     needs: build
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -188,36 +188,25 @@ jobs:
           name: packages
           path: packages
 
-      # Trusted publishing needs npm 11.5.1 or later.
+      # npm stage needs npm 12, and npm 12 needs Node 24.15 or later.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - run: npm install -g npm@11.6.2
+      - run: npm install -g npm@12.2.3
 
-      # A trusted publisher is set on a package that exists, so the first
-      # version is published by hand and this skips it. A prerelease goes to
-      # the next tag, never latest.
-      - name: Publish
+      # The trusted publisher may only stage: a version goes live when a
+      # maintainer approves it with 2FA. A prerelease goes to the next tag,
+      # never latest.
+      - name: Stage
         run: |
           v="${GITHUB_REF_NAME#v}"
-          if ! out=$(npm view mobium version 2>&1); then
-            if grep -q E404 <<<"$out"; then
-              echo "::notice::mobium is not on npm yet. Publish its first version by hand."
-              exit 0
-            fi
-            echo "$out"; exit 1
-          fi
-          if [ "$(npm view "mobium@$v" version)" = "$v" ]; then
+          if [ "$(npm view "mobium@$v" version 2>/dev/null)" = "$v" ]; then
             echo "::notice::mobium@$v is already on npm"
             exit 0
           fi
           tag=latest
           case "$v" in *-*) tag=next ;; esac
-          npm publish "packages/npm/mobium-$v.tgz" --tag "$tag"
-          for _ in 1 2 3 4 5 6; do
-            [ "$(npm view "mobium@$v" version)" = "$v" ] && { npm view mobium dist-tags; exit 0; }
-            sleep 10
-          done
-          echo "mobium@$v was published but npm does not list it"; exit 1
+          npm stage publish "packages/npm/mobium-$v.tgz" --tag "$tag"
+          echo "::notice::mobium@$v is staged on npm. Approve it with 2FA on npmjs.com, or: npm stage list mobium, then npm stage approve <stage-id>"

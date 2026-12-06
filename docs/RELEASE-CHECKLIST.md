@@ -327,8 +327,9 @@ supported when those pass, and only then.
 A `v*` tag builds the Python and JavaScript clients, stamped with the tag's
 version, and installs each into an empty project to read the version back
 (`packaging/clients.sh`). The release workflow then publishes the Python
-client to PyPI and the JavaScript client to npm by trusted publishing, so no
-token is stored anywhere. A tag with a pre-release part, `v0.1.0-rc2`, is
+client to PyPI and stages the JavaScript client on npm, both by trusted
+publishing, so no token is stored anywhere. A staged npm version goes live
+only when a maintainer approves it with 2FA. A tag with a pre-release part, `v0.1.0-rc2`, is
 `0.1.0rc2` on PyPI and `0.1.0-rc2` on npm under the `next` dist-tag. pip
 takes a prerelease without `--pre` while no final version exists, and npm
 put its first version on `latest` as well as `next`: a final `0.1.0` moves
@@ -357,8 +358,9 @@ Once, before the first release that publishes them:
       npm publish npm/mobium-<version>.tgz --tag next
 
 - [ ] npm, after that: the package's settings, Trusted Publisher, GitHub
-      Actions: `mobiumdev`, `mobium`, `release.yml`, environment `npm`. Then
-      disallow tokens in its publishing access. A new trusted publisher MUST
+      Actions: `mobiumdev`, `mobium`, `release.yml`, environment `npm`, with
+      neither `npm publish` nor `npm dist-tag` allowed, so it can only stage.
+      Then disallow tokens in its publishing access. A new trusted publisher MUST
       publish within two days or it lapses, so set it just before the next
       tag. Until it is set, the workflow's npm job fails.
 - [ ] GitHub: environments `pypi` and `npm`, each deployable from tags
@@ -368,6 +370,11 @@ Once, before the first release that publishes them:
       gh api -X POST repos/mobiumdev/mobium/environments/npm/deployment-branch-policies -f name='v*' -f type=tag
 
 Each release, after the workflow's `pypi` and `npm` jobs:
+
+- [ ] Approve the staged npm version with 2FA, on npmjs.com or with npm 12:
+      `npm stage list mobium`, then `npm stage approve <stage-id>`. Check
+      what was staged first: `npm stage download <stage-id>` gives the
+      tarball, which MUST match the tag run's `packages` artifact
 
 - [ ] `pip install --pre mobium==<PEP 440 version>` in a clean venv, and
       `npm install mobium@<version>` in an empty folder, each followed by
