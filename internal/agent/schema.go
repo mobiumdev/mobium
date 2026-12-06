@@ -2195,15 +2195,20 @@ func GetToolSchemas() []Tool {
 				"recognized, failed (the prompt gave up) or locked out — and are refused when no prompt or lock screen is " +
 				"asking, rather than sent to nothing. Whether the app signed in is the app's to " +
 				"show: check the screen after. A real phone refuses — nothing outside it can " +
-				"present a finger or a face.",
+				"present a finger or a face — except to an app's gray box: an app built with " +
+				"MOBIUM_GRAYBOX_BIOMETRICS=1 and launched with gray_box signs in through " +
+				"GrayBox.authenticate, and match, nomatch and cancel answer that sign-in in the app " +
+				"(the third nomatch locks out). Such an answer says through: gray box — the phone's " +
+				"own Face ID or fingerprint sensor is never presented anything.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
 					"action": map[string]interface{}{
 						"type": "string",
-						"enum": []string{"status", "enroll", "unenroll", "match", "nomatch"},
+						"enum": []string{"status", "enroll", "unenroll", "match", "nomatch", "cancel"},
 						"description": "status (the default) reads; enroll and unenroll set the " +
-							"enrollment; match and nomatch present a face or finger to the prompt",
+							"enrollment; match and nomatch present a face or finger to the prompt; " +
+							"cancel ends a gray-box sign-in on a phone as its Cancel button would",
 					},
 				}),
 				"additionalProperties": false,

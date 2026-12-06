@@ -1069,7 +1069,10 @@ export class Device {
    * (face or fingerprint), `enrolled`, and for a match or non-match the
    * `outcome` read back: accepted, not recognized, failed (the prompt gave
    * up) or locked out. With no prompt up it rejects rather than sending to
-   * nothing. A real phone refuses.
+   * nothing. A real phone refuses, except to an app's gray box: in a
+   * gray-box launch of a build made with `MOBIUM_GRAYBOX_BIOMETRICS=1`,
+   * `match`, `nomatch` and `cancel` answer the app's `GrayBox.authenticate`,
+   * and `through` is `gray box`.
    */
   async biometric(action = 'status') {
     return (await this.#data('app_biometric', { action })) || {}

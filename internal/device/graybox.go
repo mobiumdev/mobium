@@ -23,6 +23,12 @@ import (
 //	MOBIUM-GRAYBOX still busy=1       the work is still in flight, every
 //	                                  half second while it is
 //	MOBIUM-GRAYBOX away / back        the app left the foreground / returned
+//	MOBIUM-GRAYBOX biometric asking kind=face
+//	                                  a sign-in waits for the test's answer
+//	                                  (GrayBox.authenticate, in a test build
+//	                                  on a real phone)
+//	MOBIUM-GRAYBOX biometric answered success
+//	                                  that sign-in ended, and how
 //
 // Busy is a lease: a count above zero that nothing has restated for
 // grayBoxLease is stale — the app crashed holding it, or was suspended —
@@ -56,6 +62,9 @@ type GrayBox struct {
 	regained time.Time
 	// answers are hook answers by call id, until collected.
 	answers map[string]HookAnswer
+	// bioAsking is the kind of biometric a sign-in is waiting for, while
+	// one is: the app said `biometric asking` and not yet `answered`.
+	bioAsking string
 }
 
 // HookAnswer is what the app said to one hook call: ok with its result as
@@ -104,6 +113,7 @@ func (g *GrayBox) Reset() {
 	defer g.mu.Unlock()
 	g.on, g.busy, g.tags, g.lift, g.said, g.away = false, 0, map[string]int{}, time.Time{}, time.Time{}, false
 	g.answers = map[string]HookAnswer{}
+	g.bioAsking = ""
 	g.notify()
 }
 
@@ -147,9 +157,22 @@ func (g *GrayBox) Feed(msg string, at time.Time) {
 			g.answers = map[string]HookAnswer{}
 		}
 		g.answers[strings.TrimPrefix(fields[1], "id=")] = HookAnswer{OK: ok, Payload: strings.TrimSpace(payload)}
+	case fields[0] == "biometric" && len(fields) >= 2:
+		switch fields[1] {
+		case "asking":
+			g.bioAsking = "unknown"
+			for _, f := range fields[2:] {
+				if k, ok := strings.CutPrefix(f, "kind="); ok && k != "" {
+					g.bioAsking = k
+				}
+			}
+		case "answered":
+			g.bioAsking = ""
+		}
 	case fields[0] == "on":
 		// A process starting over: whatever the last one held is gone.
 		g.busy, g.tags, g.away = 0, map[string]int{}, false
+		g.bioAsking = ""
 	case fields[0] == "lift":
 		g.lift = at
 	case fields[0] == "away":
@@ -217,6 +240,30 @@ func (g *GrayBox) AwaitAnswer(ctx context.Context, id string, limit time.Duratio
 			return HookAnswer{}, mobiumerr.New(mobiumerr.Timeout, "the app did not answer within %s", limit)
 		case <-ctx.Done():
 			return HookAnswer{}, ctx.Err()
+		}
+	}
+}
+
+// AwaitBiometricAsking waits up to limit for the app to say a sign-in is
+// waiting for a biometric, and returns the kind it asks for. A tap on the
+// app's sign-in reaches its JavaScript a moment after the tap returns, so
+// the line may still be on its way.
+func (g *GrayBox) AwaitBiometricAsking(ctx context.Context, limit time.Duration) (string, bool) {
+	deadline := time.NewTimer(limit)
+	defer deadline.Stop()
+	for {
+		g.mu.Lock()
+		kind, ch := g.bioAsking, g.changed
+		g.mu.Unlock()
+		if kind != "" {
+			return kind, true
+		}
+		select {
+		case <-ch:
+		case <-deadline.C:
+			return "", false
+		case <-ctx.Done():
+			return "", false
 		}
 	}
 }

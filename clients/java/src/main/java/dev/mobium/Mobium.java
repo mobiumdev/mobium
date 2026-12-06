@@ -1074,9 +1074,13 @@ public final class Mobium implements AutoCloseable {
      * answer has {@code kind} (face or fingerprint), {@code enrolled}, and
      * for a match or non-match the {@code outcome} read back: accepted, not
      * recognized, failed (the prompt gave up) or locked out. With no prompt
-     * up it throws rather than sending to nothing. A real phone refuses.
+     * up it throws rather than sending to nothing. A real phone refuses,
+     * except to an app's gray box: in a gray-box launch of a build made with
+     * {@code MOBIUM_GRAYBOX_BIOMETRICS=1}, {@code match}, {@code nomatch} and
+     * {@code cancel} answer the app's {@code GrayBox.authenticate}, and
+     * {@code through} is {@code gray box}.
      *
-     * @param action status, enroll, unenroll, match or nomatch
+     * @param action status, enroll, unenroll, match, nomatch or cancel
      * @return what was found or done
      */
     public Map<String, Object> biometric(String action) {

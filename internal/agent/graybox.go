@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
@@ -184,41 +185,8 @@ func (h *Handlers) hook(ctx context.Context, args map[string]interface{}) (*Tool
 		limit = time.Duration(ms) * time.Millisecond
 	}
 
-	gb, ok := mobiumdriver.AsGrayBoxer(s.driver)
-	if !ok {
-		return nil, cannot(s, mobiumdriver.CapGrayBox, "call an app's hooks")
-	}
-	g := gb.GrayBox()
-	if g == nil || !g.On() {
-		return nil, mobiumerr.New(mobiumerr.DeviceNotReady, "the app is not listening for hooks: it was not launched "+
-			"with the gray box on, or has not answered it — launch it with gray_box first").
-			WithRemedy("app_launch with gray_box")
-	}
-	mb, ok := mobiumdriver.AsMailboxer(s.driver)
-	if !ok {
-		return nil, cannot(s, mobiumdriver.CapGrayBox, "call an app's hooks")
-	}
-	// A hook goes in when the app is idle, as an action does: what it sets
-	// up should not race what the app is still doing.
-	if err := h.awaitAppIdle(ctx, s, "hook "+name); err != nil {
-		return nil, err
-	}
-
-	id := strconv.FormatInt(time.Now().UnixNano(), 36)
-	call, err := asciiJSON(map[string]interface{}{"i": id, "h": name, "a": nonNilStrings(hookArgs)})
+	answer, err := h.callHook(ctx, s, name, hookArgs, limit)
 	if err != nil {
-		return nil, err
-	}
-	if err := mb.WriteMailbox(ctx, call); err != nil {
-		return nil, err
-	}
-	answer, err := g.AwaitAnswer(ctx, id, limit)
-	if err != nil {
-		if mobiumerr.CodeOf(err) == mobiumerr.Timeout {
-			return nil, mobiumerr.New(mobiumerr.Timeout, "the app did not answer hook %s within %s — the call was "+
-				"written; the app's handler may still be running, or it never reached the app", name, limit).
-				WithDetail("hook", name)
-		}
 		return nil, err
 	}
 	if !answer.OK {
@@ -235,6 +203,47 @@ func (h *Handlers) hook(ctx context.Context, args map[string]interface{}) (*Tool
 	}
 	shown, _ := json.Marshal(result)
 	return Result(fmt.Sprintf("hook %s answered: %s", name, shown), HookView{Hook: name, Result: result}), nil
+}
+
+// callHook writes one call into the gray-box app's mailbox and waits for
+// its answer, once the app is idle.
+func (h *Handlers) callHook(ctx context.Context, s *session, name string, hookArgs []string,
+	limit time.Duration) (device.HookAnswer, error) {
+	gb, ok := mobiumdriver.AsGrayBoxer(s.driver)
+	if !ok {
+		return device.HookAnswer{}, cannot(s, mobiumdriver.CapGrayBox, "call an app's hooks")
+	}
+	g := gb.GrayBox()
+	if g == nil || !g.On() {
+		return device.HookAnswer{}, mobiumerr.New(mobiumerr.DeviceNotReady, "the app is not listening for hooks: "+
+			"it was not launched with the gray box on, or has not answered it — launch it with gray_box first").
+			WithRemedy("app_launch with gray_box")
+	}
+	mb, ok := mobiumdriver.AsMailboxer(s.driver)
+	if !ok {
+		return device.HookAnswer{}, cannot(s, mobiumdriver.CapGrayBox, "call an app's hooks")
+	}
+	// A hook goes in when the app is idle, as an action does: what it sets
+	// up should not race what the app is still doing.
+	if err := h.awaitAppIdle(ctx, s, "hook "+name); err != nil {
+		return device.HookAnswer{}, err
+	}
+
+	id := strconv.FormatInt(time.Now().UnixNano(), 36)
+	call, err := asciiJSON(map[string]interface{}{"i": id, "h": name, "a": nonNilStrings(hookArgs)})
+	if err != nil {
+		return device.HookAnswer{}, err
+	}
+	if err := mb.WriteMailbox(ctx, call); err != nil {
+		return device.HookAnswer{}, err
+	}
+	answer, err := g.AwaitAnswer(ctx, id, limit)
+	if err != nil && mobiumerr.CodeOf(err) == mobiumerr.Timeout {
+		return device.HookAnswer{}, mobiumerr.New(mobiumerr.Timeout, "the app did not answer hook %s within %s — "+
+			"the call was written; the app's handler may still be running, or it never reached the app", name, limit).
+			WithDetail("hook", name)
+	}
+	return answer, err
 }
 
 func nonNilStrings(a []string) []string {
