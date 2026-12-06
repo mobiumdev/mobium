@@ -265,3 +265,56 @@ func TestADialogArrivingWhileATapSettlesIsAnsweredByRule(t *testing.T) {
 		t.Errorf("with no rule: %v, tapped %v", err, d.tapped)
 	}
 }
+
+// dialogThenPage shows a dialog until something is tapped, then the app.
+type dialogThenPage struct {
+	alertDriver
+	dialog, page *uitree.Tree
+}
+
+func (d *dialogThenPage) Snapshot(ctx context.Context) (*uitree.Tree, error) {
+	if len(d.tapped) == 0 {
+		return d.dialog, nil
+	}
+	return d.page, nil
+}
+
+// A tap into a page under a dialog answers a rule for it, as a native tap
+// does. CHALLENGES 475.
+func TestADialogOverAPageIsAnsweredByRule(t *testing.T) {
+	dialog, err := uitree.ParseAndroid([]byte(`<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation="0" width="1080" height="2400">` +
+		`<node index="0" package="org.wikipedia" class="android.widget.FrameLayout" bounds="[60,600][1020,1800]">` +
+		`<node index="0" package="org.wikipedia" text="The internet is changing." resource-id="android:id/alertTitle" class="android.widget.TextView" bounds="[100,650][980,720]" />` +
+		`<node index="1" package="org.wikipedia" text="Close" resource-id="android:id/button2" class="android.widget.Button" clickable="true" enabled="true" bounds="[100,1680][400,1760]" />` +
+		`</node></hierarchy>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := uitree.ParseAndroid([]byte(`<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation="0" width="1080" height="2400">` +
+		`<node index="0" package="org.wikipedia" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]" /></hierarchy>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh := func() (*Handlers, *session, *dialogThenPage) {
+		d := &dialogThenPage{dialog: dialog, page: page}
+		s := &session{dev: fakeDevice(), driver: d, backend: BackendUIA2,
+			webApp: "org.wikipedia", webCtx: "WEBVIEW_org.wikipedia"}
+		return NewHandlers(), s, d
+	}
+
+	h, s, d := fresh()
+	h.dialogsOn(s, map[string]interface{}{"when": "The internet is changing", "press": "Close"})
+	_, err = h.webFrame(context.Background(), s)
+	if len(d.tapped) != 1 || d.tapped[0] != "250,1720" {
+		t.Errorf("tapped %v, want Close", d.tapped)
+	}
+	if dialogInTheWay(err) {
+		t.Errorf("the dialog still stands in the way: %v", err)
+	}
+
+	h, s, d = fresh()
+	_, err = h.webFrame(context.Background(), s)
+	if !dialogInTheWay(err) || len(d.tapped) != 0 {
+		t.Errorf("with no rule: %v, tapped %v", err, d.tapped)
+	}
+}

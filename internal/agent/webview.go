@@ -229,6 +229,18 @@ func (h *Handlers) switchContext(ctx context.Context, args map[string]interface{
 // app's, so a point computed from it lands on whatever is there. CHALLENGES 144.
 func (h *Handlers) webFrame(ctx context.Context, s *session) (*webview.Frame, error) {
 	frame, kb, err := h.webFrameIn(ctx, s)
+	// A dialog over the page is answered by a declared rule, as one over a
+	// native target is (CHALLENGES 475).
+	for i := 0; i < maxDialogsPerCall && dialogInTheWay(err); i++ {
+		handled, herr := h.answerByRule(ctx, s)
+		if herr != nil {
+			return nil, herr
+		}
+		if !handled {
+			break
+		}
+		frame, kb, err = h.webFrameIn(ctx, s)
+	}
 	if err == nil && kb != nil {
 		frame.Covered = kb.Bounds
 	}
