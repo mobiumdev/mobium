@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-477 defects, 370 were found only by running against a real device. Thirty-five
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475 and 476 — were met while
+478 defects, 370 were found only by running against a real device. Thirty-six
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476 and 478 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -10096,6 +10096,19 @@ drops that error, listed no iPhone at all.
 as the key of its object; the fixture carries the measured object. Only a
 status other than "enabled" says Developer Mode is off; none says nothing.
 Measured on the iPhone 15 Plus: listed as connected, and driven.
+
+### 478. `mobium devices` took a phone list that failed for no phones
+
+**Found by:** a first fix for 477 on the iPhone 15 Plus. It read a field
+of the wrong type, and devicectl's whole device list then failed to
+parse. `mobium devices` listed every simulator and no iPhone, and said
+nothing: it dropped any error from the phone list, meaning to drop only
+a missing devicectl.
+
+**Fixed:** a missing devicectl still lists no phones, quietly. Any other
+failure is a note under the list: "iPhones could not be listed", and why.
+The parse error carries a code. A unit test with a stand-in xcrun fails
+without the change. On this Mac the iPhone is listed, with no note.
 
 ## Findings that were not defects
 

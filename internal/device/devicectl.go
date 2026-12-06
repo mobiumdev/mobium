@@ -360,7 +360,7 @@ func or(a, b string) string {
 func parsePhones(raw json.RawMessage) ([]Phone, error) {
 	var list devicectlDevices
 	if err := json.Unmarshal(raw, &list); err != nil {
-		return nil, fmt.Errorf("parse devicectl device list: %w", err)
+		return nil, mobiumerr.New(mobiumerr.DeviceServer, "parse devicectl device list: %w", err)
 	}
 	var out []Phone
 	for _, d := range list.Devices {

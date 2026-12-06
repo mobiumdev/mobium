@@ -637,8 +637,12 @@ func (h *Handlers) devices(ctx context.Context) (*ToolsCallResult, error) {
 	}
 
 	// A Mac without devicectl simply lists no phones; the simulators above
-	// already said whether Xcode is there at all.
-	phones, _ := device.Phones(ctx)
+	// already said whether Xcode is there at all. Any other failure is
+	// said: a list that did not parse showed no iPhone (CHALLENGES 478).
+	phones, err := device.Phones(ctx)
+	if err != nil && mobiumerr.CodeOf(err) != mobiumerr.ToolchainMissing {
+		notes = append(notes, "iPhones could not be listed: "+err.Error())
+	}
 	for _, p := range phones {
 		state := "connected"
 		if !p.Connected() {
