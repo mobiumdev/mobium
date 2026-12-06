@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-464 defects, 364 were found only by running against a real device. Twenty-eight
+465 defects, 365 were found only by running against a real device. Twenty-eight
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460 and 464 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
@@ -9891,6 +9891,20 @@ simulator with a hardware keyboard never shows the pad.
 **Fixed:** when the keyboard is still up, the check taps the screen's
 heading, which is no control; MobiumApp's screen lets such a tap dismiss
 the keyboard. Measured on the phone: `otp.sh` passes.
+
+### 465. A trace on a real iPhone recorded its home screen, or nothing
+
+**Found by:** the release sweep. `trace.sh` failed on a real iPhone: the
+call after `terminate` had no snapshot. With the home screen in front, a
+screenshot took 18.5 s, against 1.1 s inside MobiumApp, and the trace gives
+a capture 10 s. 425 made a phone's screenshot read the screen to blank its
+notifications, and a read of the home screen is slow (270). When it fitted,
+the frame was of the owner's home screen.
+
+**Fixed:** on a real iPhone, a call that leaves SpringBoard in front keeps
+no frame, and its after event says why. SpringBoard is found by a read
+without visibility, which is fast. Measured: `trace.sh` passes on the
+phone, 9 calls and 8 frames; on the iOS 26.5 simulator, 9 and 9.
 
 ## Findings that were not defects
 

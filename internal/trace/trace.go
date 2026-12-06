@@ -109,6 +109,18 @@ func (r *Recorder) After(id string, err error, result string) {
 	r.events = append(r.events, ev)
 }
 
+// LeftOut marks call id as having no frame, saying why.
+func (r *Recorder) LeftOut(id, why string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for i := len(r.events) - 1; i >= 0; i-- {
+		if r.events[i]["type"] == "after" && r.events[i]["callId"] == id {
+			r.events[i]["mobiumNoSnapshot"] = why
+			break
+		}
+	}
+}
+
 // Frame keeps the screen after call id: a screencast frame for the film
 // strip, and a frame snapshot of the screenshot with the map drawn over it,
 // linked from the call's after event. jpeg is the screenshot, w by h pixels.
