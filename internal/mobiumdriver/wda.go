@@ -513,6 +513,31 @@ const setTextAttempts = 3
 // 60.
 var typingFrequencies = [setTextAttempts]int{0, 20, 6}
 
+// PhoneHomeScreen is a driver that can tell a real phone's home screen is
+// in front, which a trace does not record.
+type PhoneHomeScreen interface {
+	OnPhoneHomeScreen(ctx context.Context) (bool, error)
+}
+
+// OnPhoneHomeScreen reports a real iPhone with SpringBoard in front: its
+// home screen, lock screen or Notification Center, all its owner's. Read
+// without visibility, which a full read of the home screen spends over six
+// seconds on (CHALLENGES 465). A simulator is never on one.
+func (w *WDA) OnPhoneHomeScreen(ctx context.Context) (bool, error) {
+	if w.phone == nil {
+		return false, nil
+	}
+	xml, err := w.w3c.sourceWithout(ctx, "visible,accessible")
+	if err != nil {
+		return false, err
+	}
+	tree, err := uitree.ParseIOS([]byte(xml))
+	if err != nil {
+		return false, err
+	}
+	return tree.Package() == springboardBundleID, nil
+}
+
 // ForegroundApp says which app is in front from a read of the screen without
 // visible and accessible, which WebDriverAgent otherwise works out for every
 // element: Settings' read took 1.81s with them and 0.22s without, on an

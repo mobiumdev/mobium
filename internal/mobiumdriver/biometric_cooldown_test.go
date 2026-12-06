@@ -98,3 +98,24 @@ func TestATouchTakenButUnansweredNamesThePIN(t *testing.T) {
 		t.Errorf("nothing took it: %v", err)
 	}
 }
+
+// A stranger answered locked out is reported locked out, touched once: the
+// lockout is what a check of the lockout is after, and by the cooldown's end
+// the prompt has gone (CHALLENGES 468).
+func TestAStrangersLockoutIsReported(t *testing.T) {
+	quickSettle(t)
+	s := &coolingSensor{fakeSensor: &fakeSensor{emulator: true}}
+	s.counts.Enrolled = 1
+	ctx := context.Background()
+	state := BiometricState{Kind: device.BiometricFinger, Enrolled: true}
+	if _, err := presentFingerprint(ctx, s, state, s.counts, false); err != nil {
+		t.Fatal(err)
+	}
+	got, err := presentFingerprint(ctx, s, state, s.counts, false)
+	if err != nil || got.Outcome != BioLockedOut {
+		t.Fatalf("the second stranger: %+v, %v", got, err)
+	}
+	if len(s.touched) != 2 {
+		t.Errorf("touches %v, want one per stranger", s.touched)
+	}
+}

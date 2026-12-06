@@ -35,9 +35,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-PROJECTS=1
-[ -n "$MOBIUM_IOS_DEVICE" ] && PROJECTS=2
-(cd "$ROOT/tests" && exec "$ROOT/bin/mobium" test --ui --output "$OUT/report" > "$OUT/ui.log" 2>&1) &
+# Without MOBIUM_IOS_DEVICE the ios project is refused, so it is left out
+# (CHALLENGES 470).
+PROJECTS=1; ONLY="--project android"
+[ -n "$MOBIUM_IOS_DEVICE" ] && PROJECTS=2 && ONLY=""
+(cd "$ROOT/tests" && exec "$ROOT/bin/mobium" test --ui $ONLY --output "$OUT/report" > "$OUT/ui.log" 2>&1) &
 PID=$!
 for _ in $(seq 1 50); do
   URL=$(grep -o 'http://[^ ]*' "$OUT/ui.log" 2>/dev/null | head -1)
@@ -68,6 +70,12 @@ click_run() {
     r.querySelector('button.run').click(); return 'ok'; })()" >/dev/null
 }
 click_run
+# The summary says the run started a moment after the click; read before,
+# the run looked over (CHALLENGES 470).
+for _ in $(seq 1 20); do
+  case "$(summary)" in running*) break ;; esac
+  sleep 0.5
+done
 # A step on the page while the run is still going: the live view, not the
 # report. The first step waits for each project's driver to start.
 live=0

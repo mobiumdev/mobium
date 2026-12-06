@@ -20,7 +20,8 @@
 # Only "What time is it" is asked: nothing with side effects, nothing read out
 # of the phone's own data. Siri is asked through WebDriverAgent's
 # /wda/siri/activate, which takes typed text, not speech. A simulator is
-# refused: Siri there was never measured.
+# refused: Siri there was never measured. The phone is somebody's, and Siri
+# answers on their account: only with ALLOW_PHONE=1.
 set -e
 DEV="$1"
 if [ -z "$DEV" ]; then echo "usage: $0 <iphone-udid>" >&2; exit 2; fi
@@ -31,6 +32,7 @@ case "$DEV" in
   ????????-????????????????) ;;
   *) echo "$(basename "$0") is for a real iPhone: Siri on a simulator has not been measured" >&2; exit 2 ;;
 esac
+[ -n "$ALLOW_PHONE" ] || { echo "$DEV is a phone: Siri answers on its owner's account and may speak. ALLOW_PHONE=1 to go ahead" >&2; exit 2; }
 check_lock "$DEV"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf '    %-10s %-58s ok\n' "$1" "$2"; }

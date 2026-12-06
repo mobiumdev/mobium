@@ -203,9 +203,13 @@ func execDevicectl(ctx context.Context, xcrun string, in io.Reader, data bool, a
 	cmd.Stderr = &stderr
 	runErr := cmd.Run()
 
-	what := "devicectl " + strings.Join(args, " ")
+	what := devicectlWhat(args)
 	if ctx.Err() == context.DeadlineExceeded {
-		return nil, nil, mobiumerr.New(mobiumerr.Timeout, "%s timed out after %s", what, defaultTimeout)
+		// devicectl waits without a word while the phone asks for its
+		// passcode on its own screen (CHALLENGES 474).
+		return nil, nil, mobiumerr.New(mobiumerr.Timeout, "%s timed out after %s", what, defaultTimeout).
+			WithRemedy("look at the iPhone: it may be locked, or asking for its passcode for this Mac — " +
+				"unlock it or enter the passcode, then try again")
 	}
 	answer := stdout.Bytes()
 	if data {
@@ -535,4 +539,18 @@ func parsePhoneApps(raw json.RawMessage, includeSystem bool) ([]InstalledApp, er
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
+}
+
+// devicectlWhat names a devicectl call in an error, without the device's
+// UDID, which identifies the phone (CHALLENGES 474).
+func devicectlWhat(args []string) string {
+	out := []string{"devicectl"}
+	for i := 0; i < len(args); i++ {
+		out = append(out, args[i])
+		if args[i] == "--device" && i+1 < len(args) {
+			out = append(out, "<the iPhone>")
+			i++
+		}
+	}
+	return strings.Join(out, " ")
 }

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/trace"
 	"github.com/mobiumdev/mobium/internal/uitree"
@@ -245,6 +246,17 @@ func (h *Handlers) traceAfter(s *session, t *sessionTrace, id string, settle boo
 	t.rec.After(id, err, result)
 	if !t.screenshots {
 		return
+	}
+	// A phone's home screen is its owner's, and is not recorded (CHALLENGES
+	// 465).
+	if hs, ok := s.driver.(mobiumdriver.PhoneHomeScreen); ok {
+		hctx, hcancel := context.WithTimeout(context.Background(), traceCapture)
+		home, herr := hs.OnPhoneHomeScreen(hctx)
+		hcancel()
+		if herr == nil && home {
+			t.rec.LeftOut(id, "the phone's home screen is not recorded")
+			return
+		}
 	}
 	var settled *uitree.Tree
 	if settle && err == nil {

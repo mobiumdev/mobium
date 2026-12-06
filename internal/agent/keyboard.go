@@ -44,6 +44,15 @@ func (h *Handlers) keyboardOn(ctx context.Context, s *session, args map[string]i
 			"type first, then hide in a second call")
 	}
 	view := KeyboardView{Device: s.dev.Serial}
+	// Asked while it arrives, an iPhone's keyboard read as hidden: "already
+	// hidden", and the next tap was refused under it (CHALLENGES 463).
+	if s.backend == BackendWDA {
+		if t, err := s.driver.Snapshot(ctx); err == nil {
+			if _, err := h.keyboardArrived(ctx, s, t); err != nil {
+				return nil, err
+			}
+		}
+	}
 
 	if hide {
 		up, err := kb.KeyboardShown(ctx)

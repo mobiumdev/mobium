@@ -11,7 +11,7 @@
 # - Its first-launch dialog is a dialog to Mobium, which the platform's alert
 #   endpoint does not know: `alert` reads it and refuses to accept it, a tap on
 #   what it covers is refused naming it, and a rule answers it (177).
-# - A switch row is checked and unchecked by its words, where the state is
+# - A switch row is set and unset by its words, where the state is
 #   the row's and the words are a child, and read back each time (178).
 #
 #   docs/checks/compose-app.sh <serial> [path-to-apk]
@@ -70,7 +70,8 @@ $M alert accept >/dev/null 2>&1; st=$?
 out=$($M tap "label=Settings" 2>&1); st2=$?
 set -e
 [ $st -eq 5 ] || fail "alert accept on an app's own dialog exited $st, want 5 (unsupported)"
-[ $st2 -eq 3 ] && echo "$out" | grep -q '"User guide"' ||
+# element_not_reachable since 384 (CHALLENGES 467).
+[ $st2 -eq 4 ] && echo "$out" | grep -q '"User guide"' ||
   fail "a tap under the dialog was not refused naming it (exit $st2): $(seen "$out")"
 row "dialog" "read, not accepted, and a tap under it refused naming it"
 
@@ -98,12 +99,12 @@ $M tap "text=Look & feel" >/dev/null
 $M wait "text=Dynamic color" >/dev/null
 was=$($M map | grep 'Dynamic color' | grep -o 'checked\|unchecked' | tail -1)
 [ -n "$was" ] || fail "the Dynamic color row reports no state"
-other=checked; verb=check
-if [ "$was" = checked ]; then other=unchecked; verb=uncheck; fi
+other=checked; verb=set
+if [ "$was" = checked ]; then other=unchecked; verb=unset; fi
 $M $verb "text=Dynamic color" | grep -q "is now $other" || fail "$verb by its words did not report it $other"
 $M map | grep 'Dynamic color' | grep -q "(button, $other)" || fail "map does not show it $other"
 $M wait "text=Dynamic color" --for "$other" >/dev/null
-back=check; [ "$was" = unchecked ] && back=uncheck
+back=set; [ "$was" = unchecked ] && back=unset
 $M $back "text=Dynamic color" | grep -q "is now $was" || fail "could not put Dynamic color back to $was"
 set +e
 $M set "text=Display language" >/dev/null 2>&1; st=$?

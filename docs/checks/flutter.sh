@@ -39,11 +39,18 @@ echo "--- $DEV ($PLATFORM)"
 apps=$($M apps 2>&1) || fail "cannot list the apps: $(echo "$apps" | tail -1)"
 echo "$apps" | grep -q "$APP" || fail "$APP is not installed — build and install MobiumApp's flutter/ demo first"
 $M terminate "$APP" >/dev/null 2>&1 || true
-$M launch "$APP" >/dev/null; sleep 2
+$M launch "$APP" >/dev/null
+# Flutter's tree fills in after launch, and on a phone's screen the switch
+# is below the fold, where map does not list it (CHALLENGES 472).
+$M wait "label=Username" --timeout 15s >/dev/null || fail "the form did not appear"
 MAP=$($M map)
-for want in "Username (input" "Settings (button)" "Sign In (button)" "Remember me (" "Notifications (switch, checked)"; do
+for want in "Username (input" "Settings (button)" "Sign In (button)" "Remember me ("; do
   echo "$MAP" | grep -qF "$want" || fail "map lacks \"$want\": $MAP"
 done
+$M scroll-to "label=Notifications" >/dev/null || fail "the Notifications switch was not reached"
+MAP=$($M map)
+echo "$MAP" | grep -qF "Notifications (switch, checked)" || fail "map lacks \"Notifications (switch, checked)\": $MAP"
+$M scroll-to "label=Username" --direction up >/dev/null
 row "map" "fields by label, a tooltip, a checkbox and a switch with state"
 
 out=$($M type "label=Username" lana)

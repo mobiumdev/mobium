@@ -112,6 +112,10 @@ type session struct {
 	driver  mobiumdriver.Driver
 	backend Backend
 
+	// keyboardParked is set once a keyboard stayed below the screen for
+	// all of keyboardArrival: a hardware keyboard's, not one arriving.
+	keyboardParked bool
+
 	// orientUndo puts the orientation back as the session found it, lock and
 	// all, when it ends; set by the session's first app_orientation change.
 	orientUndo func(context.Context) error

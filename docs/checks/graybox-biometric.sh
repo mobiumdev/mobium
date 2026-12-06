@@ -46,7 +46,7 @@ echo "--- $MODE build"
 
 open_demo() {
   $M terminate "$APP" >/dev/null 2>&1 || true
-  out=$($M launch $1 "$APP") || fail "launch: $out"
+  out=$($M launch $1 "$APP" 2>&1) || fail "launch: $out"
   $M scroll-to 'label=Biometrics Demo' >/dev/null 2>&1 || true
   $M tap 'label=Biometrics Demo' >/dev/null
   $M wait testid=bioAnsweredBy >/dev/null

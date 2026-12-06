@@ -75,3 +75,48 @@ func TestATraceIsWhatTheViewersRead(t *testing.T) {
 		t.Errorf("the snapshot lacks the map or the image: %s", snap)
 	}
 }
+
+// A call whose screen is left out has no frame, and its after event says
+// why (CHALLENGES 465).
+func TestALeftOutCallSaysWhy(t *testing.T) {
+	r := New(Options{Name: "home", Device: "phone", Platform: "ios", Version: "test"})
+	id := r.Before("app_terminate", "terminate", nil)
+	r.After(id, nil, "terminated")
+	r.LeftOut(id, "the phone's home screen is not recorded")
+	raw, err := r.Zip()
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range zr.File {
+		if strings.HasPrefix(f.Name, "resources/") {
+			t.Errorf("a left-out call kept %s", f.Name)
+		}
+		if f.Name != "trace.trace" {
+			continue
+		}
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		found := false
+		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+			var ev map[string]interface{}
+			if json.Unmarshal([]byte(line), &ev) != nil || ev["type"] != "after" {
+				continue
+			}
+			found = true
+			if ev["afterSnapshot"] != nil {
+				t.Errorf("a left-out call links a snapshot: %v", ev)
+			}
+			if ev["mobiumNoSnapshot"] != "the phone's home screen is not recorded" {
+				t.Errorf("the after event does not say why: %v", ev)
+			}
+		}
+		if !found {
+			t.Error("no after event")
+		}
+	}
+}

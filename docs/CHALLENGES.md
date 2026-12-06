@@ -7,14 +7,14 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-457 defects, 361 were found only by running against a real device. Twenty-five
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443 and 457 — were met while
+474 defects, 369 were found only by running against a real device. Thirty-three
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472 and 474 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
+design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
-363, 372, 373, 374, 378, 381, 407, 420, 421, 422, 423, 425, 426 and 427 — came from reading code, the compiler, a test, a linter,
+363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427 and 461 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -9794,6 +9794,243 @@ and never reached its own branch for the PIN prompt.
 **Fixed:** the check takes either answer as the lockout, then backs out of
 the PIN prompt as before, and the app hears the cancel. Measured: two runs
 of two passed on the Android 17 emulator.
+
+### 458. Bold Text could not be read on an iOS 27 simulator
+
+**Found by:** the release sweep. `accessibility.sh` failed at `bold_text on`
+on two iOS 27.0 simulators, an iPhone 18 Pro and an iPhone 17: "Could not
+find key 'EnhancedTextLegibilityEnabled' in domain
+'com.apple.Accessibility'". A fresh simulator has never written the key.
+iOS 26.5's `defaults` says such a key "does not exist", which Mobium reads
+as off; iOS 27.0's says "Could not find key", which Mobium passed on as an
+error. The iPhone 17 Pro simulator on iOS 26.5 passed the same check.
+
+**Fixed:** both wordings mean the key was never written, read as off and
+put back by deleting it.
+
+### 459. Two checks captured a real iPhone's Settings
+
+**Found by:** reading `ios-device.sh` after it ran on a real iPhone in the
+release sweep. Its screenshot and its two-second recording were taken of
+Settings, which it had launched just before, and Settings shows the phone
+owner's name at the top. `record.sh` records Settings scrolling on every
+platform. Both files were deleted unopened, but a check must not make them.
+
+**Fixed:** on a real iPhone `ios-device.sh` captures Calculator, and
+`record.sh` records MobiumApp, refusing when it is not installed.
+
+### 460. accessibility.sh tested a phone's refusal with a value nothing accepts
+
+**Found by:** the release sweep, on a real iPhone. The check asked for
+`text_size x` and expected a refusal naming Settings. Since 452 a phone
+validates the value first, so the refusal was "text_size is one of …", and
+the check failed. Text size on a phone has been set through Xcode 27.1's
+`devicectl` since 452, which no check exercised.
+
+**Fixed:** the check sets text size on a phone and reads it back, or takes
+the refusal naming Settings when `devicectl` cannot. Invert Colors and
+Grayscale are asked for with a valid value, so what is refused is the phone.
+
+### 461. siri.sh and voiceover.sh ran on a phone without ALLOW_PHONE
+
+**Found by:** reading the checks before the release sweep. Both run only on
+a real iPhone: one asks Siri on its owner's account, the other turns on
+VoiceOver, which takes over touch. `screen-reader-setting.sh` asks for
+`ALLOW_PHONE=1` for the same reasons; these two never did.
+
+**Fixed:** both refuse a phone without `ALLOW_PHONE=1`, exit 2.
+
+### 462. A covered target was scrolled for as if it were below the fold
+
+**Found by:** the release sweep. `hit-test.sh` and `obstruction.sh` failed
+on every iOS device: simulators on iOS 26.5 and 27.0, and a real iPhone on
+iOS 27.2.1. Asked about `fullTarget`, a button the app has fully covered,
+Mobium scrolled to the end of the list and answered that it "never
+scrolled fully into view". It was in view all along. The binary of the
+October sweep passed the same check on the same simulator and app, and a
+bisect named 424's change. 424 took any node iOS marks not shown as out of
+view, for the text of a row below the fold that iOS gave a frame at the top
+of the list. iOS marks a fully covered node not shown too.
+
+**Fixed:** a node not shown is scrolled for only when one of its ancestors
+inside the list lies wholly out of view, as 424's row did. A covered node
+has every ancestor in view, and the hit test judges it. Measured on the
+iOS 26.5 simulator: `hit-test.sh`, `obstruction.sh` and `mobium-app.sh`
+pass.
+
+### 463. A tap pressed the Passwords bar of a keyboard still arriving
+
+**Found by:** the release sweep, on a real iPhone on iOS 27.2.1. `login.sh`,
+`otp.sh` and `trace.sh` failed there, and MobiumApp left the screen after a
+tap on Log In with a password typed. It had not crashed. Read every second
+after the typing, the tree put the keyboard below the screen, at y 976 of
+932, with the Passwords bar at 932; a second later the bar was at 585 and
+the keyboard at 629. Log In runs from 564 to 613, so the bar covers its
+center. Mobium read the screen in that first second, found no keyboard
+over the button, and tapped its center as the bar arrived. The phone's
+owner saw the bar over the button. With the keyboard dismissed first, the
+same tap worked. The iOS 27.0 and 26.5 simulators passed `login.sh`.
+
+A number pad on the same phone arrives the same way, marked not visible
+while below the screen, and `mobium keyboard` answered "already hidden"
+during that second.
+
+**Fixed:** before an action judges its target, and before the keyboard
+tool reads the keyboard, a keyboard below the screen is waited for, up to
+three seconds, visible or not. One that stays there is a hardware
+keyboard's, as on a simulator, and is not waited for again in the session.
+Measured on the phone: `login.sh` passes.
+
+### 464. otp.sh could not hide a number pad on a real iPhone
+
+**Found by:** running `otp.sh` on a real iPhone after 463. Its `hide`
+pressed Return, which a number pad does not have, so the pad stayed over
+the field and the Verify button, and Mobium rightly refused the tap. A
+simulator with a hardware keyboard never shows the pad.
+
+**Fixed:** when the keyboard is still up, the check taps the screen's
+heading, which is no control; MobiumApp's screen lets such a tap dismiss
+the keyboard. Measured on the phone: `otp.sh` passes.
+
+### 465. A trace on a real iPhone recorded its home screen, or nothing
+
+**Found by:** the release sweep. `trace.sh` failed on a real iPhone: the
+call after `terminate` had no snapshot. With the home screen in front, a
+screenshot took 18.5 s, against 1.1 s inside MobiumApp, and the trace gives
+a capture 10 s. 425 made a phone's screenshot read the screen to blank its
+notifications, and a read of the home screen is slow (270). When it fitted,
+the frame was of the owner's home screen.
+
+**Fixed:** on a real iPhone, a call that leaves SpringBoard in front keeps
+no frame, and its after event says why. SpringBoard is found by a read
+without visibility, which is fast. Measured: `trace.sh` passes on the
+phone, 9 calls and 8 frames; on the iOS 26.5 simulator, 9 and 9.
+
+### 466. web-type.sh expected a web checkbox without its state
+
+**Found by:** the release sweep. `web-type.sh` failed on the iOS simulators,
+a real iPhone and the Android emulator: "the checkbox is not named by its
+label: @e8 A checkbox (checkbox, unchecked)". The label was right. 432 made
+a page's map say a box's state, as a native one's does, and the check
+still looked for "(checkbox)" alone. A bisect on the simulator named 432's
+change.
+
+**Fixed:** the check takes the role with or without the state. Measured
+on the iOS 26.5 simulator.
+
+### 467. compose-app.sh expected the codes and verbs of before 384 and #280
+
+**Found by:** the release sweep, on the Android emulator. The check wanted
+a tap under Seal's "User guide" dialog refused with exit 3; 384 made every
+covered target `element_not_reachable`, exit 4, and a bisect named it.
+Past that, it switched Dynamic color with `check` and `uncheck`, which
+became `set` and `unset`.
+
+**Fixed:** the check expects exit 4 and uses `set` and `unset`. Measured:
+it passes on the Android 15 emulator.
+
+### 468. A stranger's lockout was waited out until the prompt had gone
+
+**Found by:** the release sweep. `biometric.sh` failed on the Android 15
+emulator: "no lockout after 2 strangers ... nothing was asking for a
+fingerprint". The October binary passed, and a bisect named 445's change.
+445 waits out a timed lockout and presents the finger again, for the
+enrolled finger answered locked out by a stranger's cooldown. It did so for
+a stranger's finger too. The second stranger's lockout, the answer the
+check asks for, was waited out, and by then the app's prompt had closed.
+
+**Fixed:** only the enrolled finger is presented again; a stranger's
+lockout is reported. Measured: `biometric.sh` passes twice of two on the
+Android 15 emulator. Not yet run again on Android 17, where 445 was found.
+
+### 469. A fill blocked by the other thumb was refused as a lost thumb
+
+**Found by:** the release sweep. `range-slider.sh` failed on the Android 15
+emulator: with the end thumb at 0.5, a fill of the start thumb to 0.9
+answered "could no longer be read as one thumb of a two-thumb slider". The
+app said $30 – $30: the start thumb had stopped on the end, which is the
+right answer. With the two thumbs on one point, Android's tree held only
+"Range end". The check passed at the commit that added it, and a bisect
+named 368's change, which refuses a thumb lost from the tree: on Horizon OS
+a drag aimed short of the other thumb carried it onto it.
+
+**Fixed:** a thumb sent at or past the other one, lost from the tree while
+the other is still there, has stopped on it, and the fill reads both back
+as before. Aimed short of it, it is refused as 368 made it. Measured:
+`range-slider.sh` passes on the Android 15 emulator.
+
+### 470. test-ui.sh read the run as over before it had started
+
+**Found by:** the release sweep, on the Android emulator, with the October
+binary as well as the new one. "No step appeared while the test ran", after
+two seconds. Two faults in the check. Without `MOBIUM_IOS_DEVICE` it
+started every project, and the run was refused for the ios project, as
+`mobium test` refuses it, plainly; the check had counted one project and
+never left the other out. And read just after the click, the page's
+summary still said "9 tests, android": the loop that waits while the run
+says "running" ended at once.
+
+**Fixed:** without the variable the check runs `--project android`, and
+after the click it waits for the run to say it started. Measured: it
+passes on the Android 15 emulator.
+
+### 471. On a Pixel, Back left Gemini's overlay open, as the refusal had said it would close it
+
+**Found by:** the release sweep, `assistant-overlay.sh` on the Pixel 8 Pro.
+A tap behind the assistant is refused, and the refusal said `app_press back`
+closes it. Gemini opens with its keyboard up: the first Back hid the
+keyboard, and Gemini stayed in front. The second closed it. On the Android
+15 emulator, Google Assistant closes on the first.
+
+**Fixed:** the remedy says Back may be needed a second time, and the check
+presses it up to twice, saying how many it took. Measured: 2 on the Pixel,
+1 on the emulator, both passing.
+
+### 472. flutter.sh read a switch the screen did not show
+
+**Found by:** the release sweep, on the Pixel 8 Pro, which was lying in
+landscape. `map` lists what is on screen, and the demo's Notifications
+switch was below the fold. The check also read the map two seconds after
+launch, by a sleep.
+
+**Fixed:** the check waits for the form, then scrolls to the switch before
+reading it, and back up after. Measured: passes on the Pixel in landscape and
+portrait, the Android 15 emulator and the iOS 26.5 simulator.
+
+### 473. Chrome 158 puts no WebView in the tree, so no tap into a page could be placed
+
+**Found by:** `chrome.sh` and `pwa.sh` on the Pixel 8 Pro, Chrome 158, in
+both orientations. Chrome was in front, its page answered over CDP, and the
+tree held 33 native nodes and nothing of the page. Android's own
+`uiautomator dump` showed the same 33, so it is Chrome, not the server. The
+Android 15 emulator's Chrome 124 still has its WebView.
+
+The page is drawn in `compositor_view_holder`. Measured in portrait at the
+top of a page: from the toolbar's bottom, 241, to the bottom bar's top,
+2190 — 1,949 pixels for a viewport of 867 CSS pixels at 2.25, 1,951.
+Scrolled, with the toolbar gone: from the view's top, 113, to the screen's
+bottom, under the bottom bar — 2,131 for 2,131. Landscape matched the first
+case within 2 pixels.
+
+**Fixed:** with no WebView in Chrome, the page is placed in Chrome's view,
+from the toolbar or the view's top, to the bottom bar or the view's bottom.
+Only the one of those rectangles whose height is the viewport's is used;
+none, or more than one, and the tap is refused as before. Measured:
+`chrome.sh` and `pwa.sh` pass on the Pixel, where the page counted each tap,
+and `chrome.sh` still passes on the emulator.
+
+### 474. A devicectl call that hung said only that it timed out, and printed the phone's UDID
+
+**Found by:** `graybox-biometric.sh` on the iPhone 15 Plus. A launch failed
+as "devicectl device process launch --device <udid> … timed out after 30s".
+The phone was asking for its passcode for this Mac, on its own screen, and
+every devicectl call, `info lockState` too, waited until it was entered.
+The message named neither, and carried the phone's UDID.
+
+**Fixed:** a devicectl error names the call with `<the iPhone>` for the
+UDID, and a timeout says to look at the phone: it may be locked or asking
+for its passcode. Measured: once the passcode was entered, the same calls
+answered at once.
 
 ## Findings that were not defects
 

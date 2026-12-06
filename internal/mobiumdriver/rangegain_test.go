@@ -212,6 +212,13 @@ func TestAThumbStopsAgainstTheOther(t *testing.T) {
 	if abs(f.start-f.end) > f.half {
 		t.Errorf("start at %d, end at %d", f.start, f.end)
 	}
+	// And when Android's tree drops the thumb that met the other, as the
+	// Android 15 emulator's does (CHALLENGES 469).
+	f = newFakeRange(t, 1, 0, 0.5)
+	f.hideMet = true
+	if err := f.fill("Range start", 0.9); err != nil {
+		t.Errorf("sent past the other thumb, and hidden on it: %v", err)
+	}
 }
 
 // On a phone a drag carries a thumb as far as the finger, and a fill takes

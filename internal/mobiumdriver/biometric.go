@@ -157,14 +157,16 @@ func androidBiometric(ctx context.Context, d Driver, adb fingerprintADB, action 
 // resets — and a touch in that time is answered locked out, which is not
 // what the finger was. So a timed lockout is waited out and the finger
 // presented again, as a person would, and the answer says so; a permanent
-// one is reported as it is (CHALLENGES 445).
+// one is reported as it is (CHALLENGES 445). Only for the enrolled finger.
 func presentFingerprint(ctx context.Context, adb fingerprintADB, state BiometricState, before device.Fingerprints, match bool) (BiometricState, error) {
 	if match && !state.Enrolled {
 		return state, mobiumerr.New(mobiumerr.DeviceNotReady, "no fingerprint is enrolled on this emulator, so "+
 			"none can match — enroll one first").WithRemedy("app_biometric with action \"enroll\"")
 	}
 	got, after, err := touchOnce(ctx, adb, state, before, match)
-	if err != nil || got.Outcome != BioLockedOut || after.PermanentLockouts > before.PermanentLockouts {
+	// A stranger's lockout is what the stranger's touches were for, and is
+	// reported; by the cooldown's end the prompt has gone (CHALLENGES 468).
+	if err != nil || !match || got.Outcome != BioLockedOut || after.PermanentLockouts > before.PermanentLockouts {
 		return got, err
 	}
 	started := time.Now()

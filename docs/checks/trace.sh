@@ -77,8 +77,9 @@ snaps = {e["snapshot"]["snapshotName"]: e for e in ev if e["type"] == "frame-sna
 frames = [e for e in ev if e["type"] == "screencast-frame"]
 for f in frames:
     assert os.path.exists(os.path.join(root, "resources", f["sha1"])), "a frame's image is missing"
+# A phone's home screen is left out, and says so (CHALLENGES 465).
 for cid, a in afters.items():
-    assert a.get("afterSnapshot") in snaps, cid + " has no snapshot"
+    assert a.get("afterSnapshot") in snaps or a.get("mobiumNoSnapshot"), cid + " has no snapshot"
 titled = [s for s in snaps.values() if '"title": "@e' in json.dumps(s)]
 assert titled, "no snapshot has the map drawn over it"
 typed = [b for b in befores.values() if b["method"] == "mobium:app_fill" and b["params"].get("target") == "testid=password"]
