@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-465 defects, 365 were found only by running against a real device. Twenty-eight
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460 and 464 — were met while
+468 defects, 366 were found only by running against a real device. Thirty
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466 and 467 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9905,6 +9905,43 @@ the frame was of the owner's home screen.
 no frame, and its after event says why. SpringBoard is found by a read
 without visibility, which is fast. Measured: `trace.sh` passes on the
 phone, 9 calls and 8 frames; on the iOS 26.5 simulator, 9 and 9.
+
+### 466. web-type.sh expected a web checkbox without its state
+
+**Found by:** the release sweep. `web-type.sh` failed on the iOS simulators,
+a real iPhone and the Android emulator: "the checkbox is not named by its
+label: @e8 A checkbox (checkbox, unchecked)". The label was right. 432 made
+a page's map say a box's state, as a native one's does, and the check
+still looked for "(checkbox)" alone. A bisect on the simulator named 432's
+change.
+
+**Fixed:** the check takes the role with or without the state. Measured
+on the iOS 26.5 simulator.
+
+### 467. compose-app.sh expected the codes and verbs of before 384 and #280
+
+**Found by:** the release sweep, on the Android emulator. The check wanted
+a tap under Seal's "User guide" dialog refused with exit 3; 384 made every
+covered target `element_not_reachable`, exit 4, and a bisect named it.
+Past that, it switched Dynamic color with `check` and `uncheck`, which
+became `set` and `unset`.
+
+**Fixed:** the check expects exit 4 and uses `set` and `unset`. Measured:
+it passes on the Android 15 emulator.
+
+### 468. A stranger's lockout was waited out until the prompt had gone
+
+**Found by:** the release sweep. `biometric.sh` failed on the Android 15
+emulator: "no lockout after 2 strangers ... nothing was asking for a
+fingerprint". The October binary passed, and a bisect named 445's change.
+445 waits out a timed lockout and presents the finger again, for the
+enrolled finger answered locked out by a stranger's cooldown. It did so for
+a stranger's finger too. The second stranger's lockout, the answer the
+check asks for, was waited out, and by then the app's prompt had closed.
+
+**Fixed:** only the enrolled finger is presented again; a stranger's
+lockout is reported. Measured: `biometric.sh` passes twice of two on the
+Android 15 emulator. Not yet run again on Android 17, where 445 was found.
 
 ## Findings that were not defects
 

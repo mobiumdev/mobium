@@ -46,8 +46,9 @@ MAP=$($M map)
 ref() { r=$(echo "$MAP" | awk -v l="$1" 'index($0, l" (") {print $1; exit}'); [ -n "$r" ] || fail "\"$1\" is not in the page's map"; echo "$r"; }
 field() { $M eval "formState().$1" | sed 's/^"//; s/"$//'; }
 
-# A checkbox is named by its label, not by its value "on".
-echo "$MAP" | grep -q "A checkbox (checkbox)" || fail "the checkbox is not named by its label: $(echo "$MAP" | grep checkbox)"
+# A checkbox is named by its label, not by its value "on". Its state
+# follows the role (CHALLENGES 432, 466).
+echo "$MAP" | grep -qE "A checkbox \(checkbox(, (un)?checked)?\)" || fail "the checkbox is not named by its label: $(echo "$MAP" | grep checkbox)"
 row "map" "names the checkbox by its label"
 
 # --- text that shell input would mangle, exactly ---------------------------
