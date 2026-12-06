@@ -47,6 +47,10 @@ type Phone struct {
 	// 27 lists one with no reality, model name, Developer Mode or tunnel,
 	// so nothing about it can be judged yet (CHALLENGES 342).
 	unsettled bool
+	// devModeStatus is devicectl's word for Developer Mode, "" when it
+	// gave none. Only a word other than "enabled" says it is off
+	// (CHALLENGES 477).
+	devModeStatus string
 }
 
 // Connected reports whether the phone can be driven right now. A phone
@@ -267,7 +271,8 @@ type devicectlDevices struct {
 				} `json:"osVersionNumber"`
 			} `json:"software"`
 			State struct {
-				Name string `json:"name"`
+				Name                string          `json:"name"`
+				DeveloperModeStatus json.RawMessage `json:"developerModeStatus"`
 			} `json:"state"`
 		} `json:"properties"`
 		Identifier           string `json:"identifier"`
@@ -326,6 +331,24 @@ func Phones(ctx context.Context) ([]Phone, error) {
 	return parsePhones(raw)
 }
 
+// statusWord reads a status the new layout gives as an object keyed by it,
+// {"enabled": {"mode": 1}} on an iPhone 15 Plus with Xcode 27.1, or as a
+// word. Anything else is "".
+func statusWord(raw json.RawMessage) string {
+	var word string
+	if json.Unmarshal(raw, &word) == nil {
+		return word
+	}
+	var keyed map[string]json.RawMessage
+	if json.Unmarshal(raw, &keyed) != nil || len(keyed) != 1 {
+		return ""
+	}
+	for k := range keyed {
+		return k
+	}
+	return ""
+}
+
 // or is a, or b when a is empty.
 func or(a, b string) string {
 	if a != "" {
@@ -351,6 +374,7 @@ func parsePhones(raw json.RawMessage) ([]Phone, error) {
 		if platform != "iOS" || reality != "physical" && reality != "" {
 			continue
 		}
+		devMode := or(d.DeviceProperties.DeveloperModeStatus, statusWord(d.Properties.State.DeveloperModeStatus))
 		out = append(out, Phone{
 			UDID:          or(hw.UDID, nw.UDID),
 			Identifier:    d.Identifier,
@@ -360,7 +384,8 @@ func parsePhones(raw json.RawMessage) ([]Phone, error) {
 			Transport:     or(cp.TransportType, nc.TransportType),
 			TunnelIP:      or(cp.TunnelIPAddr, nc.TunnelIPAddr),
 			Paired:        or(cp.PairingState, nc.PairingState) == "paired",
-			DeveloperMode: d.DeviceProperties.DeveloperModeStatus == "enabled",
+			DeveloperMode: devMode == "enabled",
+			devModeStatus: devMode,
 			unsettled:     reality == "",
 		})
 	}
@@ -400,7 +425,7 @@ func (p Phone) Usable() error {
 		return mobiumerr.New(mobiumerr.DeviceNotReady, "%s is paired but not reachable — connect it with a cable "+
 			"and unlock it", p.Label())
 	}
-	if !p.DeveloperMode {
+	if !p.DeveloperMode && p.devModeStatus != "" {
 		return mobiumerr.New(mobiumerr.DeviceNotReady, "Developer Mode is off on %s — open Xcode's Devices and "+
 			"Simulators window once with the phone connected, then turn it on in "+
 			"Settings > Privacy & Security > Developer Mode (the phone restarts)", p.Label())

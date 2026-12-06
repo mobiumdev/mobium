@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-476 defects, 369 were found only by running against a real device. Thirty-five
+477 defects, 370 were found only by running against a real device. Thirty-five
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475 and 476 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
@@ -10071,6 +10071,31 @@ icon and no Squoosh is refused, naming the dead icon; that refusal has
 not yet been seen to fire. Measured on the
 Pixel 8 Pro: no placed icon on any page after the run. Passes on the
 Android 15 emulator, whose shortcut it keeps.
+
+### 477. A phone's Developer Mode was read from one layout only
+
+**Found by:** `hit-test.sh` on the iPhone 15 Plus, just after it was
+plugged in. Mobium refused: "Developer Mode is off". devicectl reported it
+enabled moments later, and the check then ran. Over a later unplug and
+replug, read every second, devicectl reported it enabled throughout, so the
+refusal was not reproduced.
+
+Xcode 27's devicectl gives Developer Mode in two places: the deprecated
+`deviceProperties.developerModeStatus`, a word, and
+`properties.state.developerModeStatus`, an object keyed by the word,
+`{"enabled": {"mode": 1}}`. Every other phone field was read from the old
+place and then the new (342); Developer Mode only from the old. A phone
+listed in the new layout alone read as off. A missing status read as off
+too.
+
+A first fix read the new place as a word. It passed a fixture written with
+a word, and on the phone the list failed to parse: `mobium devices`, which
+drops that error, listed no iPhone at all.
+
+**Fixed:** the status is read from either place, the new one as a word or
+as the key of its object; the fixture carries the measured object. Only a
+status other than "enabled" says Developer Mode is off; none says nothing.
+Measured on the iPhone 15 Plus: listed as connected, and driven.
 
 ## Findings that were not defects
 

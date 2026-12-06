@@ -59,7 +59,7 @@ func TestParsePhones(t *testing.T) {
 	want := Phone{
 		UDID: "00008120-0000000000000001", Identifier: "11111111-2222-3333-4444-555555555555",
 		Name: "Test iPhone", Model: "iPhone 15 Plus", OSVersion: "26.6.2",
-		Transport: "wired", TunnelIP: "fd00:1:2::1", Paired: true, DeveloperMode: true,
+		Transport: "wired", TunnelIP: "fd00:1:2::1", Paired: true, DeveloperMode: true, devModeStatus: "enabled",
 	}
 	if p != want {
 		t.Errorf("parsed\n %+v\nwant\n %+v", p, want)
@@ -104,7 +104,7 @@ const phonesFixtureXcode27 = `{"devices": [
    "connection": {"pairingState": "paired", "state": "connected", "transportType": "wired", "tunnelIPAddressString": "fd00:1:2::9"},
    "hardware": {"udid": "00008120-0000000000000002", "platform": "iOS", "reality": "physical", "marketingName": "iPhone 15 Plus"},
    "software": {"osVersionNumber": {"stringValue": "27.0.1"}},
-   "state": {"name": "New iPhone"}
+   "state": {"name": "New iPhone", "developerModeStatus": {"enabled": {"mode": 1}}}
   }
  },
  {
@@ -147,7 +147,7 @@ func TestParsePhonesXcode27(t *testing.T) {
 	want := Phone{
 		UDID: "00008120-0000000000000002", Identifier: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE",
 		Name: "New iPhone", Model: "iPhone 15 Plus", OSVersion: "27.0.1",
-		Transport: "wired", TunnelIP: "fd00:1:2::9", Paired: true,
+		Transport: "wired", TunnelIP: "fd00:1:2::9", Paired: true, DeveloperMode: true, devModeStatus: "enabled",
 	}
 	if got := byUDID[want.UDID]; got != want {
 		t.Errorf("the phone in the new layout parsed\n %+v\nwant\n %+v", got, want)
@@ -158,14 +158,14 @@ func TestParsePhonesXcode27(t *testing.T) {
 // because each otherwise surfaces later as an xcodebuild error about
 // something else.
 func TestPhoneUsable(t *testing.T) {
-	ok := Phone{Name: "P", Paired: true, Transport: "wired", DeveloperMode: true}
+	ok := Phone{Name: "P", Paired: true, Transport: "wired", DeveloperMode: true, devModeStatus: "enabled"}
 	for name, tc := range map[string]struct {
 		mutate func(*Phone)
 		want   string
 	}{
 		"unpaired":       {func(p *Phone) { p.Paired = false }, "Trust"},
 		"unreachable":    {func(p *Phone) { p.Transport = "" }, "cable"},
-		"developer mode": {func(p *Phone) { p.DeveloperMode = false }, "Developer Mode"},
+		"developer mode": {func(p *Phone) { p.DeveloperMode, p.devModeStatus = false, "disabled" }, "Developer Mode"},
 	} {
 		p := ok
 		tc.mutate(&p)
@@ -338,5 +338,15 @@ func TestPhoneRunnerBlockedOnALockedPhone(t *testing.T) {
 	os.WriteFile(fine, []byte("ServerURLHere->http://10.0.0.1:8100<-ServerURLHere\n"), 0o644)
 	if why := (&PhoneRunner{Log: fine}).Blocked(); why != "" {
 		t.Errorf("a running runner was reported blocked: %q", why)
+	}
+}
+
+// A phone devicectl gives no Developer Mode status for is not told it is
+// off: on a replugged iPhone 15 Plus Mobium said so while the phone
+// reported it enabled. CHALLENGES 477.
+func TestAnUnstatedDeveloperModeIsNotCalledOff(t *testing.T) {
+	p := Phone{Name: "P", Paired: true, Transport: "wired"}
+	if err := p.Usable(); err != nil {
+		t.Errorf("a phone with no Developer Mode status is refused: %v", err)
 	}
 }
