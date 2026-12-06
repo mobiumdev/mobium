@@ -35,10 +35,15 @@ echo "--- $DEV ($PLATFORM)"
 [ "$($M record --json | json 'd["recording"]')" = False ] || fail "a recording was already running"
 $M record start >/dev/null
 $M record start >/dev/null 2>&1 && fail "a second start was accepted"
-# Something that moves: Settings launched and scrolled.
+# Something that moves: an app launched and scrolled. Settings, except on a
+# real iPhone, where it shows its owner's name: MobiumApp there
+# (CHALLENGES 459).
 case "$PLATFORM" in
   android) APP=com.android.settings ;;
-  ios|iphone) APP=com.apple.Preferences ;;
+  ios) APP=com.apple.Preferences ;;
+  iphone)
+    APP=dev.mobium.mobiumapp
+    $M apps | grep -q "$APP" || { echo "$DEV has no MobiumApp to record: install it first" >&2; exit 2; } ;;
 esac
 $M terminate "$APP" >/dev/null 2>&1 || true
 $M launch "$APP" >/dev/null

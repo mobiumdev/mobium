@@ -7,14 +7,14 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-457 defects, 361 were found only by running against a real device. Twenty-five
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443 and 457 — were met while
+461 defects, 362 were found only by running against a real device. Twenty-seven
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459 and 460 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
+design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
-363, 372, 373, 374, 378, 381, 407, 420, 421, 422, 423, 425, 426 and 427 — came from reading code, the compiler, a test, a linter,
+363, 372, 373, 374, 378, 381, 407, 420, 421, 422, 423, 425, 426, 427 and 461 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -9794,6 +9794,51 @@ and never reached its own branch for the PIN prompt.
 **Fixed:** the check takes either answer as the lockout, then backs out of
 the PIN prompt as before, and the app hears the cancel. Measured: two runs
 of two passed on the Android 17 emulator.
+
+### 458. Bold Text could not be read on an iOS 27 simulator
+
+**Found by:** the release sweep. `accessibility.sh` failed at `bold_text on`
+on two iOS 27.0 simulators, an iPhone 18 Pro and an iPhone 17: "Could not
+find key 'EnhancedTextLegibilityEnabled' in domain
+'com.apple.Accessibility'". A fresh simulator has never written the key.
+iOS 26.5's `defaults` says such a key "does not exist", which Mobium reads
+as off; iOS 27.0's says "Could not find key", which Mobium passed on as an
+error. The iPhone 17 Pro simulator on iOS 26.5 passed the same check.
+
+**Fixed:** both wordings mean the key was never written, read as off and
+put back by deleting it.
+
+### 459. Two checks captured a real iPhone's Settings
+
+**Found by:** reading `ios-device.sh` after it ran on a real iPhone in the
+release sweep. Its screenshot and its two-second recording were taken of
+Settings, which it had launched just before, and Settings shows the phone
+owner's name at the top. `record.sh` records Settings scrolling on every
+platform. Both files were deleted unopened, but a check must not make them.
+
+**Fixed:** on a real iPhone `ios-device.sh` captures Calculator, and
+`record.sh` records MobiumApp, refusing when it is not installed.
+
+### 460. accessibility.sh tested a phone's refusal with a value nothing accepts
+
+**Found by:** the release sweep, on a real iPhone. The check asked for
+`text_size x` and expected a refusal naming Settings. Since 452 a phone
+validates the value first, so the refusal was "text_size is one of …", and
+the check failed. Text size on a phone has been set through Xcode 27.1's
+`devicectl` since 452, which no check exercised.
+
+**Fixed:** the check sets text size on a phone and reads it back, or takes
+the refusal naming Settings when `devicectl` cannot. Invert Colors and
+Grayscale are asked for with a valid value, so what is refused is the phone.
+
+### 461. siri.sh and voiceover.sh ran on a phone without ALLOW_PHONE
+
+**Found by:** reading the checks before the release sweep. Both run only on
+a real iPhone: one asks Siri on its owner's account, the other turns on
+VoiceOver, which takes over touch. `screen-reader-setting.sh` asks for
+`ALLOW_PHONE=1` for the same reasons; these two never did.
+
+**Fixed:** both refuse a phone without `ALLOW_PHONE=1`, exit 2.
 
 ## Findings that were not defects
 

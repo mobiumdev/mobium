@@ -60,11 +60,23 @@ if [ "$PLATFORM" = phone ]; then
       row "$n" "$was -> $want, read back from Settings"
     fi
   done
-  for n in invert_colors grayscale text_size; do
-    if out=$($M accessibility "$n" x 2>&1); then fail "$n was changed on a phone: $out"; fi
+  # Text size goes through Xcode 27.1's devicectl, and is refused without
+  # it (CHALLENGES 460). Put back with the rest when the daemon stops.
+  was=$(echo "$before" | awk '$1 == "text_size" {print $2}')
+  want=large; [ "$was" = large ] && want=extra-large
+  if out=$($M accessibility text_size "$want" 2>&1); then
+    [ "$($M accessibility text_size | awk '{print $2}')" = "$want" ] || fail "text_size did not read back $want"
+    row "text_size" "$was -> $want, through devicectl"
+  else
+    echo "$out" | grep -q 'Settings > Accessibility' || fail "text_size's refusal does not name the Settings route: $out"
+    row "text_size" "refused without Xcode 27.1, naming Settings"
+  fi
+  # A valid value each, so what is refused is the phone, not the value.
+  for n in invert_colors grayscale; do
+    if out=$($M accessibility "$n" on 2>&1); then fail "$n was changed on a phone: $out"; fi
     echo "$out" | grep -q 'Settings > Accessibility' || fail "$n's refusal does not name the Settings route: $out"
   done
-  row "not built" "invert_colors, grayscale, text_size refused, naming Settings"
+  row "not built" "invert_colors, grayscale refused, naming Settings"
   $ROOT/bin/mobium daemon stop >/dev/null
   after=$($M accessibility) || fail "reading the settings after: $after"
   [ "$after" = "$before" ] || fail "the settings did not all go back: $after"

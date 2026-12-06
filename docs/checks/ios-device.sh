@@ -98,7 +98,9 @@ $M map | grep -q 'wallpaper (input' || fail "the search field does not hold what
 echo "    type           search field holds what was typed                      ok"
 
 # A screenshot in pixels, like the simulator's — devicectl has none, so it
-# comes from WebDriverAgent.
+# comes from WebDriverAgent. Taken of Calculator: Settings is its owner's
+# (CHALLENGES 459).
+$M launch com.apple.calculator >/dev/null
 shot="$CHECK_TMP/shot.png"
 $M screenshot -o "$shot" >/dev/null
 python3 -c "import sys; sys.exit(0 if open(sys.argv[1],'rb').read(8) == b'\\x89PNG\\r\\n\\x1a\\n' else 1)" "$shot" \
@@ -139,7 +141,9 @@ $M launch com.apple.Preferences >/dev/null
 echo "    orientation    a turn Settings refuses is refused, and taken back      ok"
 
 # Recording is not refused: a phone records from WebDriverAgent's screen
-# stream (record.sh has the whole check). Two seconds are about twenty frames.
+# stream (record.sh has the whole check). Two seconds are about twenty frames,
+# of Calculator for the reason the screenshot is.
+$M launch com.apple.calculator >/dev/null
 vid="$CHECK_TMP/rec.mp4"
 $M record start >/dev/null
 sleep 2

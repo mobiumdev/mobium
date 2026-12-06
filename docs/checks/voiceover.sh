@@ -23,7 +23,7 @@
 # it yet. A simulator is refused: Mobium's simulator runner is WebDriverAgent's
 # prebuilt release, which cannot reach VoiceOver. A phone that has VoiceOver
 # on already is refused too, and left as it is: this check turns it off at
-# the end. Each VoiceOver tap takes about seven seconds, against one with it
+# the end. VoiceOver takes over the phone's touch, so only with ALLOW_PHONE=1. Each VoiceOver tap takes about seven seconds, against one with it
 # off — XCTest's touch waits about five and a half with VoiceOver on — so
 # the check takes about three minutes.
 set -e
@@ -36,6 +36,7 @@ case "$DEV" in
   ????????-????????????????) ;;
   *) echo "$(basename "$0") is for a real iPhone: a simulator's runner cannot reach VoiceOver" >&2; exit 2 ;;
 esac
+[ -n "$ALLOW_PHONE" ] || { echo "$DEV is a phone: VoiceOver takes over its owner's touch. ALLOW_PHONE=1 to go ahead" >&2; exit 2; }
 check_lock "$DEV"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf '    %-10s %-58s ok\n' "$1" "$2"; }

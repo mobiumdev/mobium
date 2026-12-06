@@ -451,12 +451,19 @@ func (s *Simctl) snapshotDefaults(ctx context.Context, keys []string) (AXUndo, e
 func (s *Simctl) defaultsBool(ctx context.Context, key string) (value, present bool, err error) {
 	out, err := s.Run(ctx, "spawn", s.UDID, "defaults", "read", accessibilityDomain, key)
 	if err != nil {
-		if strings.Contains(err.Error(), "does not exist") {
+		if defaultsKeyMissing(err) {
 			return false, false, nil
 		}
 		return false, false, err
 	}
 	return strings.TrimSpace(string(out)) == "1", true, nil
+}
+
+// defaultsKeyMissing reports a read of a key never written. iOS 26 says
+// the pair "does not exist"; iOS 27 "Could not find key" (CHALLENGES 458).
+func defaultsKeyMissing(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "does not exist") || strings.Contains(msg, "Could not find key")
 }
 
 // AccessibilitySetting reads one setting in the shared vocabulary.
