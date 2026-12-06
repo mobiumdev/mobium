@@ -18,6 +18,10 @@ const (
 	BioUnenroll = "unenroll"
 	BioMatch    = "match"
 	BioNoMatch  = "nomatch"
+	// BioCancel answers an app's gray-box sign-in as a person pressing
+	// Cancel would. Only the gray box takes it: on a virtual device, the
+	// prompt's own Cancel button is the way.
+	BioCancel = "cancel"
 )
 
 // Biometric outcomes: what the device did with a face or finger, read back
@@ -30,6 +34,8 @@ const (
 	// match: it gave up, and the app was told the sign-in failed. Touch ID
 	// does it on the third, measured on an iPhone SE simulator.
 	BioFailed = "failed"
+	// BioCanceled is a gray-box sign-in the test canceled.
+	BioCanceled = "canceled"
 )
 
 // BiometricState is what a biometric action found, or left.
@@ -55,13 +61,22 @@ type Biometrics interface {
 	Biometric(ctx context.Context, action string) (BiometricState, error)
 }
 
+// ErrRealPhoneBiometric is the cause of a real phone's refusal, so a caller
+// can tell it from a virtual device that has no sensor.
+var ErrRealPhoneBiometric = mobiumerr.New(mobiumerr.Unsupported, "a real phone's biometrics are its owner's")
+
+// GrayBoxBiometricRemedy is the way a real phone's sign-in can be tested.
+const GrayBoxBiometricRemedy = "an app linking Mobium's gray-box library can be answered on a phone: it signs " +
+	"in with GrayBox.authenticate, in a test build made with MOBIUM_GRAYBOX_BIOMETRICS=1, launched with gray_box"
+
 // A real phone refuses every action, status included: whether a person has
 // enrolled a finger is theirs, and nothing presented from outside could use
-// the answer.
+// the answer. An app's gray box can be answered instead; the caller tries
+// that first, and names it in the refusal where it would work.
 func phoneBiometricRefusal(what string) error {
-	return mobiumerr.New(mobiumerr.Unsupported, "nothing outside a real phone can present a finger or a face "+
-		"to it, and its enrollment is its owner's — biometrics are for an emulator or a simulator; on %s, "+
-		"sign in with the real sensor by hand, or run the flow on a virtual device", what)
+	return mobiumerr.Wrap(mobiumerr.Unsupported, ErrRealPhoneBiometric, "nothing outside a real phone can "+
+		"present a finger or a face to it, and its enrollment is its owner's — biometrics are for an emulator "+
+		"or a simulator; on %s, sign in with the real sensor by hand, or run the flow on a virtual device", what)
 }
 
 // Biometric enrolls, reads or presents a fingerprint on an emulator.

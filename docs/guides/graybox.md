@@ -22,6 +22,7 @@ links the library.
 - [Turning it on](#turning-it-on)
 - [What an action does](#what-an-action-does)
 - [Hooks: calling into the app](#hooks-calling-into-the-app)
+- [Face ID and fingerprints on a real phone](#face-id-and-fingerprints-on-a-real-phone)
 - [What the app writes](#what-the-app-writes)
 - [The Busy Demo, measured](#the-busy-demo-measured)
 - [What it does not do](#what-it-does-not-do)
@@ -234,6 +235,78 @@ answer within 15 seconds (`--timeout-ms`) is `timeout`.
 
 Register hooks only in builds made for testing. They answer only in a
 gray-box launch, but a hook in a shipped app would still be a door into it.
+
+## Face ID and fingerprints on a real phone
+
+Nothing outside a real phone can present a face or a finger to it, so
+`mobium biometric` refuses on a phone. The gray box can answer the app
+instead. The app signs in with `GrayBox.authenticate` where it called
+`LocalAuthentication.authenticateAsync`. It takes the same options and
+returns the same result, so the app's handling code is the code that ships:
+
+```ts
+const r = await GrayBox.authenticate({ promptMessage: 'Sign in', disableDeviceFallback: true });
+// { success: true } | { success: false, error: 'lockout' | 'user_cancel' | 'no_answer' | … }
+```
+
+It is the platform's prompt, unchanged, unless three gates all hold:
+
+1. **The build.** The app MUST be built with `MOBIUM_GRAYBOX_BIOMETRICS=1`
+   in the environment: at `pod install` on iOS, and at the Gradle build on
+   Android. Without it the answering code is not compiled in, so a release
+   build cannot be answered, whatever it is launched with. Make the test
+   build a separate build, and never ship it.
+2. **The launch.** The app MUST be launched with `--gray-box`.
+3. **A real phone.** On a simulator or an emulator the library leaves the
+   prompt to the OS, and `mobium biometric` presents a face or a finger to
+   it directly, as before.
+
+When all three hold, no prompt is drawn. The library writes
+`MOBIUM-GRAYBOX biometric asking kind=face` to the device log and waits for
+the test's answer (an iPhone 15 Plus, MobiumApp's Biometrics Demo):
+
+```
+$ mobium tap testid=bioSignIn
+tapped testid=bioSignIn at (645, 1369)
+gray box: waited 126 ms for the app to go idle
+
+$ mobium biometric
+the gray-box app is asking for a face; answer it with match, nomatch or cancel
+
+$ mobium biometric nomatch
+presented a face: not recognized — to the app, through its gray box (a real phone's Face ID is never presented); the sign-in is still asking, after 1 that did not match
+gray box: waited 136 ms for the app to go idle
+
+$ mobium biometric match
+presented a face: accepted — to the app, through its gray box (a real phone's Face ID is never presented)
+gray box: waited 127 ms for the app to go idle
+
+$ mobium text testid=bioOutcome
+outcome: #1: success
+```
+
+- `match` is a success. `nomatch` is not recognized, and the sign-in keeps
+  waiting. The third `nomatch` in one sign-in locks out. `cancel` ends it as
+  its Cancel button would.
+- Every answer says it went to the app, in its message and as
+  `"through": "gray box"` in the result. A transcript or a trace never reads
+  as the phone's own Face ID.
+- It fails closed. A sign-in nobody answers within a minute fails with
+  `no_answer`. It never succeeds.
+- `mobium biometric` (status) says whether a sign-in is asking. `enroll` and
+  `unenroll` stay refused: enrollment is the phone owner's.
+- A build without the flag raises the phone's own prompt, and
+  `mobium biometric` refuses, saying no sign-in is asking.
+
+What it does not reach: a Keychain item or a Keystore key that needs a real
+biometric to open (`SecAccessControl` with `.biometryAny` or
+`.biometryCurrentSet`; `setUserAuthenticationRequired`). The OS and the
+secure enclave enforce those, and reading one still raises the real prompt.
+Nor does it test Face ID itself, the system sheet, or the passcode fallback.
+Those stay checks on a simulator or by hand.
+
+`docs/checks/graybox-biometric.sh` holds it to what MobiumApp's Biometrics
+Demo shows, with a release build as the control.
 
 ## What the app writes
 

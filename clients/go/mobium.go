@@ -1206,13 +1206,20 @@ type BiometricStatus struct {
 	// say. Whether the app signed in is the app's to show.
 	Outcome string `json:"outcome,omitempty"`
 	Note    string `json:"note,omitempty"`
+	// Through is "gray box" when the answer went to the app's gray box on a
+	// real phone; the phone's own sensor was never presented anything.
+	Through string `json:"through,omitempty"`
+	// Asking, with a gray-box app on a phone, says whether a sign-in waits.
+	Asking *bool `json:"asking,omitempty"`
 }
 
 // Biometric reads or sets the enrollment of an emulator's fingerprint or a
 // simulator's face or finger — action "status", "enroll" or "unenroll" —
 // or presents a matching ("match") or a stranger's ("nomatch") one to the
 // prompt that is up. With no prompt up it returns an error rather than
-// sending to nothing. A real phone returns an error.
+// sending to nothing. A real phone returns an error, except to an app's gray
+// box: in a gray-box launch of a build made with MOBIUM_GRAYBOX_BIOMETRICS=1,
+// "match", "nomatch" and "cancel" answer the app's GrayBox.authenticate.
 func (d *Device) Biometric(ctx context.Context, action string) (BiometricStatus, error) {
 	var out BiometricStatus
 	err := d.data(ctx, "app_biometric", map[string]any{"action": action}, &out)

@@ -2,6 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -209,5 +210,13 @@ func TestLocalAuthenticationPromptIsRead(t *testing.T) {
 	}
 	if none := laPrompt(parseFixture(t, "springboard-banner-ios26.xml", uitree.ParseIOS)); none.shown != "" {
 		t.Errorf("found a prompt on a screen with none: %+v", none)
+	}
+}
+
+// A real phone's refusal is told apart by its cause, so the caller can try
+// the app's gray box (decision 0011).
+func TestAPhoneRefusalIsToldApart(t *testing.T) {
+	if err := phoneBiometricRefusal("an iPhone"); !errors.Is(err, ErrRealPhoneBiometric) {
+		t.Errorf("the refusal does not wrap ErrRealPhoneBiometric: %v", err)
 	}
 }

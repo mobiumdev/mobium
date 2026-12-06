@@ -638,7 +638,10 @@ namespace Mobium
         /// <c>enrolled</c>, and for a match or non-match the <c>outcome</c>
         /// read back: accepted, not recognized, failed (the prompt gave up) or
         /// locked out. With no prompt up it throws rather than sending to
-        /// nothing. A real phone refuses.
+        /// nothing. A real phone refuses, except to an app's gray box: in a
+        /// gray-box launch of a build made with <c>MOBIUM_GRAYBOX_BIOMETRICS=1</c>,
+        /// <c>match</c>, <c>nomatch</c> and <c>cancel</c> answer the app's
+        /// <c>GrayBox.authenticate</c>, and <c>through</c> is <c>gray box</c>.
         /// </summary>
         public IDictionary<string, object?> Biometric(string action = "status") =>
             Data("app_biometric", Args("action", action));
