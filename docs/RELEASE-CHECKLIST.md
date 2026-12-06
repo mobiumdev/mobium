@@ -329,11 +329,17 @@ version, and installs each into an empty project to read the version back
 (`packaging/clients.sh`). The release workflow then publishes the Python
 client to PyPI and the JavaScript client to npm by trusted publishing, so no
 token is stored anywhere. A tag with a pre-release part, `v0.1.0-rc2`, is
-`0.1.0rc2` on PyPI, which `pip install mobium` takes only while no final version exists, and `0.1.0-rc2` on npm
-under the `next` dist-tag, never `latest`. A version number MUST NOT be
-reused: neither registry takes it again, even after a deletion.
+`0.1.0rc2` on PyPI and `0.1.0-rc2` on npm under the `next` dist-tag. pip
+takes a prerelease without `--pre` while no final version exists, and npm
+put its first version on `latest` as well as `next`: a final `0.1.0` moves
+both registries' default install off the candidate. A version number MUST
+NOT be reused: neither registry takes it again, even after a deletion.
 
-**Published:** `0.1.0rc2` on PyPI, from the `v0.1.0-rc2` tag (2026-12-05). Not yet on npm.
+**Published** from the `v0.1.0-rc2` tag (2026-12-05): `0.1.0rc2` on PyPI by
+the workflow, and `0.1.0-rc2` on npm by hand, byte for byte the tag run's
+package. npm also lists `0.0.0-stage`, a placeholder from its processing.
+Both installed from their registries and ran their quick starts on an
+Android emulator.
 
 Once, before the first release that publishes them:
 
@@ -351,17 +357,23 @@ Once, before the first release that publishes them:
       npm publish npm/mobium-<version>.tgz --tag next
 
 - [ ] npm, after that: the package's settings, Trusted Publisher, GitHub
-      Actions: `mobiumdev`, `mobium`, `release.yml`, no environment. Then
+      Actions: `mobiumdev`, `mobium`, `release.yml`, environment `npm`. Then
       disallow tokens in its publishing access. A new trusted publisher MUST
       publish within two days or it lapses, so set it just before the next
-      tag.
+      tag. Until it is set, the workflow's npm job fails.
+- [ ] GitHub: environments `pypi` and `npm`, each deployable from tags
+      matching `v*` only. `pypi` exists; `npm`:
+
+      gh api -X PUT repos/mobiumdev/mobium/environments/npm -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+      gh api -X POST repos/mobiumdev/mobium/environments/npm/deployment-branch-policies -f name='v*' -f type=tag
 
 Each release, after the workflow's `pypi` and `npm` jobs:
 
 - [ ] `pip install --pre mobium==<PEP 440 version>` in a clean venv, and
       `npm install mobium@<version>` in an empty folder, each followed by
       its quick start in [quickstart/](quickstart/)
-- [ ] `npm view mobium dist-tags`: a release candidate is on `next` only
+- [ ] `npm view mobium dist-tags`: a release candidate is on `next`, and
+      `latest` has not moved off the last final version
 
 ## The MCP Registry
 

@@ -178,6 +178,7 @@ jobs:
     needs: build
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    environment: npm
     permissions:
       contents: read
       id-token: write

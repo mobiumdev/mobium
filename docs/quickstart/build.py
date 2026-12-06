@@ -74,12 +74,11 @@ CLIENTS = [
     {
         "slug": "python", "name": "Python", "file": "python/quickstart.py", "lang": "python",
         "needs": "Python 3.9 or later.",
-        "install_note": "Not on PyPI yet — pip installs it straight from GitHub, which needs "
-                        "`git` on your `PATH`. After the first release this becomes "
-                        "`pip install mobium`.",
+        "install_note": "From PyPI. The client is a release candidate, `0.1.0rc2`, so "
+                        "`--pre` lets pip take it.",
         "install": ('mkdir quickstart && cd quickstart\n'
                     'python3 -m venv .venv\n'
-                    '.venv/bin/pip install "mobium @ git+https://github.com/mobiumdev/mobium.git#subdirectory=clients/python"'),
+                    '.venv/bin/pip install --pre mobium'),
         "run": {"dir": "", "cmd": "MOBIUM_PLATFORM={p} .venv/bin/python quickstart.py"},
         "start": "`start(platform=..., app=...)`",
         "quit": "`device.quit()`, or leaving the `with` block",
@@ -94,10 +93,9 @@ CLIENTS = [
     {
         "slug": "javascript", "name": "JavaScript", "file": "javascript/quickstart.mjs", "lang": "js",
         "needs": "Node.js 18 or later.",
-        "install_note": "Not on npm yet, and npm cannot install a package from a folder "
-                        "inside a repository, so until the first release it installs from "
-                        "a clone. After the release this becomes `npm install mobium`.",
-        "install": CLONE + "\nmkdir quickstart && cd quickstart\nnpm init -y\nnpm install ~/mobium/clients/javascript",
+        "install_note": "From npm. The client is a release candidate, `0.1.0-rc2`, "
+                        "published under the `next` tag.",
+        "install": "mkdir quickstart && cd quickstart\nnpm init -y\nnpm install mobium@next",
         "run": {"dir": "", "cmd": "MOBIUM_PLATFORM={p} node quickstart.mjs"},
         "start": "`await start({ platform, app })`",
         "quit": "`await device.quit()`",
