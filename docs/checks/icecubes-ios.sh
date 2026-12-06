@@ -13,7 +13,7 @@
 #   - the timeline picker, a PopUpButton with the Header trait, is in map
 #     and opens its menu by ref (213);
 #   - a post's Reply, Boost, Favorite and Share buttons are in map, and the
-#     post's Share and its image open by ref (214);
+#     post's sharing and its image open by ref (214, 479);
 #   - label=Close in the image viewer, and label=Display Settings in
 #     Settings, each find one control (215);
 #   - a tap on the selected tab is not reported as covered, and goes
@@ -28,7 +28,7 @@
 #
 # The timeline is live, so nothing here asserts what a post says, and
 # nothing a post says is printed. Nothing is posted, favorited or boosted:
-# Share and the image viewer are opened and closed. On a fresh install iOS
+# the share-as-image screen and the image viewer are opened and closed. On a fresh install iOS
 # asks to send notifications, which is declined, and the app offers to add
 # an account on launch and on returning to the timeline, which is canceled.
 #
@@ -129,12 +129,18 @@ $M scroll-to "label=Report Post" >/dev/null || fail "the long press's menu could
 $M map | grep -q "^@e[0-9]* Report Post (button)" || fail "scroll-to called Report Post in view, and map does not list it"
 closes_by_refusal "long press's menu"
 row "menus" "both opened; behind refused, closed at the point it named"
-$M tap "$(ref "Share post link \(button\)")" >/dev/null
-$M wait "label=Copy" >/dev/null || fail "Share did not open the share sheet"
-# The share sheet has no Close button; a tap above it closes it.
-$M tap 600 400 >/dev/null
-$M wait "label=Reply,role=button" >/dev/null || fail "the share sheet did not close"
-row "share" "Share opened the share sheet by ref"
+# On iOS 27.2.1 the system share sheet a post opens closes itself within a
+# second, by hand too (CHALLENGES 479). Sharing as an image opens a screen
+# of the app's own, which stays, and is opened by ref through the … menu.
+$M tap "$(ref "status.action.context-menu \(button\)")" >/dev/null
+$M wait "label=Share" >/dev/null || fail "the post's … menu has no Share"
+$M tap "$(ref "Share \(button\)")" >/dev/null
+$M wait "label=Share post as image" >/dev/null || fail "the menu's Share opened no submenu"
+$M tap "$(ref "Share post as image \(button\)")" >/dev/null
+$M wait "label=Done,role=button" >/dev/null || fail "Share post as image opened nothing"
+$M tap "label=Done,role=button" >/dev/null
+$M wait "label=Reply,role=button" >/dev/null || fail "Done did not return to the timeline"
+row "share" "Share post as image opened by ref, and closed with Done"
 
 # The image viewer, and label=Close (214, 215).
 IMG=$(ref "Image alt text: ")

@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-478 defects, 370 were found only by running against a real device. Thirty-six
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476 and 478 — were met while
+479 defects, 370 were found only by running against a real device. Thirty-seven
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478 and 479 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -10109,6 +10109,20 @@ a missing devicectl.
 failure is a note under the list: "iPhones could not be listed", and why.
 The parse error carries a code. A unit test with a stand-in xcrun fails
 without the change. On this Mac the iPhone is listed, with no note.
+
+### 479. Ice Cubes' share sheet closed itself, and icecubes-ios.sh waited for it
+
+**Found by:** `icecubes-ios.sh` on the iPhone 15 Plus, iOS 27.2.1. A
+post's Share opened no sheet Mobium could find. By hand, the sheet showed
+for about a second and closed, with no Mobium process on the phone. The
+same item in the post's … menu, Share, Share post link, opened nothing
+that stayed either. It failed the same way with the October build of
+Mobium, so the change was the app's or iOS's.
+
+**Fixed:** the check opens Share post as image through the … menu, by
+ref: a screen of the app's own, which stays, and closes with Done. The
+system share sheet is no longer exercised here. Measured on the iPhone:
+the step passed twice.
 
 ## Findings that were not defects
 
