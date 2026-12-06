@@ -155,7 +155,9 @@ else
     n=$((n + 1)); last=$($M biometric nomatch 2>&1 || true)
     echo "$last" | grep -q "not recognized" || break
   done
-  echo "$last" | grep -q "locked out" || fail "no lockout after $n strangers: $last"
+  # Android 17's prompt can go over to the PIN pad before a touch counts as
+  # a lockout; Mobium then refuses the touch, naming the pad (CHALLENGES 446).
+  echo "$last" | grep -q "locked out\|PIN pad" || fail "no lockout after $n strangers: $last"
   # Android 15 ends the prompt and the app hears lockout. Android 17 keeps
   # the prompt and asks for the PIN "to recover biometrics"; backing out of
   # it is how a person declines, and the app hears the cancel.
