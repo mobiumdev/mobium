@@ -114,6 +114,13 @@ from mobium._device import _element  # noqa: E402
 check(_element({"ref": "@e6", "role": "button", "disabled": True}).disabled is True
       and _element({"ref": "@e7", "role": "button"}).disabled is False, "the disabled state was not read")
 
+# -- a locator is the whole of it when the daemon sends it (CHALLENGES 480) -
+whole = "role=slider within label=Font Scaling"
+check(_element({"locator": {"kind": "role", "value": "slider", "string": whole}}).locator == whole,
+      "the whole locator was not kept")
+check(_element({"locator": {"kind": "role", "value": "slider"}}).locator == "role=slider",
+      "an older daemon's locator was not read")
+
 # -- NaN is refused, not sent bare ----------------------------------------
 d = connect(binary=FAKE)
 e = raises(InvalidArgumentError, lambda: d.set_location(float("nan"), 0))

@@ -1053,5 +1053,65 @@ func Derive(n *Node, t *Tree) Locator {
 			}
 		}
 	}
+	if loc, ok := anchored(n, t); ok {
+		return loc
+	}
 	return Locator{Kind: KindPath, Value: n.Path, Exact: true}
+}
+
+// anchored is n's role within a text that shares its row, when that finds n
+// alone: an unnamed slider under its heading. A path moves as a lazy list
+// lays out its rows: Ice Cubes' Font Scaling slider was …/6/1/0/0/0 and
+// …/4/1/0/0/0 on one screen, and a path taken from one read named a button
+// in the next (CHALLENGES 480). A heading that ends in a value, "Font
+// Scaling: 1.5", anchors on what comes before the colon, so a fill does not
+// lose it. Never past the list that holds n.
+func anchored(n *Node, t *Tree) (Locator, bool) {
+	role := RoleOf(n)
+	if role == "" {
+		return Locator{}, false
+	}
+	for p := n.Parent; p != nil; p = p.Parent {
+		var found Locator
+		ok := false
+		var walk func(m *Node)
+		walk = func(m *Node) {
+			if ok || m == n {
+				return
+			}
+			if kind, words := anchorWords(m); words != "" {
+				loc := Locator{Kind: KindRole, Value: role, Within: &Locator{Kind: kind, Value: words}}
+				if back, err := ParseLocator(loc.String()); err == nil {
+					if r := back.Resolve(t); len(r) == 1 && r[0] == n {
+						found, ok = loc, true
+						return
+					}
+				}
+			}
+			for _, c := range m.Children {
+				walk(c)
+			}
+		}
+		walk(p)
+		if ok {
+			return found, true
+		}
+		if isList(p) {
+			break
+		}
+	}
+	return Locator{}, false
+}
+
+// anchorWords is what a node says, by label or else by text, up to a colon
+// that may introduce a value.
+func anchorWords(m *Node) (Kind, string) {
+	kind, s := KindLabel, strings.TrimSpace(m.Label)
+	if s == "" {
+		kind, s = KindText, strings.TrimSpace(m.Text)
+	}
+	if i := strings.Index(s, ": "); i > 0 {
+		s = s[:i]
+	}
+	return kind, s
 }

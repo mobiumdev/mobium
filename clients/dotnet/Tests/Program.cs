@@ -149,6 +149,10 @@ namespace Mobium.Tests
             Eq("label", "Sign in", e.Label);
             Eq("role", "button", e.Role);
             Eq("locator flattened", "text=Sign in", e.Locator);
+            // The whole locator, when the daemon sends it (CHALLENGES 480).
+            var s = Element.From(Json.AsObject(Json.Parse("{\"ref\":\"@e4\",\"locator\":{\"kind\":\"role\","
+                + "\"value\":\"slider\",\"string\":\"role=slider within label=Font Scaling\"}}")));
+            Eq("whole locator", "role=slider within label=Font Scaling", s.Locator);
             Eq("bounds", "[100,200][300,280]", e.Bounds.ToString());
             Yes("false is false", !Json.Bool(d, "truncated"));
         }

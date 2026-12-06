@@ -315,6 +315,10 @@ const within = (p, ms) => Promise.race([settle(p), new Promise((r) => setTimeout
   check(next.added.length === 1 && next.added[0].ref === '@e3' && next.added[0].locator === 'id=New' && next.added[0].bounds.center.x === 50 && next.added[0].checked === null,
     `added was not shaped as map() shapes it: ${JSON.stringify(next.added)}`)
   check(next.removed.length === 1 && next.removed[0].label === 'Gone', `removed resolved to ${JSON.stringify(next.removed)}`)
+  // The whole locator, when the daemon sends it (CHALLENGES 480).
+  answers.push({ since: 's', added: [{ ref: '@e4', label: 'Slider', locator: { kind: 'role', value: 'slider', string: 'role=slider within label=Font Scaling' } }], removed: [], changed: [] })
+  const whole = await d.mapDiff()
+  check(whole.added[0].locator === 'role=slider within label=Font Scaling', `the whole locator was not kept: ${whole.added[0].locator}`)
   const c = next.changed[0]
   check(next.changed.length === 1 && c.before.label === 'Old' && c.after.label === 'Renamed' && c.after.bounds.center.x === 70 && JSON.stringify(c.what) === '["label","moved"]',
     `changed resolved to ${JSON.stringify(next.changed)}`)

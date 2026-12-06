@@ -50,6 +50,11 @@ type LocatorView struct {
 	Value string `json:"value"`
 	Exact bool   `json:"exact,omitempty"`
 	Role  string `json:"role,omitempty"`
+	// String is the whole locator as a caller writes it. Kind and value
+	// alone drop a role, a within and an nth: "role=slider" found three
+	// sliders where the locator was "role=slider within label=Font
+	// Scaling" (CHALLENGES 480).
+	String string `json:"string"`
 }
 
 // BoundsView is an on-screen rectangle in device pixels, on both platforms.
@@ -160,10 +165,11 @@ func elementView(e uitree.Entry) ElementView {
 		Label: e.Label,
 		Role:  e.Role,
 		Locator: &LocatorView{
-			Kind:  string(e.Locator.Kind),
-			Value: e.Locator.Value,
-			Exact: e.Locator.Exact,
-			Role:  e.Locator.Role,
+			Kind:   string(e.Locator.Kind),
+			Value:  e.Locator.Value,
+			Exact:  e.Locator.Exact,
+			Role:   e.Locator.Role,
+			String: e.Locator.String(),
 		},
 		Bounds:   boundsView(e.Bounds),
 		Checked:  e.Checked,

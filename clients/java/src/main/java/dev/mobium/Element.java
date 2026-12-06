@@ -30,7 +30,9 @@ public record Element(String ref, String label, String role,
 
     static Element from(Map<String, Object> m) {
         Map<String, Object> loc = Json.asObject(m.get("locator"));
-        String locator = loc.isEmpty() ? "" : Json.str(loc, "kind") + "=" + Json.str(loc, "value");
+        String whole = loc.isEmpty() ? "" : Json.str(loc, "string");
+        String locator = !whole.isEmpty() ? whole
+                : loc.isEmpty() ? "" : Json.str(loc, "kind") + "=" + Json.str(loc, "value");
         return new Element(
                 Json.str(m, "ref"),
                 Json.str(m, "label"),

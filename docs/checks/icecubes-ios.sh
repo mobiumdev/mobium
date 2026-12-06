@@ -13,11 +13,11 @@
 #   - the timeline picker, a PopUpButton with the Header trait, is in map
 #     and opens its menu by ref (213);
 #   - a post's Reply, Boost, Favorite and Share buttons are in map, and the
-#     post's Share and its image open by ref (214);
+#     post's sharing and its image open by ref (214, 479);
 #   - label=Close in the image viewer, and label=Display Settings in
 #     Settings, each find one control (215);
 #   - a tap on the selected tab is not reported as covered, and goes
-#     through: from a page inside Settings it returns to Settings (216);
+#     through: signed out, it opens the Add Account sheet (216, 481);
 #   - a tab behind the image viewer, and behind the Add Account sheet, is
 #     refused rather than reported tapped (217);
 #   - Display Settings' Font Scaling slider maps as a slider with its value,
@@ -28,7 +28,7 @@
 #
 # The timeline is live, so nothing here asserts what a post says, and
 # nothing a post says is printed. Nothing is posted, favorited or boosted:
-# Share and the image viewer are opened and closed. On a fresh install iOS
+# the share-as-image screen and the image viewer are opened and closed. On a fresh install iOS
 # asks to send notifications, which is declined, and the app offers to add
 # an account on launch and on returning to the timeline, which is canceled.
 #
@@ -129,12 +129,18 @@ $M scroll-to "label=Report Post" >/dev/null || fail "the long press's menu could
 $M map | grep -q "^@e[0-9]* Report Post (button)" || fail "scroll-to called Report Post in view, and map does not list it"
 closes_by_refusal "long press's menu"
 row "menus" "both opened; behind refused, closed at the point it named"
-$M tap "$(ref "Share post link \(button\)")" >/dev/null
-$M wait "label=Copy" >/dev/null || fail "Share did not open the share sheet"
-# The share sheet has no Close button; a tap above it closes it.
-$M tap 600 400 >/dev/null
-$M wait "label=Reply,role=button" >/dev/null || fail "the share sheet did not close"
-row "share" "Share opened the share sheet by ref"
+# On iOS 27.2.1 the system share sheet a post opens closes itself within a
+# second, by hand too (CHALLENGES 479). Sharing as an image opens a screen
+# of the app's own, which stays, and is opened by ref through the … menu.
+$M tap "$(ref "status.action.context-menu \(button\)")" >/dev/null
+$M wait "label=Share" >/dev/null || fail "the post's … menu has no Share"
+$M tap "$(ref "Share \(button\)")" >/dev/null
+$M wait "label=Share post as image" >/dev/null || fail "the menu's Share opened no submenu"
+$M tap "$(ref "Share post as image \(button\)")" >/dev/null
+$M wait "label=Done,role=button" >/dev/null || fail "Share post as image opened nothing"
+$M tap "label=Done,role=button" >/dev/null
+$M wait "label=Reply,role=button" >/dev/null || fail "Done did not return to the timeline"
+row "share" "Share post as image opened by ref, and closed with Done"
 
 # The image viewer, and label=Close (214, 215).
 IMG=$(ref "Image alt text: ")
@@ -163,17 +169,17 @@ $M wait "label=Match System" >/dev/null || fail "Display Settings did not open"
 # move lands exactly.
 # Followed by the locator map gives it, not its ref: every map renumbers,
 # and on the iPhone the screen shifted between two, so a ref taken from one
-# named a button in the next.
+# named a button in the next. The slider has no name; map locates it within
+# its heading, as a path moved with the list (CHALLENGES 480).
 slider() { $M map --json | python3 -c '
 import json, sys
 for e in json.load(sys.stdin)["elements"]:
     if e["role"] == "slider":
-        l = e["locator"]; print(l["kind"] + "=" + l["value"]); break'; }
+        print(e["locator"]["string"]); break'; }
 reads() { $M map --json | python3 -c '
 import json, sys
 for e in json.load(sys.stdin)["elements"]:
-    l = e.get("locator") or {}
-    if l.get("kind", "") + "=" + l.get("value", "") == sys.argv[1]:
+    if (e.get("locator") or {}).get("string") == sys.argv[1]:
         print(e.get("value", "")); break' "$1"; }
 labeled_by_value() { $M map --json | python3 -c '
 import json, sys
@@ -212,18 +218,16 @@ TAB=$($M map | awk '/^@e[0-9]+ Settings \(button, selected\)$/ { print $1; exit 
 [ -n "$TAB" ] || fail "the Settings tab does not read as selected"
 said=$($M tap "$TAB" --json)
 echo "$said" | grep -q '"cover"' && fail "the selected tab was reported as covered: $said"
-$M wait "label=Display Settings" >/dev/null || fail "a tap on the selected tab did not return to Settings"
+# Signed out, the App Store build answers the selected Settings tab with
+# its Add Account sheet, checked by hand on the iPhone (CHALLENGES 481).
+$M wait "text=Instance URL" >/dev/null || fail "a tap on the selected tab opened no Add Account sheet"
 row "tabs" "one Display Settings; the selected tab not covered, went"
 
-# Back to the timeline, where the app offers to add an account again.
-$M tap label=Timeline,role=button >/dev/null
-if $M wait "text=Instance URL" >/dev/null 2>&1; then
-  out=$($M tap label=Settings,role=button 2>&1) && fail "the tab behind the sheet was reported tapped: $out"
-  echo "$out" | grep -q "another screen" || fail "the tab behind the sheet was refused for another reason: $out"
-  row "sheet" "the tab behind the Add Account sheet refused"
-else
-  printf '    %-12s %-58s NOT CHECKED\n' "sheet" "the app did not offer to add an account"
-fi
+out=$($M tap label=Timeline,role=button 2>&1) && fail "the tab behind the sheet was reported tapped: $out"
+echo "$out" | grep -q "another screen" || fail "the tab behind the sheet was refused for another reason: $out"
+row "sheet" "the tab behind the Add Account sheet refused"
+$M tap "label=Cancel,role=button" >/dev/null
+$M wait "label=Display Settings" >/dev/null || fail "Cancel did not close the Add Account sheet"
 signed_out
 $M terminate "$APP" >/dev/null 2>&1 || true
 echo PASS

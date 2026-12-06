@@ -798,8 +798,13 @@ func (h *Handlers) refName(serial, target string) string {
 // container — the case a measured swipe can finish. Otherwise both are nil.
 func offScreenTarget(pick picker, tree *uitree.Tree) (*uitree.Node, *uitree.Node) {
 	n, err := pick(tree)
-	if err != nil || n.Bounds.Empty() || belowTheFold(tree, n) {
+	if err != nil || n.Bounds.Empty() {
 		return nil, nil
+	}
+	// A row out of view is nudged in by its own frame: the heading
+	// above Ice Cubes' pinned card was swiped away from (CHALLENGES 481).
+	if row := foldedRow(tree, n); row != nil {
+		n = row
 	}
 	own, v := viewOf(tree, n)
 	if own == nil || inView(v, n.Bounds) {
@@ -1043,20 +1048,26 @@ func swipeWithin(ctx context.Context, gest mobiumdriver.Gesturer, r uitree.Rect,
 // view, and is not scrolled for: the hit test is what judges it (CHALLENGES
 // 462).
 func belowTheFold(tree *uitree.Tree, n *uitree.Node) bool {
+	return foldedRow(tree, n) != nil
+}
+
+// foldedRow is the ancestor of a node not shown that lies wholly out of
+// view, which a scroll brings in; nil when there is none.
+func foldedRow(tree *uitree.Tree, n *uitree.Node) *uitree.Node {
 	if n.Displayed {
-		return false
+		return nil
 	}
 	c, v := viewOf(tree, n)
 	if c == nil {
-		return false
+		return nil
 	}
 	for p := n.Parent; p != nil && p != c; p = p.Parent {
 		b := p.Bounds
 		if !b.Empty() && (b.Y2 <= v.Y1 || b.Y1 >= v.Y2 || b.X2 <= v.X1 || b.X1 >= v.X2) {
-			return true
+			return p
 		}
 	}
-	return false
+	return nil
 }
 
 // clearOfKeyboard is the part of r above an iOS keyboard that covers its

@@ -1016,3 +1016,15 @@ func TestLaunchInstallAndNotificationsSendTheirOptions(t *testing.T) {
 		t.Errorf("InstallWithoutGrant sent %v, NotificationsFrom sent %v", calls[3], calls[5])
 	}
 }
+
+// The whole locator, when the daemon sends it; kind=value otherwise.
+// CHALLENGES 480.
+func TestALocatorIsItsWholeForm(t *testing.T) {
+	whole := Locator{Kind: "role", Value: "slider", Whole: "role=slider within label=Font Scaling"}
+	if got := whole.String(); got != "role=slider within label=Font Scaling" {
+		t.Errorf("got %q", got)
+	}
+	if got := (Locator{Kind: "role", Value: "slider"}).String(); got != "role=slider" {
+		t.Errorf("an older daemon's locator reads %q", got)
+	}
+}

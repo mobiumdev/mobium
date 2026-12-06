@@ -50,7 +50,9 @@ namespace Mobium
         internal static Element From(IDictionary<string, object?> m)
         {
             var loc = Json.AsObject(m.TryGetValue("locator", out var l) ? l : null);
-            var locator = loc.Count == 0 ? "" : Json.Str(loc, "kind") + "=" + Json.Str(loc, "value");
+            var whole = loc.Count == 0 ? "" : Json.Str(loc, "string");
+            var locator = whole != "" ? whole
+                : loc.Count == 0 ? "" : Json.Str(loc, "kind") + "=" + Json.Str(loc, "value");
             return new Element(
                 Json.Str(m, "ref"),
                 Json.Str(m, "label"),

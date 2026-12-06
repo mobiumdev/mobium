@@ -2681,6 +2681,16 @@ func (h *Handlers) typeTextOn(ctx context.Context, s *session, args map[string]i
 				"app_fill moves a slider to a position from 0 to 1").
 				WithRemedy("app_fill with a position from 0 (the start of its track) to 1 (the end)")
 		}
+		// A slider is dragged along its track, so a control over it is
+		// refused, not aimed around as a tap's is (CHALLENGES 481).
+		start := time.Now()
+		_, aim, err := h.resolveAim(ctx, s, target)
+		if err != nil {
+			return nil, err
+		}
+		if aim.Moved && aim.CenterCover != nil && uitree.Actionable(aim.CenterCover) {
+			return nil, h.coveredBy(s, target, aim.CenterCover, time.Since(start))
+		}
 		return h.setSlider(ctx, s, target, node, text)
 	}
 	// A picker wheel is turned to one of its values (CHALLENGES 423).
