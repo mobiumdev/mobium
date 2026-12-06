@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-461 defects, 362 were found only by running against a real device. Twenty-seven
+462 defects, 363 were found only by running against a real device. Twenty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459 and 460 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
@@ -9839,6 +9839,24 @@ VoiceOver, which takes over touch. `screen-reader-setting.sh` asks for
 `ALLOW_PHONE=1` for the same reasons; these two never did.
 
 **Fixed:** both refuse a phone without `ALLOW_PHONE=1`, exit 2.
+
+### 462. A covered target was scrolled for as if it were below the fold
+
+**Found by:** the release sweep. `hit-test.sh` and `obstruction.sh` failed
+on every iOS device: simulators on iOS 26.5 and 27.0, and a real iPhone on
+iOS 27.2.1. Asked about `fullTarget`, a button the app has fully covered,
+Mobium scrolled to the end of the list and answered that it "never
+scrolled fully into view". It was in view all along. The binary of the
+October sweep passed the same check on the same simulator and app, and a
+bisect named 424's change. 424 took any node iOS marks not shown as out of
+view, for the text of a row below the fold that iOS gave a frame at the top
+of the list. iOS marks a fully covered node not shown too.
+
+**Fixed:** a node not shown is scrolled for only when one of its ancestors
+inside the list lies wholly out of view, as 424's row did. A covered node
+has every ancestor in view, and the hit test judges it. Measured on the
+iOS 26.5 simulator: `hit-test.sh`, `obstruction.sh` and `mobium-app.sh`
+pass.
 
 ## Findings that were not defects
 

@@ -1367,3 +1367,40 @@ func TestHiddenRowIsScrolledToNotTapped(t *testing.T) {
 		}
 	}
 }
+
+// TestCoveredNodeIsNotBelowTheFold: iOS marks a target the app has fully
+// covered as not shown, as it does the text of a row below the fold. Only
+// the row is scrolled for (CHALLENGES 424, 462).
+func TestCoveredNodeIsNotBelowTheFold(t *testing.T) {
+	find := func(file string, match func(*uitree.Node) bool) (*uitree.Tree, *uitree.Node) {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join("testdata", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tree, err := uitree.ParseIOS(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range tree.All() {
+			if match(n) {
+				return tree, n
+			}
+		}
+		t.Fatalf("%s: no such node", file)
+		return nil, nil
+	}
+	tree, n := find("ios26-obstruction-demo.xml", func(n *uitree.Node) bool { return n.TestID == "fullTarget" })
+	if n.Displayed {
+		t.Fatal("the fixture's covered target reads as shown: it no longer tests anything")
+	}
+	if belowTheFold(tree, n) {
+		t.Error("a covered target in view was taken for one below the fold")
+	}
+	tree, n = find("ios27-contacts-new-keyboard.xml", func(n *uitree.Node) bool {
+		return n.Text == "add birthday" && n.Parent != nil && n.Parent.Bounds != n.Bounds
+	})
+	if !belowTheFold(tree, n) {
+		t.Errorf("the hidden row's text at %v was not taken for below the fold", n.Bounds)
+	}
+}

@@ -650,10 +650,7 @@ func resolvedAndVisible(pick picker, tree *uitree.Tree, container *uitree.Node) 
 	if err != nil {
 		return nil, err
 	}
-	// A node the platform says is not shown is not in view, whatever its
-	// bounds: iOS gave the text of a cell below the fold a frame at the top
-	// of the list (CHALLENGES 424).
-	if !n.Displayed {
+	if belowTheFold(tree, n) {
 		return nil, errOffScreen
 	}
 	// Judge it against the container that would move it, not whichever
@@ -801,7 +798,7 @@ func (h *Handlers) refName(serial, target string) string {
 // container — the case a measured swipe can finish. Otherwise both are nil.
 func offScreenTarget(pick picker, tree *uitree.Tree) (*uitree.Node, *uitree.Node) {
 	n, err := pick(tree)
-	if err != nil || n.Bounds.Empty() || !n.Displayed {
+	if err != nil || n.Bounds.Empty() || belowTheFold(tree, n) {
 		return nil, nil
 	}
 	own, v := viewOf(tree, n)
@@ -1037,6 +1034,29 @@ func swipeWithin(ctx context.Context, gest mobiumdriver.Gesturer, r uitree.Rect,
 		return gest.Swipe(ctx, x, far, x, near, scrollDuration)
 	}
 	return gest.Swipe(ctx, x, near, x, far, scrollDuration)
+}
+
+// belowTheFold reports a node iOS says is not shown because its row is
+// out of view: iOS gave the text of a cell below the fold a frame at the top
+// of the list, and only the cell's own frame was out of view (CHALLENGES
+// 424). A node not shown because something covers it has every ancestor in
+// view, and is not scrolled for: the hit test is what judges it (CHALLENGES
+// 462).
+func belowTheFold(tree *uitree.Tree, n *uitree.Node) bool {
+	if n.Displayed {
+		return false
+	}
+	c, v := viewOf(tree, n)
+	if c == nil {
+		return false
+	}
+	for p := n.Parent; p != nil && p != c; p = p.Parent {
+		b := p.Bounds
+		if !b.Empty() && (b.Y2 <= v.Y1 || b.Y1 >= v.Y2 || b.X2 <= v.X1 || b.X1 >= v.X2) {
+			return true
+		}
+	}
+	return false
 }
 
 // clearOfKeyboard is the part of r above an iOS keyboard that covers its
