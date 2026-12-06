@@ -329,11 +329,11 @@ version, and installs each into an empty project to read the version back
 (`packaging/clients.sh`). The release workflow then publishes the Python
 client to PyPI and the JavaScript client to npm by trusted publishing, so no
 token is stored anywhere. A tag with a pre-release part, `v0.1.0-rc2`, is
-`0.1.0rc2` on PyPI, which `pip install mobium` skips, and `0.1.0-rc2` on npm
+`0.1.0rc2` on PyPI, which `pip install mobium` takes only while no final version exists, and `0.1.0-rc2` on npm
 under the `next` dist-tag, never `latest`. A version number MUST NOT be
 reused: neither registry takes it again, even after a deletion.
 
-**Not yet published** (checked 2026-12-05): `mobium` is free on both.
+**Published:** `0.1.0rc2` on PyPI, from the `v0.1.0-rc2` tag (2026-12-05). Not yet on npm.
 
 Once, before the first release that publishes them:
 
