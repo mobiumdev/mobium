@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-463 defects, 364 were found only by running against a real device. Twenty-seven
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459 and 460 — were met while
+464 defects, 364 were found only by running against a real device. Twenty-eight
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460 and 464 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9871,9 +9871,26 @@ over the button, and tapped its center as the bar arrived. The phone's
 owner saw the bar over the button. With the keyboard dismissed first, the
 same tap worked. The iOS 27.0 and 26.5 simulators passed `login.sh`.
 
-**Fixed:** before an action judges its target, a keyboard below the screen
-is waited for, up to three seconds. One that stays there is a hardware
+A number pad on the same phone arrives the same way, marked not visible
+while below the screen, and `mobium keyboard` answered "already hidden"
+during that second.
+
+**Fixed:** before an action judges its target, and before the keyboard
+tool reads the keyboard, a keyboard below the screen is waited for, up to
+three seconds, visible or not. One that stays there is a hardware
 keyboard's, as on a simulator, and is not waited for again in the session.
+Measured on the phone: `login.sh` passes.
+
+### 464. otp.sh could not hide a number pad on a real iPhone
+
+**Found by:** running `otp.sh` on a real iPhone after 463. Its `hide`
+pressed Return, which a number pad does not have, so the pad stayed over
+the field and the Verify button, and Mobium rightly refused the tap. A
+simulator with a hardware keyboard never shows the pad.
+
+**Fixed:** when the keyboard is still up, the check taps the screen's
+heading, which is no control; MobiumApp's screen lets such a tap dismiss
+the keyboard. Measured on the phone: `otp.sh` passes.
 
 ## Findings that were not defects
 

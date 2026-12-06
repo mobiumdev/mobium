@@ -46,8 +46,13 @@ case "$DEV" in
 esac
 echo "--- $DEV ($PLATFORM)"
 
-# An iPhone has no key that hides the keyboard; return does, here.
-hide() { $M keyboard --hide >/dev/null 2>&1 || $M keyboard --key enter >/dev/null 2>&1 || true; }
+# An iPhone has no key that hides the keyboard; return does, here. A number
+# pad has no return key, so a tap on the screen's heading, which is no
+# control, dismisses it (CHALLENGES 464).
+hide() {
+  $M keyboard --hide >/dev/null 2>&1 || $M keyboard --key enter >/dev/null 2>&1 || true
+  $M keyboard 2>/dev/null | grep -q "keyboard is hidden" || $M tap 'text="One-time code"' >/dev/null 2>&1 || true
+}
 out() { $M text testid=otpOutcome; }
 entered() { $M text testid=otpEntered | sed 's/^entered: //'; }
 
