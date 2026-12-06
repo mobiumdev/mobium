@@ -322,6 +322,47 @@ supported when those pass, and only then.
       survives its terminal closing (still by hand: no runner has a terminal
       to close)
 
+## Client packages
+
+A `v*` tag builds the Python and JavaScript clients, stamped with the tag's
+version, and installs each into an empty project to read the version back
+(`packaging/clients.sh`). The release workflow then publishes the Python
+client to PyPI and the JavaScript client to npm by trusted publishing, so no
+token is stored anywhere. A tag with a pre-release part, `v0.1.0-rc2`, is
+`0.1.0rc2` on PyPI, which `pip install mobium` skips, and `0.1.0-rc2` on npm
+under the `next` dist-tag, never `latest`. A version number MUST NOT be
+reused: neither registry takes it again, even after a deletion.
+
+**Not yet published** (checked 2026-12-05): `mobium` is free on both.
+
+Once, before the first release that publishes them:
+
+- [ ] PyPI: an account with two-factor authentication, and a pending
+      publisher (Account, Publishing): project `mobium`, owner `mobiumdev`,
+      repository `mobium`, workflow `release.yml`, environment `pypi`. A
+      pending publisher reserves nothing until it is used.
+- [ ] npm: an account with two-factor authentication. A trusted publisher is
+      set on a package that exists, so the first version is published by
+      hand, and the workflow's npm job skips it with a notice. Publish the
+      tag's own build, never a local one:
+
+      gh run download <release run id> -R mobiumdev/mobium -n packages
+      npm login
+      npm publish npm/mobium-<version>.tgz --tag next
+
+- [ ] npm, after that: the package's settings, Trusted Publisher, GitHub
+      Actions: `mobiumdev`, `mobium`, `release.yml`, no environment. Then
+      disallow tokens in its publishing access. A new trusted publisher MUST
+      publish within two days or it lapses, so set it just before the next
+      tag.
+
+Each release, after the workflow's `pypi` and `npm` jobs:
+
+- [ ] `pip install --pre mobium==<PEP 440 version>` in a clean venv, and
+      `npm install mobium@<version>` in an empty folder, each followed by
+      its quick start in [quickstart/](quickstart/)
+- [ ] `npm view mobium dist-tags`: a release candidate is on `next` only
+
 ## The MCP Registry
 
 The release workflow attaches `mobium-<version>.mcpb` — the MCP bundle for
