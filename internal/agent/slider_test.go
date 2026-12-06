@@ -161,3 +161,29 @@ func TestAFillThatMovedNothingSaysSo(t *testing.T) {
 		t.Errorf("does not say what it still reads: %s", text)
 	}
 }
+
+// A slider with a control drawn over its middle is refused, naming it, and
+// not moved: a drag runs along the track, so it is not aimed around the
+// cover as a tap is. Ice Cubes' preview post took the touch (CHALLENGES 481).
+func TestFillOnACoveredSliderIsRefused(t *testing.T) {
+	xml := `<?xml version="1.0" encoding="UTF-8"?><XCUIElementTypeApplication type="XCUIElementTypeApplication" ` +
+		`name="App" label="App" enabled="true" visible="true" accessible="false" x="0" y="0" width="402" height="874">` +
+		`<XCUIElementTypeWindow type="XCUIElementTypeWindow" enabled="true" visible="true" accessible="false" x="0" y="0" width="402" height="874">` +
+		`<XCUIElementTypeSlider type="XCUIElementTypeSlider" value="100%" enabled="true" visible="true" ` +
+		`accessible="true" x="32" y="603" width="338" height="31" traits="Adjustable"/>` +
+		`<XCUIElementTypeButton type="XCUIElementTypeButton" name="Post" label="Post" enabled="true" visible="true" ` +
+		`accessible="true" x="140" y="590" width="120" height="60"/>` +
+		`</XCUIElementTypeWindow></XCUIElementTypeApplication>`
+	tree, err := uitree.ParseIOS([]byte(xml))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &sliderDriver{before: tree, after: sliderScreen(t, "70%")}
+	h := NewHandlers()
+	h.implicitWait, h.settleWindow = 0, 0
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendWDA}
+	_, err = h.typeTextOn(context.Background(), s, map[string]interface{}{"target": "role=slider", "text": "0.5"}, true)
+	if mobiumerr.CodeOf(err) != mobiumerr.ElementNotReachable || !strings.Contains(err.Error(), "Post") || len(d.moved) != 0 {
+		t.Errorf("fill under a button: %v, moved %v — want refused, naming it", err, d.moved)
+	}
+}

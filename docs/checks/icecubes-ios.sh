@@ -17,7 +17,7 @@
 #   - label=Close in the image viewer, and label=Display Settings in
 #     Settings, each find one control (215);
 #   - a tap on the selected tab is not reported as covered, and goes
-#     through: from a page inside Settings it returns to Settings (216);
+#     through: signed out, it opens the Add Account sheet (216, 481);
 #   - a tab behind the image viewer, and behind the Add Account sheet, is
 #     refused rather than reported tapped (217);
 #   - Display Settings' Font Scaling slider maps as a slider with its value,
@@ -218,18 +218,16 @@ TAB=$($M map | awk '/^@e[0-9]+ Settings \(button, selected\)$/ { print $1; exit 
 [ -n "$TAB" ] || fail "the Settings tab does not read as selected"
 said=$($M tap "$TAB" --json)
 echo "$said" | grep -q '"cover"' && fail "the selected tab was reported as covered: $said"
-$M wait "label=Display Settings" >/dev/null || fail "a tap on the selected tab did not return to Settings"
+# Signed out, the App Store build answers the selected Settings tab with
+# its Add Account sheet, checked by hand on the iPhone (CHALLENGES 481).
+$M wait "text=Instance URL" >/dev/null || fail "a tap on the selected tab opened no Add Account sheet"
 row "tabs" "one Display Settings; the selected tab not covered, went"
 
-# Back to the timeline, where the app offers to add an account again.
-$M tap label=Timeline,role=button >/dev/null
-if $M wait "text=Instance URL" >/dev/null 2>&1; then
-  out=$($M tap label=Settings,role=button 2>&1) && fail "the tab behind the sheet was reported tapped: $out"
-  echo "$out" | grep -q "another screen" || fail "the tab behind the sheet was refused for another reason: $out"
-  row "sheet" "the tab behind the Add Account sheet refused"
-else
-  printf '    %-12s %-58s NOT CHECKED\n' "sheet" "the app did not offer to add an account"
-fi
+out=$($M tap label=Timeline,role=button 2>&1) && fail "the tab behind the sheet was reported tapped: $out"
+echo "$out" | grep -q "another screen" || fail "the tab behind the sheet was refused for another reason: $out"
+row "sheet" "the tab behind the Add Account sheet refused"
+$M tap "label=Cancel,role=button" >/dev/null
+$M wait "label=Display Settings" >/dev/null || fail "Cancel did not close the Add Account sheet"
 signed_out
 $M terminate "$APP" >/dev/null 2>&1 || true
 echo PASS

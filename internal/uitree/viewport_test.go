@@ -141,3 +141,24 @@ func TestARowUnderAFloatingSearchFieldIsNotInView(t *testing.T) {
 		t.Fatal("no visible rows above the field: the in-view half cannot fail")
 	}
 }
+
+// Ice Cubes' Display Settings pins its navigation bar and a preview post
+// over the top of a list the full height of the screen. The shape measured
+// on an iPhone, with the post's words made up. Neither crosses the list's
+// top edge, and both were taken as in view (CHALLENGES 481).
+func TestAPostPinnedOverTheListIsNotInView(t *testing.T) {
+	tree := loadIOS(t, "ios27-icecubes-pinned-card.xml")
+	var list *Node
+	tree.Walk(func(n *Node) bool {
+		if n.Class == "XCUIElementTypeCollectionView" && list == nil {
+			list = n
+		}
+		return true
+	})
+	if list == nil {
+		t.Fatal("the fixture has no list")
+	}
+	if v := tree.Viewport(list); v.Y1 < 372 {
+		t.Errorf("the viewport %s starts above the pinned post's bottom edge, 372", v)
+	}
+}

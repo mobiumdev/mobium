@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-480 defects, 371 were found only by running against a real device. Thirty-seven
+481 defects, 372 were found only by running against a real device. Thirty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478 and 479 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
@@ -10143,6 +10143,29 @@ at a colon, so a value in it may change. Never past the list that holds
 it. map's locator gains `string`, the whole locator as written, and each
 client uses it. Measured on the iPhone: `role=slider within label=Font
 Scaling` and `role=slider within label=Line Spacing`, one slider each.
+
+### 481. A post pinned over a list hid its rows from scroll-to and fill
+
+**Found by:** `icecubes-ios.sh` on the iPhone 15 Plus, once 480 located
+the Font Scaling slider. Ice Cubes' Display Settings pins its navigation
+bar, at 59 to 113 points, and a preview post, at 153 to 372, over a list
+the full height of the screen. Neither crosses the list's top edge, under
+the status bar, so neither counted as a bar over it. `scroll-to "label=Font
+Scaling"` called the heading in view at y 62, which iOS reported hidden. A
+fill then dragged its slider under the post and read "nothing moved": the
+post took the touch. Once the post counted, the heading was out of view
+above it, and scroll-to swiped down, away from it, until the list unloaded
+its row.
+
+**Fixed:** something holding a control, pinned over the top third of a
+list, at least half its width, cuts the part of it in view. A target iOS
+reports hidden whose row is wholly out of view is nudged in by its row. A
+fill on a slider with a control over it is refused, naming the control: a
+drag runs along the track and cannot be aimed around it as a tap is. On
+the iPhone the slider then moved 50% to 150% and was put back at 150%,
+and `icecubes-ios.sh` passed. The check's tab step now expects the App
+Store build's Add Account sheet: signed out, the selected Settings tab
+opens it, which Lana confirmed by hand.
 
 ## Findings that were not defects
 

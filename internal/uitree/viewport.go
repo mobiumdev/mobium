@@ -26,9 +26,15 @@ func (t *Tree) Viewport(c *Node) Rect {
 		return v
 	}
 	seen := false
+	dialog := t.Dialog()
 	t.Walk(func(n *Node) bool {
 		if n == c {
 			seen = true
+			return true
+		}
+		if seen && !n.Within(c) && !c.Within(n) && n.Displayed && (dialog == nil || !n.Within(dialog)) &&
+			pinnedOverTop(n, c) && n.Bounds.Y2 > v.Y1 {
+			v.Y1 = n.Bounds.Y2
 			return true
 		}
 		if !seen || n.Within(c) || c.Within(n) || !n.Displayed || !isBar(n, c) {
@@ -114,6 +120,22 @@ func isBar(n, c *Node) bool {
 		return false
 	}
 	return holdsControl(n)
+}
+
+// pinnedOverTop reports something pinned over the top of c that starts
+// below its edge: Ice Cubes' Display Settings pins a preview post, inset
+// 40 points each side, from 153 to 372 points over a list the full height
+// of the screen, and its navigation bar, from 59 to 113. Neither crosses
+// the list's top edge, which is under the status bar, so neither was a
+// bar: scroll-to called a heading under the bar in view, and a slider under
+// the card was filled where the card took the touch (CHALLENGES 481).
+// Starting in c's top third, no more than a third of its height, at least
+// half its width, inside it across, holding a control, and not the
+// keyboard: an alert sits lower, and is a dialog besides.
+func pinnedOverTop(n, c *Node) bool {
+	b, cb := n.Bounds, c.Bounds
+	return !b.Empty() && b.Y1 >= cb.Y1 && 3*(b.Y1-cb.Y1) <= cb.Height() && 3*b.Height() <= cb.Height() &&
+		2*b.Width() >= cb.Width() && b.X1 >= cb.X1 && b.X2 <= cb.X2 && !keyboardPart(n) && holdsControl(n)
 }
 
 // floatsOverBottom reports a bar that floats over the bottom of c rather

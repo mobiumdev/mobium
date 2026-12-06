@@ -1295,9 +1295,11 @@ func TestHiddenRowIsNotOnScreen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Inside the list's bounds. Since 481 the New Contact bar, pinned over
+	// the list's top, takes that frame out of view too.
 	container := scrollContainerFor(tree, "down")
-	if container == nil || !inView(tree.Viewport(container), n.Bounds) {
-		t.Fatal("the hidden row's frame is not in view, so the test cannot fail")
+	if container == nil || !inView(container.Bounds, n.Bounds) {
+		t.Fatal("the hidden row's frame is not inside the list, so the test cannot fail")
 	}
 	if _, err := resolvedAndVisible(pick, tree, container); !errors.Is(err, errOffScreen) {
 		t.Errorf("a row iOS says is hidden was taken as on screen: %v", err)
@@ -1402,5 +1404,34 @@ func TestCoveredNodeIsNotBelowTheFold(t *testing.T) {
 	})
 	if !belowTheFold(tree, n) {
 		t.Errorf("the hidden row's text at %v was not taken for below the fold", n.Bounds)
+	}
+}
+
+// A heading under Ice Cubes' pinned post is not in view, and its row,
+// wholly out of view above the post, is what a scroll brings in: the scroll
+// swiped away from it until the list unloaded it (CHALLENGES 481).
+func TestAHeadingUnderAPinnedPostIsNudgedInByItsRow(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "uitree", "testdata", "ios27-icecubes-pinned-card.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree, err := uitree.ParseIOS(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, err := uitree.ParseLocator("label=Font Scaling")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pick := refPicker(loc, "")
+	if _, err := resolvedAndVisible(pick, tree, scrollContainerFor(tree, "down")); !errors.Is(err, errOffScreen) {
+		t.Errorf("a heading under the pinned post was taken as in view: %v", err)
+	}
+	n, in := offScreenTarget(pick, tree)
+	if n == nil || in == nil || n.Text != "" || n.Bounds.Height() != 100 {
+		t.Fatalf("offScreenTarget gave %v, want the heading's row", n)
+	}
+	if n.Bounds.Y2 > in.Bounds.Y1 {
+		t.Errorf("the row %s is not above the view %s", n.Bounds, in.Bounds)
 	}
 }
