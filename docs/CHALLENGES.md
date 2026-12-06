@@ -10,11 +10,11 @@ here was found by reading code or by a test written from imagination.** Of
 474 defects, 369 were found only by running against a real device. Thirty-three
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472 and 474 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
+design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
-363, 372, 373, 374, 378, 381, 407, 420, 421, 422, 423, 425, 426, 427 and 461 — came from reading code, the compiler, a test, a linter,
+363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427 and 461 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
