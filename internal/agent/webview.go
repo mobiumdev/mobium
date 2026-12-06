@@ -273,6 +273,13 @@ func (h *Handlers) webFrameIn(ctx context.Context, s *session) (*webview.Frame, 
 				return nil, nil, webDialogOver(text, s.webCtx)
 			}
 		}
+		if tree.Package() == chromePackage && s.web != nil {
+			if m, merr := s.web.LayoutMetrics(ctx); merr == nil {
+				if f := chromePageFrame(tree, m); f != nil {
+					return f, nil, nil
+				}
+			}
+		}
 		// Two causes look the same from here, and only the first has a
 		// remedy: the app moved to a screen with no WebView, or it still
 		// shows the page and has stopped putting the WebView in the
@@ -323,6 +330,57 @@ func (h *Handlers) webFrameIn(ctx context.Context, s *session) (*webview.Frame, 
 		}
 	}
 	return frame, kb, err
+}
+
+// chromePackage is Chrome on Android.
+const chromePackage = "com.android.chrome"
+
+// chromePageFrame places a Chrome page that has no WebView in the tree, as
+// Chrome 158 has none (CHALLENGES 473). The page lies inside the
+// compositor's view, below the toolbar or from the view's top once the
+// toolbar has scrolled away, and above the bottom bar or under it. Of those
+// rectangles, the one whose height NewFrame accepts as the page's is the
+// page; none, or more than one, and nil is returned.
+func chromePageFrame(tree *uitree.Tree, m *webview.Metrics) *webview.Frame {
+	var holder, toolbar, chin *uitree.Node
+	for _, n := range tree.AllFront() {
+		if n.Bounds.Empty() {
+			continue
+		}
+		switch n.ShortTestID() {
+		case "compositor_view_holder":
+			holder = n
+		case "control_container":
+			toolbar = n
+		case "edge_to_edge_bottom_chin":
+			chin = n
+		}
+	}
+	if holder == nil {
+		return nil
+	}
+	tops, bottoms := []int{holder.Bounds.Y1}, []int{holder.Bounds.Y2}
+	if toolbar != nil && toolbar.Bounds.Y2 > holder.Bounds.Y1 {
+		tops = append(tops, toolbar.Bounds.Y2)
+	}
+	if chin != nil && chin.Bounds.Y1 < holder.Bounds.Y2 {
+		bottoms = append(bottoms, chin.Bounds.Y1)
+	}
+	var found *webview.Frame
+	for _, top := range tops {
+		for _, bottom := range bottoms {
+			r := uitree.Rect{X1: holder.Bounds.X1, Y1: top, X2: holder.Bounds.X2, Y2: bottom}
+			f, err := webview.NewFrame(r, m)
+			if err != nil {
+				continue
+			}
+			if found != nil {
+				return nil
+			}
+			found = f
+		}
+	}
+	return found
 }
 
 // safariBundleID is mobile Safari, whose WebView is under its own chrome.

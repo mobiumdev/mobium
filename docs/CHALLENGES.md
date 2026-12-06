@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-470 defects, 367 were found only by running against a real device. Thirty-one
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467 and 470 — were met while
+474 defects, 369 were found only by running against a real device. Thirty-three
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472 and 474 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9973,6 +9973,64 @@ says "running" ended at once.
 **Fixed:** without the variable the check runs `--project android`, and
 after the click it waits for the run to say it started. Measured: it
 passes on the Android 15 emulator.
+
+### 471. On a Pixel, Back left Gemini's overlay open, as the refusal had said it would close it
+
+**Found by:** the release sweep, `assistant-overlay.sh` on the Pixel 8 Pro.
+A tap behind the assistant is refused, and the refusal said `app_press back`
+closes it. Gemini opens with its keyboard up: the first Back hid the
+keyboard, and Gemini stayed in front. The second closed it. On the Android
+15 emulator, Google Assistant closes on the first.
+
+**Fixed:** the remedy says Back may be needed a second time, and the check
+presses it up to twice, saying how many it took. Measured: 2 on the Pixel,
+1 on the emulator, both passing.
+
+### 472. flutter.sh read a switch the screen did not show
+
+**Found by:** the release sweep, on the Pixel 8 Pro, which was lying in
+landscape. `map` lists what is on screen, and the demo's Notifications
+switch was below the fold. The check also read the map two seconds after
+launch, by a sleep.
+
+**Fixed:** the check waits for the form, then scrolls to the switch before
+reading it, and back up after. Measured: passes on the Pixel in landscape and
+portrait, the Android 15 emulator and the iOS 26.5 simulator.
+
+### 473. Chrome 158 puts no WebView in the tree, so no tap into a page could be placed
+
+**Found by:** `chrome.sh` and `pwa.sh` on the Pixel 8 Pro, Chrome 158, in
+both orientations. Chrome was in front, its page answered over CDP, and the
+tree held 33 native nodes and nothing of the page. Android's own
+`uiautomator dump` showed the same 33, so it is Chrome, not the server. The
+Android 15 emulator's Chrome 124 still has its WebView.
+
+The page is drawn in `compositor_view_holder`. Measured in portrait at the
+top of a page: from the toolbar's bottom, 241, to the bottom bar's top,
+2190 — 1,949 pixels for a viewport of 867 CSS pixels at 2.25, 1,951.
+Scrolled, with the toolbar gone: from the view's top, 113, to the screen's
+bottom, under the bottom bar — 2,131 for 2,131. Landscape matched the first
+case within 2 pixels.
+
+**Fixed:** with no WebView in Chrome, the page is placed in Chrome's view,
+from the toolbar or the view's top, to the bottom bar or the view's bottom.
+Only the one of those rectangles whose height is the viewport's is used;
+none, or more than one, and the tap is refused as before. Measured:
+`chrome.sh` and `pwa.sh` pass on the Pixel, where the page counted each tap,
+and `chrome.sh` still passes on the emulator.
+
+### 474. A devicectl call that hung said only that it timed out, and printed the phone's UDID
+
+**Found by:** `graybox-biometric.sh` on the iPhone 15 Plus. A launch failed
+as "devicectl device process launch --device <udid> … timed out after 30s".
+The phone was asking for its passcode for this Mac, on its own screen, and
+every devicectl call, `info lockState` too, waited until it was entered.
+The message named neither, and carried the phone's UDID.
+
+**Fixed:** a devicectl error names the call with `<the iPhone>` for the
+UDID, and a timeout says to look at the phone: it may be locked or asking
+for its passcode. Measured: once the passcode was entered, the same calls
+answered at once.
 
 ## Findings that were not defects
 

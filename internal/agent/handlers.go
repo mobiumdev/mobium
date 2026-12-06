@@ -2084,8 +2084,8 @@ func siriOver(loc uitree.Locator, waited time.Duration) error {
 func assistantOver(name string, loc uitree.Locator) error {
 	return failedCheck(mobiumerr.ElementNotReachable, loc, checkReceivesEvents,
 		name+" is open over the app, and nothing on it matches; it stays until it is closed",
-		"app_press back closes it, then try again").
-		WithRemedy("app_press back closes it, then try again").
+		"app_press back closes it — a second time if the first only hid its keyboard — then try again").
+		WithRemedy("app_press back closes it — a second time if the first only hid its keyboard (CHALLENGES 471) — then try again").
 		WithDetail("locator", loc.String()).
 		WithDetail("assistant", name)
 }

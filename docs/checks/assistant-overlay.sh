@@ -61,12 +61,17 @@ echo "$out" | grep -q "app_press back" || fail "the refusal did not name back: $
 $M map 2>&1 | grep -q 'Pro (radio' && fail "the overlay is gone, so the refusal is not the case being checked"
 row "refused" "in ${took}s, naming the assistant and back"
 
-$M press back >/dev/null
-i=0; until closed; do
-  i=$((i + 1)); [ $i -lt 6 ] || fail "back did not close the assistant's overlay"; sleep 1
+# Gemini opens with its keyboard up, and the first back hides that
+# (CHALLENGES 471): back again, as the refusal says.
+presses=0
+for _ in 1 2; do
+  $M press back >/dev/null; presses=$((presses + 1))
+  i=0; until closed || [ $i -ge 5 ]; do i=$((i + 1)); sleep 1; done
+  closed && break
 done
+closed || fail "back, twice, did not close the assistant's overlay"
 $M tap 'label=Pro' >/dev/null || fail "the tap after back was refused"
 $M map 2>&1 | grep -q 'Pro (radio, checked)' || fail "the tap after back did not select Pro"
-row "back" "closed the overlay, and the tap landed"
+row "back" "$presses press(es) closed the overlay, and the tap landed"
 
 echo "PASS"
