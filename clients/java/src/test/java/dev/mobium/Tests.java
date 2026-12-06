@@ -131,6 +131,10 @@ public final class Tests {
         eq("ref", "@e1", e.ref());
         eq("locator", "text=Sign in", e.locator());
         eq("bounds", "[100,200][300,280]", e.bounds().toString());
+        // The whole locator, when the daemon sends it (CHALLENGES 480).
+        Element s = Element.from(Json.asObject(Json.parse("{\"ref\":\"@e4\",\"locator\":{\"kind\":\"role\","
+                + "\"value\":\"slider\",\"string\":\"role=slider within label=Font Scaling\"}}")));
+        eq("whole locator", "role=slider within label=Font Scaling", s.locator());
     }
 
     // -- the shapes ---------------------------------------------------------

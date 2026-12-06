@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-479 defects, 370 were found only by running against a real device. Thirty-seven
+480 defects, 371 were found only by running against a real device. Thirty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478 and 479 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
@@ -10123,6 +10123,26 @@ Mobium, so the change was the app's or iOS's.
 ref: a screen of the app's own, which stays, and closes with Done. The
 system share sheet is no longer exercised here. Measured on the iPhone:
 the step passed twice.
+
+### 480. map located an unnamed slider by a path that moved with its list
+
+**Found by:** `icecubes-ios.sh` on the iPhone 15 Plus. Ice Cubes' Display
+Settings sliders have no label, identifier or text, so map gave a path.
+The list lays its rows out lazily: the Font Scaling slider was
+…/6/1/0/0/0 and …/4/1/0/0/0 on one screen at two scroll positions, and a
+path taken from one read named a button in the next. `role=slider`
+matched three. Each slider shares a row with a heading that ends in its
+value, "Font Scaling: 1.5".
+
+map's JSON could not have carried a better locator either: it gave kind,
+value, exact and role, and every client joined kind and value alone.
+
+**Fixed:** with nothing of its own unique, an element is located by its
+role within a text in its row, when that finds it alone; the text is cut
+at a colon, so a value in it may change. Never past the list that holds
+it. map's locator gains `string`, the whole locator as written, and each
+client uses it. Measured on the iPhone: `role=slider within label=Font
+Scaling` and `role=slider within label=Line Spacing`, one slider each.
 
 ## Findings that were not defects
 

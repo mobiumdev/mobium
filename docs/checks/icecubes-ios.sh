@@ -169,17 +169,17 @@ $M wait "label=Match System" >/dev/null || fail "Display Settings did not open"
 # move lands exactly.
 # Followed by the locator map gives it, not its ref: every map renumbers,
 # and on the iPhone the screen shifted between two, so a ref taken from one
-# named a button in the next.
+# named a button in the next. The slider has no name; map locates it within
+# its heading, as a path moved with the list (CHALLENGES 480).
 slider() { $M map --json | python3 -c '
 import json, sys
 for e in json.load(sys.stdin)["elements"]:
     if e["role"] == "slider":
-        l = e["locator"]; print(l["kind"] + "=" + l["value"]); break'; }
+        print(e["locator"]["string"]); break'; }
 reads() { $M map --json | python3 -c '
 import json, sys
 for e in json.load(sys.stdin)["elements"]:
-    l = e.get("locator") or {}
-    if l.get("kind", "") + "=" + l.get("value", "") == sys.argv[1]:
+    if (e.get("locator") or {}).get("string") == sys.argv[1]:
         print(e.get("value", "")); break' "$1"; }
 labeled_by_value() { $M map --json | python3 -c '
 import json, sys

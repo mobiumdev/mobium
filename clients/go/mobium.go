@@ -66,10 +66,16 @@ type Locator struct {
 	Value string `json:"value"`
 	Exact bool   `json:"exact,omitempty"`
 	Role  string `json:"role,omitempty"`
+	// Whole is the locator as a caller writes it, with any role, within
+	// or nth; empty from an older daemon.
+	Whole string `json:"string,omitempty"`
 }
 
 // String renders the locator the way the tools accept it.
 func (l Locator) String() string {
+	if l.Whole != "" {
+		return l.Whole
+	}
 	if l.Kind == "" {
 		return ""
 	}

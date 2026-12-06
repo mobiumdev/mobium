@@ -1643,7 +1643,7 @@ def _element(e: dict[str, Any]) -> Element:
         label=e.get("label", ""),
         role=e.get("role", ""),
         bounds=Bounds(b.get("x1", 0), b.get("y1", 0), b.get("x2", 0), b.get("y2", 0)),
-        locator=f"{loc['kind']}={loc['value']}" if loc.get("kind") else "",
+        locator=loc.get("string") or (f"{loc['kind']}={loc['value']}" if loc.get("kind") else ""),
         context=e.get("context", ""),
         checked=e.get("checked"),
         selected=bool(e.get("selected")),
