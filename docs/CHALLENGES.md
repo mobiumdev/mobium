@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-469 defects, 367 were found only by running against a real device. Thirty
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466 and 467 — were met while
+470 defects, 367 were found only by running against a real device. Thirty-one
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467 and 470 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9958,6 +9958,21 @@ a drag aimed short of the other thumb carried it onto it.
 the other is still there, has stopped on it, and the fill reads both back
 as before. Aimed short of it, it is refused as 368 made it. Measured:
 `range-slider.sh` passes on the Android 15 emulator.
+
+### 470. test-ui.sh read the run as over before it had started
+
+**Found by:** the release sweep, on the Android emulator, with the October
+binary as well as the new one. "No step appeared while the test ran", after
+two seconds. Two faults in the check. Without `MOBIUM_IOS_DEVICE` it
+started every project, and the run was refused for the ios project, as
+`mobium test` refuses it, plainly; the check had counted one project and
+never left the other out. And read just after the click, the page's
+summary still said "9 tests, android": the loop that waits while the run
+says "running" ended at once.
+
+**Fixed:** without the variable the check runs `--project android`, and
+after the click it waits for the run to say it started. Measured: it
+passes on the Android 15 emulator.
 
 ## Findings that were not defects
 
