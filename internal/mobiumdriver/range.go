@@ -122,6 +122,13 @@ func dragThumb(ctx context.Context, n *uitree.Node, position float64, d thumbDri
 			return nil // the caller reads it back, and says so
 		}
 		moved := sameThumb(tree, n)
+		// Sent at or past the other thumb, it stops on it, and a thumb on
+		// the other is not in Android's tree: the met thumbs are the answer,
+		// read back by the caller. Short of it, the drag carried it too far
+		// (CHALLENGES 469).
+		if moved == nil && pastOther(n, other, x, ox, tol) && holds(tree, other.Label) {
+			return nil
+		}
 		if moved == nil {
 			return mobiumerr.New(mobiumerr.NotConfirmed, "after a drag, %q could no longer be read as one thumb "+
 				"of a two-thumb slider, so where it stopped is not known", n.Label).
@@ -242,6 +249,17 @@ func along(track uitree.Rect, inset, x int) float64 {
 // thumb of its name on a track in the same place, give or take a quarter
 // of a thumb — the shadow of an iOS app's thumb moved its track's frame by
 // a point.
+// holds is whether the tree has a node labeled label: a thumb alone, which
+// RangeThumb no longer reads as one of two.
+func holds(t *uitree.Tree, label string) bool {
+	found := false
+	t.Walk(func(c *uitree.Node) bool {
+		found = found || c.Label == label
+		return !found
+	})
+	return found
+}
+
 func sameThumb(t *uitree.Tree, thumb *uitree.Node) *uitree.Node {
 	var found *uitree.Node
 	slack := thumb.Bounds.Width() / 4

@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-468 defects, 366 were found only by running against a real device. Thirty
+469 defects, 367 were found only by running against a real device. Thirty
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466 and 467 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
@@ -9942,6 +9942,22 @@ check asks for, was waited out, and by then the app's prompt had closed.
 **Fixed:** only the enrolled finger is presented again; a stranger's
 lockout is reported. Measured: `biometric.sh` passes twice of two on the
 Android 15 emulator. Not yet run again on Android 17, where 445 was found.
+
+### 469. A fill blocked by the other thumb was refused as a lost thumb
+
+**Found by:** the release sweep. `range-slider.sh` failed on the Android 15
+emulator: with the end thumb at 0.5, a fill of the start thumb to 0.9
+answered "could no longer be read as one thumb of a two-thumb slider". The
+app said $30 – $30: the start thumb had stopped on the end, which is the
+right answer. With the two thumbs on one point, Android's tree held only
+"Range end". The check passed at the commit that added it, and a bisect
+named 368's change, which refuses a thumb lost from the tree: on Horizon OS
+a drag aimed short of the other thumb carried it onto it.
+
+**Fixed:** a thumb sent at or past the other one, lost from the tree while
+the other is still there, has stopped on it, and the fill reads both back
+as before. Aimed short of it, it is refused as 368 made it. Measured:
+`range-slider.sh` passes on the Android 15 emulator.
 
 ## Findings that were not defects
 
