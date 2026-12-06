@@ -874,6 +874,27 @@ func (t *Tree) Keyboard() *Node {
 	return found
 }
 
+// KeyboardBelowScreen reports a keyboard the tree places wholly below the
+// screen. A real iPhone reports the keyboard for a password field there for
+// about a second as it slides up, with the Passwords bar over the field
+// below (CHALLENGES 463); a simulator with a hardware keyboard keeps it
+// there.
+func (t *Tree) KeyboardBelowScreen() bool {
+	var screen Rect
+	below := false
+	t.Walk(func(n *Node) bool {
+		if screen.Empty() && !n.Bounds.Empty() {
+			screen = n.Bounds
+		}
+		if n.Class == "XCUIElementTypeKeyboard" && n.Displayed && !n.Bounds.Empty() {
+			below = n.Bounds.Y1 >= screen.Y2
+			return false
+		}
+		return true
+	})
+	return below
+}
+
 // CoveredByScreen reports whether n is on a screen of the app that another
 // screen has been put in front of: a full-screen view, a sheet the app
 // presents itself. iOS keeps the screen behind in the tree, and a tap on a

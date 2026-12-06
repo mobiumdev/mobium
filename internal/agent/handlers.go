@@ -2096,6 +2096,34 @@ func siriInTheWay(err error) bool {
 	return ok && e.Code == mobiumerr.ElementNotReachable && e.Details["siri"] != nil
 }
 
+// keyboardArrived reads the screen again while it holds a keyboard below
+// the screen, for up to keyboardArrival, and returns the last read. One that
+// stays there is a hardware keyboard's, and is not waited for again in the
+// session (CHALLENGES 463).
+func (h *Handlers) keyboardArrived(ctx context.Context, s *session, t *uitree.Tree) (*uitree.Tree, error) {
+	if s.keyboardParked || !t.KeyboardBelowScreen() {
+		return t, nil
+	}
+	by := time.Now().Add(keyboardArrival)
+	for time.Now().Before(by) {
+		select {
+		case <-ctx.Done():
+			return t, ctx.Err()
+		case <-time.After(pollInterval):
+		}
+		next, err := s.driver.Snapshot(ctx)
+		if err != nil {
+			continue
+		}
+		t = next
+		if !t.KeyboardBelowScreen() {
+			return t, nil
+		}
+	}
+	s.keyboardParked = true
+	return t, nil
+}
+
 // resolveNodeOnce is resolveNode without the dialog rules.
 func (h *Handlers) resolveNodeOnce(ctx context.Context, s *session, target string) (*uitree.Node, *uitree.Tree, error) {
 	loc, err := h.locatorFor(s.dev.Serial, target)
@@ -2136,6 +2164,10 @@ func (h *Handlers) resolveNodeOnce(ctx context.Context, s *session, target strin
 			// what it was.
 			resolveErr, readFailed = err, true
 			return false, nil
+		}
+		t, err = h.keyboardArrived(ctx, s, t)
+		if err != nil {
+			return false, err
 		}
 		readFailed = false
 		tree = t
@@ -2494,7 +2526,7 @@ func (h *Handlers) lightResolve(ctx context.Context, s *session, loc uitree.Loca
 	readAt := time.Now()
 	t, ok, err := lr.LightSnapshot(ctx)
 	took := time.Since(readAt)
-	if err != nil || !ok || hasDialogOrKeyboard(t) {
+	if err != nil || !ok || hasDialogOrKeyboard(t) || (t.KeyboardBelowScreen() && !s.keyboardParked) {
 		return nil, nil, 0, false
 	}
 	n, err := pickOne(loc, t)

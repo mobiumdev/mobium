@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-462 defects, 363 were found only by running against a real device. Twenty-seven
+463 defects, 364 were found only by running against a real device. Twenty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459 and 460 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy — 4, 5, 6, 14, 23,
@@ -9857,6 +9857,23 @@ inside the list lies wholly out of view, as 424's row did. A covered node
 has every ancestor in view, and the hit test judges it. Measured on the
 iOS 26.5 simulator: `hit-test.sh`, `obstruction.sh` and `mobium-app.sh`
 pass.
+
+### 463. A tap pressed the Passwords bar of a keyboard still arriving
+
+**Found by:** the release sweep, on a real iPhone on iOS 27.2.1. `login.sh`,
+`otp.sh` and `trace.sh` failed there, and MobiumApp left the screen after a
+tap on Log In with a password typed. It had not crashed. Read every second
+after the typing, the tree put the keyboard below the screen, at y 976 of
+932, with the Passwords bar at 932; a second later the bar was at 585 and
+the keyboard at 629. Log In runs from 564 to 613, so the bar covers its
+center. Mobium read the screen in that first second, found no keyboard
+over the button, and tapped its center as the bar arrived. The phone's
+owner saw the bar over the button. With the keyboard dismissed first, the
+same tap worked. The iOS 27.0 and 26.5 simulators passed `login.sh`.
+
+**Fixed:** before an action judges its target, a keyboard below the screen
+is waited for, up to three seconds. One that stays there is a hardware
+keyboard's, as on a simulator, and is not waited for again in the session.
 
 ## Findings that were not defects
 

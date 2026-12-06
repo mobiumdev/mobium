@@ -19,6 +19,11 @@ import (
 // roughly four times a second, and the slow one polls as fast as it can.
 const pollInterval = 250 * time.Millisecond
 
+// keyboardArrival is how long a keyboard below the screen is waited for. A
+// real iPhone's password keyboard was there for about a second (CHALLENGES
+// 463).
+const keyboardArrival = 3 * time.Second
+
 // implicitWait is how long an action retries before giving up on its target.
 //
 // Every action re-resolves its target against a fresh snapshot, which means
