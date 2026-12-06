@@ -313,11 +313,15 @@ this is what is not.
   receive it, into a package that carries the LICENSE, a README and full
   metadata, and each has been installed from that package into a clean project
   and run on an Android emulator and an iOS simulator — the Java one from both
-  Maven and Gradle. What remains is the release itself: accounts and tokens on
-  PyPI, npm, NuGet and the Maven Central Portal (the `dev.mobium` namespace is
-  verified by a TXT record on `mobium.dev`), a GPG key for Maven Central, and a
-  tag — `v0.1.0`, and `clients/go/v0.1.0` for the Go module. All four names
-  were unclaimed on 2026-09-27, and still were on 2026-11-26.
+  Maven and Gradle. **Python and JavaScript are published** as release
+  candidates from the `v0.1.0-rc2` tag (2026-12-05): `mobium 0.1.0rc2` on PyPI
+  and `mobium@0.1.0-rc2` on npm, each installed from its registry and run
+  through its quick start on an Android emulator. A tag publishes both from
+  the release workflow (docs/RELEASE-CHECKLIST.md, "Client packages"). What
+  remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace is
+  verified by a TXT record on `mobium.dev`): accounts, a GPG key for Maven
+  Central, and their jobs in the release workflow — and `clients/go/v0.1.0`
+  for the Go module.
 - **Prebuilt `mobium` binaries — released as `v0.1.0-rc1`, 2026-10-28.**
   `make dist` builds all six platforms, static and without build paths, into
   archives with the license, notices and README and a `SHA256SUMS`; the

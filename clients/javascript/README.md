@@ -24,6 +24,14 @@ try {
 `quit()` ends it. `platform: 'ios'` drives an iOS
 simulator or iPhone the same way.
 
+## Install
+
+```sh
+npm install mobium@next
+```
+
+The client is a release candidate, published under the `next` tag.
+
 ## Requirements
 
 - Node.js 18 or later.

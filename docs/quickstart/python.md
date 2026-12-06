@@ -12,12 +12,12 @@ Python 3.9 or later.
 
 ## 2. Install the client
 
-Not on PyPI yet — pip installs it straight from GitHub, which needs `git` on your `PATH`. After the first release this becomes `pip install mobium`.
+From PyPI. The client is a release candidate, `0.1.0rc2`, so `--pre` lets pip take it.
 
 ```sh
 mkdir quickstart && cd quickstart
 python3 -m venv .venv
-.venv/bin/pip install "mobium @ git+https://github.com/mobiumdev/mobium.git#subdirectory=clients/python"
+.venv/bin/pip install --pre mobium
 ```
 
 ## 3. The code

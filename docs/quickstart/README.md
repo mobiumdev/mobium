@@ -71,9 +71,9 @@ mobium --version
 
 It lands in `$(go env GOPATH)/bin`; make sure that is on your `PATH`.
 
-Each client page says how to install that client. Python (with `git`) and Go
-install straight from GitHub today; JavaScript, Java and .NET need a clone of the
-repository until their first release on npm, Maven Central and NuGet.
+Each client page says how to install that client. Python and JavaScript
+install from PyPI and npm, and Go straight from GitHub; Java and .NET need a
+clone of the repository until their first release on Maven Central and NuGet.
 
 **Working on Mobium itself** — building from source, running the tests,
 sending a change? That is [DEVELOPMENT.md](../DEVELOPMENT.md), not this page.

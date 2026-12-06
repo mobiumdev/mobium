@@ -22,6 +22,14 @@ with start(platform="android", app="com.android.settings") as device:
 `quit()` — or leaving the `with` block — ends it.
 `platform="ios"` drives an iOS simulator or iPhone the same way.
 
+## Install
+
+```sh
+pip install --pre mobium
+```
+
+The client is a release candidate, so `--pre` lets pip take it.
+
 ## Requirements
 
 - Python 3.9 or later.

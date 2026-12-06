@@ -12,13 +12,12 @@ Node.js 18 or later.
 
 ## 2. Install the client
 
-Not on npm yet, and npm cannot install a package from a folder inside a repository, so until the first release it installs from a clone. After the release this becomes `npm install mobium`.
+From npm. The client is a release candidate, `0.1.0-rc2`, published under the `next` tag.
 
 ```sh
-git clone https://github.com/mobiumdev/mobium.git ~/mobium
 mkdir quickstart && cd quickstart
 npm init -y
-npm install ~/mobium/clients/javascript
+npm install mobium@next
 ```
 
 ## 3. The code
