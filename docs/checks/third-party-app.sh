@@ -49,6 +49,11 @@ echo "--- $DEV"
 if [ -n "$APK" ]; then
   $M install "$APK" >/dev/null
 fi
+# Wikipedia's fundraising appeal opens in season, over the feed or an
+# article (CHALLENGES 475). Close commits to nothing; the other buttons
+# answer the appeal.
+$M dialogs --when "The internet is changing" --press Close >/dev/null
+at_exit "$M dialogs --clear >/dev/null 2>&1 || true"
 # Verify by reading the state back: `install` reporting success is not the
 # same as the package being there, and this whole project exists downstream of
 # that distinction.
@@ -68,7 +73,13 @@ while [ $i -lt 8 ]; do
   if $M map | grep -q 'Forward'; then $M tap 'label=Forward' >/dev/null; else break; fi
   i=$((i + 1))
 done
-sleep 3
+# Wikipedia reopens on the last article read. Back leads to the feed; wait
+# answers the appeal on the way, which map does not.
+i=0
+until $M wait 'label=Search' --timeout 10s >/dev/null 2>&1; do
+  [ $i -lt 4 ] || fail "the feed never came: no Search after $i presses of back"
+  $M press back >/dev/null; i=$((i + 1))
+done
 
 # The measurement the gate exists for. A map nobody can read is a map that
 # does not work, and one runaway entry is enough to ruin it.

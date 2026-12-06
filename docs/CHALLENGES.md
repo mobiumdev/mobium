@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-474 defects, 369 were found only by running against a real device. Thirty-three
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472 and 474 — were met while
+475 defects, 369 were found only by running against a real device. Thirty-four
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474 and 475 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -10031,6 +10031,25 @@ The message named neither, and carried the phone's UDID.
 UDID, and a timeout says to look at the phone: it may be locked or asking
 for its passcode. Measured: once the passcode was entered, the same calls
 answered at once.
+
+### 475. A dialog rule went unconsulted for a tap into a page
+
+**Found by:** `third-party-app.sh` on the Android 15 emulator. Wikipedia's
+fundraising appeal, "The internet is changing.", opened over an article.
+The check declared `dialogs --when "The internet is changing" --press
+Close`, and a tap by text into the article's WebView was still refused:
+"a dialog is over the app". A native tap consults the rules; a tap into a
+page did not.
+
+The check had a fault of its own: Wikipedia reopens on the last article
+read, and the check assumed the feed. It mapped the appeal as the feed.
+
+**Fixed:** an action that places the page on screen answers a rule for a
+dialog over it, then places the page again. The check waits for the feed's
+Search, which answers the rule, pressing back to reach it. Measured: the
+rule closed the appeal, and the check passed three runs in a row. Those
+runs did not record whether it opened over the article again; a unit test
+covers that case.
 
 ## Findings that were not defects
 
