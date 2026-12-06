@@ -6,6 +6,11 @@
 # A pull request that touches this file or the Makefile does everything but
 # the release, so the build is proven before a tag ever needs it.
 #
+# The same tag publishes the Python client to PyPI and the JavaScript client
+# to npm, both by trusted publishing: no token is stored here.
+# docs/RELEASE-CHECKLIST.md, "Client packages", is what each registry needs
+# first.
+#
 # Nothing here signs or notarizes the macOS binaries: that needs an Apple
 # Developer Program membership. docs/SETUP.md says what that means for
 # someone who downloads one.
@@ -20,6 +25,9 @@ on:
       - Makefile
       - .github/workflows/release.yml
       - packaging/mcp/**
+      - packaging/clients.sh
+      - clients/python/pyproject.toml
+      - clients/javascript/package.json
 
 permissions:
   contents: read
@@ -108,6 +116,19 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Client packages
+        run: packaging/clients.sh "$VERSION" packages
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: packages/
+          if-no-files-found: error
+
   publish:
     name: Publish the release
     needs: build
@@ -133,3 +154,69 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* $pre \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "mobium ${GITHUB_REF_NAME}" \
             --notes "Prebuilt mobium for macOS, Linux and Windows, amd64 and arm64, and mobium-${GITHUB_REF_NAME#v}.mcpb, the MCP bundle for macOS and Linux. Check a download against SHA256SUMS. The macOS binaries are not notarized; see docs/SETUP.md."
+
+  pypi:
+    name: Publish the Python client to PyPI
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/python/
+
+  npm:
+    name: Publish the JavaScript client to npm
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: npm install -g npm@11.6.2
+
+      # A trusted publisher is set on a package that exists, so the first
+      # version is published by hand and this skips it. A prerelease goes to
+      # the next tag, never latest.
+      - name: Publish
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          if ! out=$(npm view mobium version 2>&1); then
+            if grep -q E404 <<<"$out"; then
+              echo "::notice::mobium is not on npm yet. Publish its first version by hand."
+              exit 0
+            fi
+            echo "$out"; exit 1
+          fi
+          if [ "$(npm view "mobium@$v" version)" = "$v" ]; then
+            echo "::notice::mobium@$v is already on npm"
+            exit 0
+          fi
+          tag=latest
+          case "$v" in *-*) tag=next ;; esac
+          npm publish "packages/npm/mobium-$v.tgz" --tag "$tag"
+          for _ in 1 2 3 4 5 6; do
+            [ "$(npm view "mobium@$v" version)" = "$v" ] && { npm view mobium dist-tags; exit 0; }
+            sleep 10
+          done
+          echo "mobium@$v was published but npm does not list it"; exit 1

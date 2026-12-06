@@ -20,3 +20,8 @@ __pycache__/
 
 # mobium test reports
 mobium-report/
+
+# Python package build output. setuptools reuses a stale build/lib, so these
+# must never be committed: a release builds them fresh.
+clients/python/build/
+clients/python/*.egg-info/
