@@ -12,7 +12,8 @@
 # a second run reuses it. On a phone with Play services Chrome mints a WebAPK,
 # a real package: the check launches it by its package name, holds
 # app_launch to saying it is an installed web app (CHALLENGES 202), and
-# uninstalls it afterwards if the check installed it. On a phone it prints no
+# if the check installed it, removes its home-screen icon and uninstalls it
+# (CHALLENGES 476). On a phone it prints no
 # listing — a context list there is somebody's tabs — and closes the tabs it
 # opened.
 #
@@ -86,25 +87,24 @@ row() { printf '    %-12s %-58s ok\n' "$1" "$2"; }
 echo "--- $DEV ($PLATFORM)"
 $M context NATIVE_APP >/dev/null 2>&1 || true
 
-# icon prints the ref of the first Squoosh icon on the home screen, if any.
-# The launcher is read more than once: just after a boot, or straight after
-# leaving Chrome, its first map can come before its icons — a miss there
+# icon prints the ref of a Squoosh icon on the home screen, with its page in
+# view, or nothing. Every page is read: the Pixel 8 Pro's launcher put the
+# WebAPK's icon on its second. Only a placed icon counts, not the launcher's
+# "Predicted app: Squoosh". A launcher's first map, just after a boot or
+# straight after leaving Chrome, can come before its icons: a miss there
 # installed a second copy, and then a third.
 icon() {
-  $M press home >/dev/null
-  r=""
   for _ in 1 2 3; do
-    sleep 2
-    r=$($M map | grep -m1 'Squoosh (button)' | awk '{print $1}') || true
-    [ -n "$r" ] && break
-    if [ "$PLATFORM" = ios ]; then
-      $M swipe left >/dev/null; sleep 2
-      r=$($M map | grep -m1 'Squoosh (button)' | awk '{print $1}') || true
-      [ -n "$r" ] && break
-      $M press home >/dev/null
-    fi
+    $M press home >/dev/null; sleep 2
+    last=""
+    for _ in 1 2 3 4 5 6; do
+      page=$($M map)
+      r=$(echo "$page" | grep -m1 '^@e[0-9]* Squoosh (button)$' | awk '{print $1}') || true
+      [ -n "$r" ] && { echo "$r"; return; }
+      [ "$page" = "$last" ] && break
+      last=$page; $M swipe left >/dev/null; sleep 2
+    done
   done
-  echo "$r"
 }
 
 # On Android the launcher shows Chrome's web-app icons only while Chrome is
@@ -118,6 +118,10 @@ APK=""; INSTALLED=""
 [ "$PLATFORM" = android ] && APK=$(squooshApk)
 ICON=""
 [ -z "$APK" ] && ICON=$(icon)
+if [ -n "$PHONE" ] && [ -z "$APK" ] && [ -n "$ICON" ]; then
+  $M press home >/dev/null
+  fail "a Squoosh icon is on the home screen with no Squoosh installed: a dead one. Remove it (long-press, Remove), then run again"
+fi
 if [ -z "$APK" ] && [ -z "$ICON" ]; then
   $M open https://squoosh.app >/dev/null; sleep 5
   if [ "$PLATFORM" = android ]; then
@@ -171,6 +175,15 @@ cleanup() {
   [ -n "$PHONE" ] && closeTabs "example\\.com/\\?pwa=$RUN|squoosh\\.app/$"
   [ -n "$INSTALLED" ] || return 0
   $M context NATIVE_APP >/dev/null 2>&1 || true
+  # Uninstalling a WebAPK leaves its icon, dead.
+  r=$(icon)
+  if [ -n "$r" ]; then
+    $M long-press "$r" >/dev/null; sleep 1
+    $M tap 'text=Remove' >/dev/null 2>&1 || true
+    [ -z "$(icon)" ] || { $M press home >/dev/null; echo "FAIL: the icon this check's install put on the home screen is still there" >&2; exit 1; }
+    row "unpinned" "the home-screen icon the install added is removed"
+  fi
+  $M press home >/dev/null
   adb -s "$DEV" uninstall "$APK" >/dev/null 2>&1 || true
   [ -z "$(squooshApk)" ] || { echo "FAIL: $APK, which this check installed, is still installed" >&2; exit 1; }
   row "removed" "the WebAPK this check installed is uninstalled"
