@@ -43,13 +43,13 @@ what it printed.
 ## 1. Install mobium
 
 Take a prebuilt binary from a
-[release](https://github.com/mobiumdev/mobium/releases) — v0.1.0-rc1 is the
-first, a release candidate — for macOS, Linux or Windows, on amd64 or arm64.
+[release](https://github.com/mobiumdev/mobium/releases) — so far, release
+candidates — for macOS, Linux or Windows, on amd64 or arm64.
 It is one static file and needs nothing else. On macOS or Linux, with your
 system and the release you want:
 
 ```sh
-v=0.1.0-rc1; os=darwin; arch=arm64          # os: darwin or linux; arch: arm64 or amd64
+v=0.1.0-rc4; os=darwin; arch=arm64          # os: darwin or linux; arch: arm64 or amd64
 base=https://github.com/mobiumdev/mobium/releases/download/v$v
 curl -LO "$base/mobium_${v}_${os}_${arch}.tar.gz" -LO "$base/SHA256SUMS"
 shasum -a 256 -c --ignore-missing SHA256SUMS   # must say OK

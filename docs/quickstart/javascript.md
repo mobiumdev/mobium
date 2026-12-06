@@ -12,7 +12,7 @@ Node.js 18 or later.
 
 ## 2. Install the client
 
-From npm. The client is a release candidate, `0.1.0-rc2`, published under the `next` tag.
+From npm. The client is a release candidate, published under the `next` tag.
 
 ```sh
 mkdir quickstart && cd quickstart

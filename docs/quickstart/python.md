@@ -12,7 +12,7 @@ Python 3.9 or later.
 
 ## 2. Install the client
 
-From PyPI. The client is a release candidate, `0.1.0rc2`, so `--pre` lets pip take it.
+From PyPI. The client is a release candidate, so `--pre` lets pip take it.
 
 ```sh
 mkdir quickstart && cd quickstart
