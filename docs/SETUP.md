@@ -49,7 +49,7 @@ binary, the license and its notices, and the README, and `SHA256SUMS` over
 all of them. The binary is static — nothing else to install with it.
 
 ```sh
-v=0.1.0-rc1; os=darwin; arch=arm64      # the release you want; os linux, arch amd64 (Windows: the .zip)
+v=0.1.0-rc4; os=darwin; arch=arm64      # the release you want; os linux, arch amd64 (Windows: the .zip)
 base=https://github.com/mobiumdev/mobium/releases/download/v$v
 curl -LO "$base/mobium_${v}_${os}_${arch}.tar.gz" -LO "$base/SHA256SUMS"
 shasum -a 256 -c --ignore-missing SHA256SUMS   # must say OK
