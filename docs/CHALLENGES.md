@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-456 defects, 361 were found only by running against a real device. Twenty-four
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439 and 443 — were met while
+457 defects, 361 were found only by running against a real device. Twenty-five
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443 and 457 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other sixty-nine — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -9780,6 +9780,20 @@ before, and stopping the daemon discards one never taken up. Measured on
 the simulator: the same test between start and stop, and the recording was
 saved, 747 frames over 32.2 s, showing the runner's restart and the whole
 test. The binary before lost it.
+
+### 457. biometric.sh failed on Android 17 after 446 named the PIN pad
+
+**Found by:** running `biometric.sh` on the Android 17 emulator. Its
+lockout row failed three times of three: "no lockout after 2 strangers",
+with 446's refusal, "the finger was presented to the device's PIN pad". It
+failed the same way with an older MobiumApp, so the app was ruled out. 446
+changed what Mobium says when Android 17's prompt goes over to the PIN
+before a touch counts as a lockout. The check still waited for "locked out",
+and never reached its own branch for the PIN prompt.
+
+**Fixed:** the check takes either answer as the lockout, then backs out of
+the PIN prompt as before, and the app hears the cancel. Measured: two runs
+of two passed on the Android 17 emulator.
 
 ## Findings that were not defects
 
