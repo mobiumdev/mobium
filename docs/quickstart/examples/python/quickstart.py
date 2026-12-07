@@ -3,8 +3,13 @@
     MOBIUM_PLATFORM=android python3 quickstart.py    # or ios
 """
 import os
+import sys
 
 from mobium import start
+
+# A label can hold any character: Android's "Wi‑Fi" has a U+2011 hyphen.
+# Windows prints to a pipe in a code page that lacks most of them.
+sys.stdout.reconfigure(encoding="utf-8")
 
 # Settings is on every emulator, simulator and phone, with nothing to install.
 PLATFORMS = {

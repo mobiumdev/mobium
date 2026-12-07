@@ -87,6 +87,24 @@ python.org's installer gives `python` alone; the client passed under
 `python`, and the checks now run `python` for `python3` when the
 placeholder is all there is (CHALLENGES, "Environment traps").
 
+**Every Android check from Windows on ARM, 2026-12-06**, on main at
+6dbe5b9, in the same virtual machine. `go test ./...` passes. The emulator
+is again the Mac's Android 15 one, reached through the relay, now with its
+console port too, so `adb emu` works. Of 74 checks, 62 passed and 8
+refused as not applicable: iOS, TV, Wear OS, automotive, desktop, a grid.
+Three could not pass in this setup. `audio` needs the emulator's
+discovery file, which is on the Mac. `network` serves from the machine
+running the check, but the emulator's 10.0.2.2 is the Mac. `twa` needs an
+app this emulator lacks, and fails the same way on the Mac. The emulator
+froze twice under the WebView checks, on the Mac. The checks each freeze
+cut short passed when run again. Two checks were at fault and are fixed
+(CHALLENGES 483). The v0.1.0-rc4 archives matched SHA256SUMS. Both
+binaries, arm64 and amd64 under Windows' x64 emulation, ran `doctor`
+clean and passed the JavaScript quick start from npm. The Python quick
+start from PyPI crashed on both, printing a Settings row to a pipe
+(CHALLENGES 482). No full sweep has yet run on an emulator that Windows
+hosts.
+
 **Run again on 2026-10-27**, on main at d36ce9e, Windows 11 build 26200:
 `go test ./...` passes; `mobium mcp` lists 78 tools; the quick start passes
 in Windows PowerShell 5.1 and PowerShell 7.6; `clients.sh` passed all five

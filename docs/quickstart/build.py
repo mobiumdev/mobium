@@ -75,7 +75,8 @@ CLIENTS = [
         "slug": "python", "name": "Python", "file": "python/quickstart.py", "lang": "python",
         "needs": "Python 3.9 or later.",
         "install_note": "From PyPI. The client is a release candidate, so `--pre` lets "
-                        "pip take it.",
+                        "pip take it. On Windows the venv's programs are in "
+                        "`.venv\\Scripts`, not `.venv/bin`.",
         "install": ('mkdir quickstart && cd quickstart\n'
                     'python3 -m venv .venv\n'
                     '.venv/bin/pip install --pre mobium'),
