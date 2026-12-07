@@ -336,11 +336,14 @@ put its first version on `latest` as well as `next`: a final `0.1.0` moves
 both registries' default install off the candidate. A version number MUST
 NOT be reused: neither registry takes it again, even after a deletion.
 
-**Published** from the `v0.1.0-rc2` tag (2026-12-05): `0.1.0rc2` on PyPI by
-the workflow, and `0.1.0-rc2` on npm by hand, byte for byte the tag run's
-package. npm also lists `0.0.0-stage`, a placeholder from its processing.
-Both installed from their registries and ran their quick starts on an
-Android emulator.
+**Published** from the `v0.1.0` tag (2026-12-07): `0.1.0` on PyPI by the
+workflow, and `0.1.0` on npm, staged by the workflow and approved by hand.
+Each is byte for byte the tag run's package. `pip install mobium` and
+`npm install mobium` took 0.1.0, and each ran its quick start on an
+Android emulator with the release's macOS arm64 binary. So did the Go
+client at `clients/go/v0.1.0`. The first candidates, from `v0.1.0-rc2`
+(2026-12-05), went to npm by hand. npm also lists `0.0.0-stage`, a
+placeholder from its processing.
 
 Once, before the first release that publishes them:
 

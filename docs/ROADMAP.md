@@ -313,22 +313,22 @@ this is what is not.
   receive it, into a package that carries the LICENSE, a README and full
   metadata, and each has been installed from that package into a clean project
   and run on an Android emulator and an iOS simulator — the Java one from both
-  Maven and Gradle. **Python and JavaScript are published** as release
-  candidates from the `v0.1.0-rc2` tag (2026-12-05): `mobium 0.1.0rc2` on PyPI
-  and `mobium@0.1.0-rc2` on npm, each installed from its registry and run
-  through its quick start on an Android emulator. A tag publishes both from
+  Maven and Gradle. **Python and JavaScript are published** from the
+  `v0.1.0` tag (2026-12-07): `mobium 0.1.0` on PyPI and `mobium@0.1.0` on
+  npm, each installed from its registry and run through its quick start on
+  an Android emulator. The Go module is tagged `clients/go/v0.1.0`. A tag publishes both from
   the release workflow (docs/RELEASE-CHECKLIST.md, "Client packages"). What
   remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace is
   verified by a TXT record on `mobium.dev`): accounts, a GPG key for Maven
-  Central, and their jobs in the release workflow — and `clients/go/v0.1.0`
-  for the Go module.
-- **Prebuilt `mobium` binaries — released as `v0.1.0-rc1`, 2026-10-28.**
+  Central, and their jobs in the release workflow.
+- **Prebuilt `mobium` binaries — released as `v0.1.0`, 2026-12-07.**
   `make dist` builds all six platforms, static and without build paths, into
   archives with the license, notices and README and a `SHA256SUMS`; the
   release workflow runs it on a `v*` tag, checks every archive and the Linux
   binary's `--version`, and attaches them to the release, and on a pull
   request does all of that but the release. `v0.1.0-rc1` was the first tag,
-  a prerelease. What is left: the final `v0.1.0`; a Homebrew tap; and
+  a prerelease, on 2026-10-28, and four candidates came before the final.
+  What is left: a Homebrew tap; and
   notarizing the macOS binaries, which needs an Apple Developer Program membership — until then
   [SETUP.md](SETUP.md#installing-a-release) says to download with `curl`.
 - **Video walkthroughs** of the quick start, one per client, once the clients'
