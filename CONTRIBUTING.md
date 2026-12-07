@@ -102,8 +102,6 @@ old binary.
 - **No runtime dependencies.** Mobium is one static binary. A feature that
   needs Node or Python on the user's machine is the wrong design. Device-side
   agents are pinned by version and verified by checksum.
-- **American spelling** in code, comments and docs.
-  `docs/checks/american-spelling.py scan` checks it, and `make ci` runs it.
 - **Never name a Go file `*_ios.go` or `*_android.go`**: Go reads the suffix as
   a build constraint and silently drops the file from other builds.
 - A linter that is switched off is documented in `.golangci.yml` with the
