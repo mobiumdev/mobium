@@ -28,8 +28,9 @@ package from a clone and add it from that folder:
 
 ```sh
 git clone https://github.com/mobiumdev/mobium.git
+git -C mobium checkout "$(git -C mobium describe --tags --abbrev=0 --match 'v*' --exclude '*-rc*')"   # the latest release
 dotnet pack mobium/clients/dotnet/Mobium -o ~/mobium-packages
-dotnet add package Mobium --version 0.1.0 --source ~/mobium-packages
+dotnet add package Mobium --source ~/mobium-packages
 ```
 
 ## What it needs

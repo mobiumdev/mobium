@@ -30,10 +30,12 @@ pointing at it. The current directory is never searched for it.
 ## Installing
 
 Not on Maven Central yet: v0.1.0 did not publish it. Until a release does,
-install it from a clone into your local Maven repository:
+install it from a clone of the latest release into your local Maven
+repository:
 
 ```sh
 git clone https://github.com/mobiumdev/mobium.git
+git -C mobium checkout "$(git -C mobium describe --tags --abbrev=0 --match 'v*' --exclude '*-rc*')"   # the latest release
 cd mobium/clients/java && ./mvnw install -DskipTests
 ```
 

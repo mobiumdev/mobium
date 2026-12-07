@@ -16,7 +16,10 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-CLONE = "git clone https://github.com/mobiumdev/mobium.git ~/mobium"
+# The latest final release, as pip and npm install, so the client matches the
+# binary; no version is named, so the page does not go stale.
+CLONE = ("git clone https://github.com/mobiumdev/mobium.git ~/mobium\n"
+         "git -C ~/mobium checkout \"$(git -C ~/mobium describe --tags --abbrev=0 --match 'v*' --exclude '*-rc*')\"")
 
 CLIENTS = [
     {
@@ -127,7 +130,7 @@ CLIENTS = [
         "needs": "Java 17 or later.",
         "install_note": "Not on Maven Central yet: v0.1.0 did not publish it. Until a "
                         "release does, it installs into your local Maven repository from "
-                        "a clone. Once a release is on Central, depend on its version, not "
+                        "a clone of the latest release. Once a release is on Central, depend on its version, not "
                         "`-SNAPSHOT`, and skip the clone.",
         "install": CLONE + "\ncd ~/mobium/clients/java && ./mvnw install -DskipTests && cd -\n"
                    "mkdir quickstart && cd quickstart",
@@ -162,11 +165,12 @@ CLIENTS = [
         "needs": "The .NET SDK 8 or later. The package targets netstandard2.0, so it "
                  "also runs on .NET Framework 4.6.1+.",
         "install_note": "Not on NuGet yet: v0.1.0 did not publish it. Until a release "
-                        "does, it installs from a local package built from a clone; after "
+                        "does, it installs from a local package built from a clone of the "
+                        "latest release; after "
                         "that, `dotnet add package Mobium` needs nothing else.",
         "install": (CLONE + "\ndotnet pack ~/mobium/clients/dotnet/Mobium -o ~/mobium-packages\n"
                     "dotnet new console -o quickstart && cd quickstart\n"
-                    "dotnet add package Mobium --version 0.1.0 --source ~/mobium-packages"),
+                    "dotnet add package Mobium --source ~/mobium-packages"),
         "save_note": ", replacing the one `dotnet new` generated",
         "run": {"dir": "", "cmd": "MOBIUM_PLATFORM={p} dotnet run"},
         "start": "`Device.Builder().Platform(...).App(...).Start()`",
