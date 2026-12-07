@@ -12,7 +12,7 @@ The .NET SDK 8 or later. The package targets netstandard2.0, so it also runs on 
 
 ## 2. Install the client
 
-Not on NuGet yet: v0.1.0 did not publish it. Until a release does, it installs from a local package built from a clone of the latest release; after that, `dotnet add package Mobium` needs nothing else.
+Not on NuGet yet. Until it is, it installs from a local package built from a clone of the latest release; after that, `dotnet add package Mobium` needs nothing else.
 
 ```sh
 git clone https://github.com/mobiumdev/mobium.git ~/mobium

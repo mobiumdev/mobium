@@ -12,7 +12,7 @@ Java 17 or later.
 
 ## 2. Install the client
 
-Not on Maven Central yet: v0.1.0 did not publish it. Until a release does, it installs into your local Maven repository from a clone of the latest release. Once a release is on Central, depend on its version, not `-SNAPSHOT`, and skip the clone.
+Not on Maven Central yet. Until it is, it installs into your local Maven repository from a clone of the latest release. Once a release is on Central, depend on its version, not `-SNAPSHOT`, and skip the clone.
 
 ```sh
 git clone https://github.com/mobiumdev/mobium.git ~/mobium

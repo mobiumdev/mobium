@@ -23,7 +23,7 @@ and iOS.
 
 ## Installing
 
-Not on NuGet yet: v0.1.0 did not publish it. Until a release does, build the
+Not on NuGet yet. Until it is, build the
 package from a clone and add it from that folder:
 
 ```sh

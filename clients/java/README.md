@@ -29,7 +29,7 @@ pointing at it. The current directory is never searched for it.
 
 ## Installing
 
-Not on Maven Central yet: v0.1.0 did not publish it. Until a release does,
+Not on Maven Central yet. Until it is,
 install it from a clone of the latest release into your local Maven
 repository:
 

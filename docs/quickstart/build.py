@@ -128,8 +128,7 @@ CLIENTS = [
     {
         "slug": "java", "name": "Java", "file": "java/Quickstart.java", "lang": "java",
         "needs": "Java 17 or later.",
-        "install_note": "Not on Maven Central yet: v0.1.0 did not publish it. Until a "
-                        "release does, it installs into your local Maven repository from "
+        "install_note": "Not on Maven Central yet. Until it is, it installs into your local Maven repository from "
                         "a clone of the latest release. Once a release is on Central, depend on its version, not "
                         "`-SNAPSHOT`, and skip the clone.",
         "install": CLONE + "\ncd ~/mobium/clients/java && ./mvnw install -DskipTests && cd -\n"
@@ -164,8 +163,7 @@ CLIENTS = [
         "slug": "dotnet", "name": ".NET", "file": "dotnet/Program.cs", "lang": "csharp",
         "needs": "The .NET SDK 8 or later. The package targets netstandard2.0, so it "
                  "also runs on .NET Framework 4.6.1+.",
-        "install_note": "Not on NuGet yet: v0.1.0 did not publish it. Until a release "
-                        "does, it installs from a local package built from a clone of the "
+        "install_note": "Not on NuGet yet. Until it is, it installs from a local package built from a clone of the "
                         "latest release; after "
                         "that, `dotnet add package Mobium` needs nothing else.",
         "install": (CLONE + "\ndotnet pack ~/mobium/clients/dotnet/Mobium -o ~/mobium-packages\n"
