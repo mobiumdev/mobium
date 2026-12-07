@@ -19,7 +19,7 @@ category reaches a different part of Mobium.
 | Hybrid | **yes** | native shell through the tree; web content through CDP or Remote Web Inspector |
 | Cross-platform | **depends, and not on the vendor's claim** | see below — the answer splits the category in half |
 | Mobile web | **not supported, and partly reachable** | a browser is [Vibium's](https://github.com/VibiumDev/vibium) job; what Mobium reaches anyway is below |
-| Progressive web app | **read on both; tapped from the native tree on iOS, and in the page on Android — on an emulator only while Chrome reports its WebView** | the browser's web context; on iOS, taps go through the native tree |
+| Progressive web app | **read on both; tapped in the page on both — on iOS placed from text, on an Android emulator only while Chrome reports its WebView** | the browser's web context, or the native tree on iOS |
 
 ## What has been driven
 
@@ -114,11 +114,9 @@ Three things follow.
   installed app and the Chrome tab it was installed from were both
   `WEBVIEW_com.android.chrome`, told apart only by the `_1` suffix, which is
   list order. Neither context is named for the app in front.
-- **On iOS, act from `NATIVE_APP`.** The refusal is the right answer for
-  what the web context can compute, and the native tree already has the
-  page's buttons and links, labeled. A standalone web app has no browser
-  chrome, so its inset is probably just the status bar; that is a hypothesis
-  that would need a positive control before any code relied on it.
+- **On iOS, either works.** A tap in the web context is placed from text
+  both the page and the native tree report (CHALLENGES 248, 290), and
+  `NATIVE_APP` already has the page's buttons and links, labeled.
 - **Cookies and web storage work in all of them** — Chrome, an app's own
   WebView, Safari and a home-screen web app's page — through `app_cookies`
   and `app_storage`, once the page is on an http or https origin; an app's
@@ -127,7 +125,8 @@ Three things follow.
   Chrome's menu, on iOS the share sheet; `checks/pwa.sh` drives both. On this
   emulator Chrome pinned a legacy web-app shortcut rather than minting a
   WebAPK, which needs Play services; a WebAPK — a real APK, with its own
-  package — is unmeasured. Those shortcuts are fragile: after a cold boot,
+  package — is unmeasured on the emulator, and measured on the Pixel 8 Pro
+  (below). Those shortcuts are fragile: after a cold boot,
   and once after force-stopping Chrome, the launcher showed none of them
   while Chrome still listed six, and Chrome then offered only a plain
   shortcut, which opens a tab.
@@ -297,7 +296,7 @@ app:
 | Text on a widget | the label (content-desc), not the text | the label |
 | Typing | reaches the app — once the field has focus | reaches the app |
 | The password field | `password="true"` from the start | a plain TextField until it holds something, then a SecureTextField |
-| `check`, `uncheck`, a counted tap, back | work | work |
+| `set`, `unset`, a counted tap, back | work | work |
 | `scroll-to` the fortieth row | four swipes | four swipes; the scroll view is an empty element and the rows are its siblings |
 | An icon button with no tooltip | `Button` — nothing names it | `Button` |
 

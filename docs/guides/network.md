@@ -36,6 +36,7 @@ a phone says when asked, quoted from a Pixel 8 Pro:
 ```
 $ mobium network --latency 300
 error: latency and bandwidth are set by shaping the device's traffic, which needs root, and this device does not give it — a phone's user build has no su. Offline works here; for latency and bandwidth, use an emulator
+next: offline true, or run the flow on an emulator
 ```
 
 ## 1. Where it stands

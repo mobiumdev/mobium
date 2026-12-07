@@ -1,4 +1,4 @@
-# Quick start: `mobium test`
+# The test runner: `mobium test`
 
 From an empty directory to a test suite that runs on a device, fails with
 evidence, retries, and leaves a report CI can publish.
@@ -107,8 +107,8 @@ From the directory with the config:
 
 ```
 $ mobium test
-  ok    [android] login.test.json › a wrong password is refused (7.7s)
-  ok    [android] login.test.json › the demo account signs in (7.8s)
+  ok    [android · emulator-5554] login.test.json › a wrong password is refused (7.7s)
+  ok    [android · emulator-5554] login.test.json › the demo account signs in (7.8s)
 2 passed (15.5s)
 ```
 
@@ -124,7 +124,7 @@ all three reports:
 
 ```
 $ mobium test -g "wrong password" --reporter list,junit,html
-  FAIL  [android] login.test.json › a wrong password is refused (9.5s)
+  FAIL  [android · emulator-5554] login.test.json › a wrong password is refused (9.5s)
         step 4 (app_wait_for): [timeout] step 4 of 4 (app_wait_for) failed: timed out after 3.012s waiting for testid=loginError to say exactly "Wrong password." — its text is "Incorrect username or password."; steps 1-3 ran before it, and nothing after
 0 passed, 1 failed (9.5s)
 junit report: …/login-tests/mobium-report/junit.xml
@@ -160,7 +160,7 @@ so; `--no-screenshots` keeps none. A report names a real phone by its model,
 
 ```
 $ mobium test --last-failed
-  FAIL  [android] login.test.json › a wrong password is refused (8.7s)
+  FAIL  [android · emulator-5554] login.test.json › a wrong password is refused (8.7s)
         step 4 (app_wait_for): [timeout] step 4 of 4 (app_wait_for) failed: timed out after 3.018s waiting for testid=loginError to say exactly "Wrong password." — its text is "Incorrect username or password."; steps 1-3 ran before it, and nothing after
 0 passed, 1 failed (8.7s)
 error: 1 of 1 tests failed
@@ -175,7 +175,7 @@ test that fails and then passes is **flaky**: the run passes, and it says so.
 This is the runner's own control for it, from `tests/controls/` in this
 repository — it saves a counter, and passes only once the counter reaches 2,
 which the retry's relaunch makes it do. It counts from cleared app data, so
-clear it first — a counter left at 2 by an earlier run fails every attempt:
+clear it first — a counter left at 2 by an earlier run fails every attempt. From a clone of this repository, at its root:
 
 ```
 $ mobium clear-data dev.mobium.mobiumapp
@@ -447,7 +447,7 @@ on level: the level follows the device's media volume, which the result
 reports, and at its lowest an app that plays is heard as silence. A sound
 of 200ms or less on its own does not count (`ignore_ms`): with touch sounds
 on, a tap is a tenth of a second of sound. Short sounds that run on into
-each other do — a melody, a sweep, a beeping alarm. `tests/audio/` is a suite of it, and
+each other do — a melody, a sweep, a beeping alarm. `tests/audio/` is a suite of it — from `tests/`, `mobium test audio --project android` — and
 the same file passes with `--project android` on an emulator and `--project
 ios` on an iOS simulator.
 
@@ -547,7 +547,7 @@ one is refused when the file is read.
 | `mobium test -g login` | runs the tests whose title — "file › name" — matches a regular expression |
 | `mobium test --last-failed` | runs only the tests that failed last time |
 | `mobium test --project android` | runs on the named projects only |
-| `mobium test --workers 4` | how many devices run at once — at most one per device |
+| `mobium test --workers 4` | how many projects run at once — at most one per project, and a project is one device |
 | `mobium test --retries 2` | runs a failed test again, up to twice; a pass after a failure is flaky; `retries` in the config sets the default |
 | `mobium test --timeout 30s` | the time for each test, 60 seconds unless set; `timeout` in the config is milliseconds |
 | `mobium test --reporter list,json,junit,html` | which reports to write, comma-separated |

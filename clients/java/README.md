@@ -29,21 +29,29 @@ pointing at it. The current directory is never searched for it.
 
 ## Installing
 
-Maven:
+Not on Maven Central yet: v0.1.0 did not publish it. Until a release does,
+install it from a clone into your local Maven repository:
+
+```sh
+git clone https://github.com/mobiumdev/mobium.git
+cd mobium/clients/java && ./mvnw install -DskipTests
+```
+
+Then depend on the version it installed. Maven:
 
 ```xml
 <dependency>
   <groupId>dev.mobium</groupId>
   <artifactId>mobium</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.0-SNAPSHOT</version>
   <scope>test</scope>
 </dependency>
 ```
 
-Gradle:
+Gradle, with `mavenLocal()` among its repositories:
 
 ```kotlin
-testImplementation("dev.mobium:mobium:0.1.0")
+testImplementation("dev.mobium:mobium:0.1.0-SNAPSHOT")
 ```
 
 The jar declares `Automatic-Module-Name: dev.mobium` for the module path, and
@@ -127,14 +135,14 @@ Each release:
 
 ## What it covers
 
-The whole tool surface, and `call()` for anything not wrapped yet.
+Every tool in [API.md](https://github.com/mobiumdev/mobium/blob/main/docs/API.md), and `call()` for anything not wrapped yet. The table names the common ones.
 
 | | |
 | --- | --- |
 | Reading | `map`, `mapDiff`, `find`, `text`, `current`, `screenshot`, `devices` |
 | Waiting | `waitFor`, with `WaitFor.visible()`, `.hidden()`, `.text(…)` |
 | Scrolling | `scrollTo` |
-| Acting | `tap`, `type`, `replace`, `swipe`, `longPress` |
+| Acting | `tap`, `type`, `fill`, `swipe`, `longPress` |
 | Apps | `launch`, `terminate`, `install`, `uninstall`, `openUrl`, `apps` |
 | Files | `upload`, `download`, `downloads` |
 | Device state | `grant`, `revoke`, `resetPermissions`, `appearance`, `orientation`, `appLocale`, `press`, `screenLocked`, `incomingCall`, `sms`, `timezone`, `notifications`, `shade` |

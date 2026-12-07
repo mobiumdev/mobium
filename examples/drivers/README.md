@@ -1,6 +1,6 @@
 # Writing a Mobium driver
 
-Mobium drives Android and iOS out of the box. Anything else — a Roku, a Flutter
+Mobium drives Android, iOS and Mac apps out of the box. Anything else — a Roku, a Flutter
 desktop app, a set-top box, a car head unit, a platform that does not exist yet
 — is a **driver**: a program Mobium starts and talks to over a pipe.
 
@@ -96,7 +96,8 @@ refuses, because a disabled control ignores a tap — so send it only when it is
 true of the control.
 
 **3. Advertise honestly.** A capability you do not list is one Mobium will never
-ask you for — it tells the user to switch backends instead. That is much better
+ask you for — it tells the user your driver does not list it, and how a driver
+would. That is much better
 than being asked and failing. The reference driver here does not advertise
 `text`, because `adb shell input text` mangles quotes and non-ASCII, and a
 refusal beats silently entering the wrong string.
@@ -136,6 +137,9 @@ scroll, and most screens are longer than the screen.
 MOBIUM_DRIVER_MYTHING=./mobium-driver-mything mobium map --driver mything
 ```
 
+The variable's name is the driver's, upper-cased, with `-` and `.` as `_`:
+`--driver my-thing` reads `MOBIUM_DRIVER_MY_THING`.
+
 If a daemon is already running, run `mobium daemon stop` first: the daemon
 is what looks for drivers, and a running one keeps the environment it
 started with.
@@ -145,7 +149,7 @@ started with.
 
 ## The reference driver
 
-[`mobium-driver-adb`](mobium-driver-adb) is a complete, working driver in ~350
+[`mobium-driver-adb`](mobium-driver-adb) is a complete, working driver in about 400
 lines of Python with no dependencies. It drives Android through plain `adb` —
 deliberately the same ground Mobium's own `--driver uiautomator` covers, so its
 output can be diffed against a known-good implementation on the same screen.

@@ -37,8 +37,8 @@ person driving an emulator for it. People get the same commands.
 
 Requirements:
 
-- **A prebuilt binary** for macOS, Linux or Windows, amd64 or arm64, from a
-  release
+- **A prebuilt binary** for macOS, Linux or Windows (built, not yet declared
+  supported), amd64 or arm64, from a release
   ([SETUP.md](docs/SETUP.md#installing-a-release)) — or **Go 1.25+** to
   install it with `go install`
 - **Android:** platform-tools on `PATH` (or `ANDROID_HOME`, or
@@ -95,7 +95,7 @@ that has become ambiguous is refused rather than guessed:
 
 ```
 $ mobium tap text=Continue
-error: text=Continue matches 2 elements — narrow it with role= or use a @ref from `mobium map`
+error: text=Continue matches 2 elements — use a ref from app_map; in a script, text=Continue,nth=1 is the first shown, and "within" names a row
 ```
 
 ### One locator vocabulary
@@ -168,7 +168,7 @@ app may, and reporting "empty" would be a different and usually false claim.
 Verified on devices, not only compiled: a Pixel 7 emulator on Android 15 and
 Android 17, a Pixel 8 Pro on Android 17, an iPhone 17 Pro simulator on iOS
 26.5 and an iPhone 18 Pro simulator on iOS 27.0, and an iPhone 15 Plus on iOS
-26.6.2 and, since its update, iOS 27.0.1. TVs, Wear OS, cars and Meta Quest
+26.6.2 and, since its updates, iOS 27.0.1 and 27.2.1. TVs, Wear OS, cars and Meta Quest
 are below. The end-to-end flows in
 [docs/checks/](docs/checks/) each drive a real device and assert on what
 happened rather than on an exit code.
@@ -317,9 +317,9 @@ flowchart LR
     mcp["MCP client"] --> mcpcmd["mobium mcp"]
     daemon["daemon<br/>sessions, @refs"] --> agent
     mcpcmd --> agent["internal/agent<br/>every tool, written once"]
-    agent --> driver["internal/mobiumdriver<br/>uiautomator2 · uiautomator ·<br/>wda · external"]
+    agent --> driver["internal/mobiumdriver<br/>uiautomator2 · uiautomator ·<br/>wda · macos · external"]
     agent --> webview["internal/webview<br/>CDP · Remote Web Inspector"]
-    driver --> devices["emulators, phones,<br/>simulators, iPhones"]
+    driver --> devices["emulators, phones,<br/>simulators, iPhones, Macs"]
     webview --> devices
 ```
 

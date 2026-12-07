@@ -46,7 +46,8 @@ and pinches for undo, redo, copy and paste, four-finger swipes on iPad, and
 edge swipes for navigation and Control Center; Android reserves its edges for
 back and Home. An app is told not to redefine them, and a tool that sent them
 would be driving the system rather than the app. Mobium's `press back` and
-`press home` are the buttons, not the swipes. **Shake** is in Apple's list and
+`press home` are the buttons; `press back --gesture` is the one system swipe
+Mobium sends, by name ([BACK.md](BACK.md)). **Shake** is in Apple's list and
 is device motion, not touch.
 
 ## What each witness measures, and its control

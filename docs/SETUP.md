@@ -9,7 +9,7 @@ device, and exits non-zero if it found something:
 
 ```
 ok    adb                    Android Debug Bridge version 1.0.41 at /opt/homebrew/bin/adb
-note  android sdk root       ANDROID_SDK_ROOT is not set — only needed to start emulators, not to drive them
+note  android sdk root       ANDROID_SDK_ROOT is not set — only needed to start emulators, not to drive a phone or a running emulator
 note  android devices        none running — start an emulator or plug in a phone
 ok    xcode                  /usr/bin/xcrun
 note  ios simulators         11 available, none booted — `xcrun simctl boot <udid>`
@@ -28,7 +28,7 @@ no Xcode on a machine doing Android work is normal, not a problem.
 
 ## Contents
 
-- [Installing a release](#installing-a-release) — no Go needed, from the first release
+- [Installing a release](#installing-a-release) — no Go needed
 - [Android emulator](#android-emulator)
 - [Android real device](#android-real-device)
 - [iOS simulator](#ios-simulator) — and [an Apple TV simulator](#an-apple-tv-simulator)
@@ -54,7 +54,7 @@ base=https://github.com/mobiumdev/mobium/releases/download/v$v
 curl -LO "$base/mobium_${v}_${os}_${arch}.tar.gz" -LO "$base/SHA256SUMS"
 shasum -a 256 -c --ignore-missing SHA256SUMS   # must say OK
 tar -xzf "mobium_${v}_${os}_${arch}.tar.gz"
-mv "mobium_${v}_${os}_${arch}/mobium" /usr/local/bin/   # or anywhere on PATH
+sudo mv "mobium_${v}_${os}_${arch}/mobium" /usr/local/bin/   # or any folder on PATH, without sudo
 mobium --version
 ```
 
@@ -65,12 +65,27 @@ blocks a quarantined, un-notarized download from a browser at first launch.
 browser, `xattr -d com.apple.quarantine mobium` lifts it, after checking its
 checksum.
 
+**On Windows**, in PowerShell. Windows builds ship, but Windows is not yet
+declared supported ([WINDOWS.md](WINDOWS.md)):
+
+```powershell
+$v = "0.1.0"; $arch = "amd64"   # or arm64
+$base = "https://github.com/mobiumdev/mobium/releases/download/v$v"
+Invoke-WebRequest "$base/mobium_${v}_windows_$arch.zip" -OutFile "mobium_${v}_windows_$arch.zip"
+Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS
+(Get-FileHash "mobium_${v}_windows_$arch.zip").Hash   # must match its line in SHA256SUMS
+Expand-Archive "mobium_${v}_windows_$arch.zip" -DestinationPath .
+```
+
+Then put the folder it made, `mobium_<version>_windows_<arch>`, which holds
+`mobium.exe`, on `PATH`.
+
 ## Android emulator
 
 ```sh
 brew install --cask android-commandlinetools
 
-export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+export ANDROID_HOME="$(brew --prefix)/share/android-commandlinetools"
 export ANDROID_SDK_ROOT=$ANDROID_HOME
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 
@@ -85,14 +100,18 @@ emulator -avd mobium-test -no-snapshot-load -no-boot-anim -no-audio &
 adb wait-for-device
 ```
 
+That is for an Apple Silicon Mac. On an Intel Mac, use `x86_64` in place of
+`arm64-v8a`.
+
 Or let Mobium start it: `mobium boot mobium-test` cold-boots the AVD headless
 (`--window` to see it) and answers with its serial once it has booted, and
-`mobium shutdown emulator-5554` ends the session on it and shuts it down.
+`mobium shutdown <that serial>` ends the session on it and shuts it down.
 
 `sdkmanager` and `avdmanager` need a JDK. If they fail with a Java error:
 
 ```sh
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+brew install openjdk@21
+export JAVA_HOME="$(brew --prefix)/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
 ```
 
 ### On Linux
@@ -515,7 +534,10 @@ light sensor, barometer, Bluetooth, and audio input.** Face ID and Touch ID
 are *simulated outcomes* rather than recognition: the simulator can be told
 the match succeeded or failed, which exercises an app's branches and proves
 nothing about the sensor. `mobium biometric` does the telling — and on an
-Android emulator, a fingerprint's — and a real phone refuses it.
+Android emulator, a fingerprint's. A real phone refuses it, except to an app
+built with Mobium's gray box (`MOBIUM_GRAYBOX_BIOMETRICS=1`, launched with
+`--gray-box`), where the answer goes to the app and never to the sensor
+([the gray box guide](guides/graybox.md)).
 
 **Calls, SMS and anything behind them, including 2FA.** Worth contrasting with
 Android, where the emulator is the *only* thing that can be made to ring —
@@ -594,6 +616,10 @@ on 2026-09-22. Native screens are driven exactly as on a simulator —
 **Xcode → Settings → Accounts → add an Apple ID.** A free one works. Then
 Manage Certificates → + → Apple Development, if Xcode has not made one.
 
+Xcode 27.1 or later, for appearance, the clipboard, orientation, simulated
+location and accessibility settings on a phone. An older Xcode drives the
+screen and refuses those, naming 27.1.
+
 That is all. Mobium reads your development team from the certificate — its
 OU field is the team id — and on the first command against the phone it
 downloads WebDriverAgent's pinned, checksummed source, builds it signed for
@@ -630,10 +656,14 @@ removing `~/.mobium/webdriveragent-device/` makes Mobium build a fresh one.
 
 ### What a phone cannot do
 
-These are done by `simctl` on a simulator and `devicectl` has no equivalent,
-so on a phone they are refused, each with the reason, rather than
-approximated: **permissions, appearance, the clipboard, simulated location
-and routes, and notifications** — reading or posting them.
+**Permissions and notifications** — reading or posting them — are done by
+`simctl` on a simulator, and `devicectl` has no equivalent, so on a phone
+they are refused, each with the reason, rather than approximated.
+**Appearance, the clipboard, orientation, simulated location and routes,
+and most accessibility settings** go through Xcode 27.1's `devicectl` on a
+phone; an older Xcode refuses them, naming 27.1. The session puts back
+appearance, location and accessibility settings; it cannot put back what
+the clipboard held.
 
 **Clearing an app's data takes its bundle on a phone.** Nothing can delete
 from an app's container there, so `mobium clear-data <app> --bundle

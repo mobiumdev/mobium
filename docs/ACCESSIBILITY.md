@@ -6,15 +6,12 @@ that do a task without it. What was measured, what it found, and the plan
 to build on it, in the order it should be built. Each step names the control
 that shows it can fail before its result counts.
 
-**Status on 2026-10-20.** TalkBack stays on through a session (CHALLENGES 208),
-the accessibility settings are a tool (`mobium accessibility`), and Apple's
-audit is one (`mobium audit`, #80). VoiceOver was measured on the iPhone 15
-Plus on iOS 27.0.1 and an iOS 27 simulator: it can be turned on, walked and
-heard, and **with it on, a Mobium tap moved VoiceOver's cursor and was
-reported done** (CHALLENGES 348). Step 1 below fixes that, in #243; with
-TalkBack on the same paths already landed, on the emulator and the Pixel.
-Siri was measured on 2026-09-23 and is not a tool. Nothing has been measured
-of Gemini, Alexa, Voice Control or Voice Access.
+**Status.** Steps 1–6 below are built: a tap with VoiceOver on lands or is
+refused (#243), `app_speech` hears the screen reader, Android's own audit and
+Label in Name are in `app_audit`, a screen reader is a setting, and
+`app_assistant` drives Gemini and Google Assistant on Android and Siri on an
+iPhone. Step 7, Voice Control and Voice Access, is measured, not built. The
+sections under "What was measured" keep their dates.
 
 ## Who it is for
 
@@ -130,7 +127,7 @@ injected rather than explored — the opposite of VoiceOver above.
 `app_speech`, from its log (step 2).
 
 On 2026-10-20 the rest of step 1's paths were driven with TalkBack on, on the
-Android 15 emulator and the Pixel 8 Pro on Android 17: a radio, `check`,
+Android 15 emulator and the Pixel 8 Pro on Android 17: a radio, `set`,
 `scroll-to`, an alert's button and a WebView's checkbox landed too, at their
 usual speed. TalkBack's own notification prompt, raised as it comes on, lost
 the first press of "Don't allow" three times in three on the Pixel — refused,
@@ -178,18 +175,18 @@ ask nothing personal, and say what was asked.
 
 ### Siri — 2026-09-23, and on iOS 27 since 2026-10-20
 
-On iOS 27.0.1 it is the same, with two differences: a sum's answer is plain
-text ("15 × 3 =", "45", with copy and Listen), which `text` reads and `map`
-does not list, and a tap behind Siri's panel found nothing until Mobium
-learned to wait for it (CHALLENGES 349, `siri.sh`). The panel stays 8.2 to
-8.3 seconds; "Open MobiumApp" brought the app forward in about a second.
-
-WebDriverAgent's `/wda/siri/activate` with `{"text": …}` hands Siri typed
+On 2026-09-23, WebDriverAgent's `/wda/siri/activate` with `{"text": …}` hands Siri typed
 text and answers in 0.4 seconds on the phone. The answer is SpringBoard's —
 `map` read "Current Time, 3:44 AM" and "2 + 2 =, 4" — and the panel closes by
 itself after 7–8 seconds. "Open Clock" brought Clock forward with a clean
 first read. Not measured: anything with side effects, Siri turned off, the
 simulator, an app's own App Shortcut.
+
+On iOS 27.0.1 it is the same, with two differences: a sum's answer is plain
+text ("15 × 3 =", "45", with copy and Listen), which `text` reads and `map`
+does not list, and a tap behind Siri's panel found nothing until Mobium
+learned to wait for it (CHALLENGES 349, `siri.sh`). The panel stays 8.2 to
+8.3 seconds; "Open MobiumApp" brought the app forward in about a second.
 
 ## The plan
 
@@ -201,7 +198,7 @@ fixes something, and is done when its check passes on the devices named.
 The defect above, fixed before anything is built on VoiceOver, since every
 later step drives a screen with it on. As built: VoiceOver is asked about
 before every touch, since it costs milliseconds and a person can turn it on
-mid-session; tap, `check`, an alert's button and a dialog rule touch, read the
+mid-session; tap, `set`, an alert's button and a dialog rule touch, read the
 cursor back, and double-tap; typing focuses the field that way; every other
 touch is refused naming VoiceOver; a phone's runner built for another SDK is
 rebuilt. `voiceover.sh` passes on the iPhone and fails with `main`'s binary.

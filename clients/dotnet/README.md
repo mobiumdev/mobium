@@ -21,6 +21,17 @@ disposing it leaves the session open for whoever started it. The
 [quick start](https://github.com/mobiumdev/mobium/blob/main/docs/quickstart/dotnet.md) walks through it on Android
 and iOS.
 
+## Installing
+
+Not on NuGet yet: v0.1.0 did not publish it. Until a release does, build the
+package from a clone and add it from that folder:
+
+```sh
+git clone https://github.com/mobiumdev/mobium.git
+dotnet pack mobium/clients/dotnet/Mobium -o ~/mobium-packages
+dotnet add package Mobium --version 0.1.0 --source ~/mobium-packages
+```
+
 ## What it needs
 
 The `mobium` binary on `PATH`, or `MOBIUM_BIN_PATH` pointing at it. Nothing

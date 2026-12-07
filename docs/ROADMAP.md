@@ -19,7 +19,7 @@ this is what is not.
   3. Electron apps, through the CDP path WebViews use: launch with a
      debugging port, read over CDP, click natively.
   4. A third-party native app and a third-party Electron app.
-  5. Gestures: drag, double click, scroll wheel. Refused until built.
+  5. Gestures: drag and double click. Refused until built.
   6. `doctor` naming the Accessibility and Screen Recording grants.
   7. Windows, through UI Automation, on the Windows laptop and the ARM VM.
   Unexplained, each seen and not reproduced: in the probe before the driver,
@@ -96,7 +96,7 @@ this is what is not.
   the panel that clips it (262), a ref chased into a paging carousel and
   tapped off the screen (261, 267), a web tap that blamed Chrome's web apps
   for a dialog (268), and once, under load, bold text left on after a
-  restore (266). Four checks were made sturdier: `files.sh` (an emulator
+  restore (266). Three checks were made sturdier: `files.sh` (an emulator
   taken for an iPhone; MediaStore's numbered saves), `icecubes-ios.sh` (a
   post taller than the screen), `pocketcasts-ios.sh` (a search left open).
   Two dark-screen sightings on the iPhone were explained (260). Since, with
@@ -123,7 +123,10 @@ this is what is not.
   refresh was stale 6 to 10 times in 10 launched normally, and 0 in 10 with
   the gray box, on every one. Hooks since 2026-10-05: `app_hook` calls a
   function the app registered by name and returns what it answered
-  (`docs/checks/graybox-hooks.sh`). Next: the library for a native app and
+  (`docs/checks/graybox-hooks.sh`). Face ID and a fingerprint on a real
+  phone since 2026-12-05: answered to an app built with
+  `MOBIUM_GRAYBOX_BIOMETRICS=1`, never the sensor (#378,
+  `docs/checks/graybox-biometric.sh`). Next: the library for a native app and
   for Flutter.
 - ~~**A test runner — `mobium test`, on the phones.**~~ Done: iterations 1
   and 2 are built and checked (`docs/checks/test-runner.sh`): JSON test files of
@@ -238,7 +241,9 @@ this is what is not.
   WebView and took taps, so this is narrower than it first looked. What
   could place one is unmeasured: CDP can say where the page's viewport is in
   Chrome's own coordinates, and whether those can be tied to the screen
-  without a native host is the question. Seen once on 2026-10-01 and not
+  without a native host is the question. CHALLENGES 473 since places a tap
+  from Chrome's compositor view on the Pixel's Chrome 158; whether that
+  covers this case is unmeasured. Seen once on 2026-10-01 and not
   reproduced: the emulator and the booted simulators went away mid-session
   with nothing in Mobium stopping them and nothing in their logs saying
   why. The hang switching into a background tab is CHALLENGES 203, fixed.
@@ -306,8 +311,10 @@ this is what is not.
   `windows/arm64` build has driven a device from Windows on ARM (#293,
   #294), and the checks a person at the machine runs passed on the
   v0.1.0-rc1 prerelease, and the three defects they found are fixed (#297,
-  CHALLENGES 373–375). Windows is not yet declared supported: left are full
-  emulator sweeps, which the 8 GB laptop cannot hold with Chrome open.
+  CHALLENGES 373–375). On 2026-12-06 every Android check ran from the ARM VM
+  (CHALLENGES 482, 483). v0.1.0 ships Windows binaries without declaring
+  Windows supported: left are full emulator sweeps on an emulator Windows
+  hosts, which the 8 GB laptop cannot hold with Chrome open.
   [WINDOWS.md](WINDOWS.md) is the state of it.
 - **Published client packages.** Every client builds, as its registry would
   receive it, into a package that carries the LICENSE, a README and full
@@ -316,10 +323,12 @@ this is what is not.
   Maven and Gradle. **Python and JavaScript are published** from the
   `v0.1.0` tag (2026-12-07): `mobium 0.1.0` on PyPI and `mobium@0.1.0` on
   npm, each installed from its registry and run through its quick start on
-  an Android emulator. The Go module is tagged `clients/go/v0.1.0`. A tag publishes both from
-  the release workflow (docs/RELEASE-CHECKLIST.md, "Client packages"). What
-  remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace is
-  verified by a TXT record on `mobium.dev`): accounts, a GPG key for Maven
+  an Android emulator. The Go module is tagged `clients/go/v0.1.0`. A tag publishes to PyPI and
+  stages on npm, where the maintainer approves it with 2FA
+  (docs/RELEASE-CHECKLIST.md, "Client packages"). What
+  remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace
+  was set up with a TXT record on `mobium.dev` on 2026-09-27; there is no TXT
+  record there on 2026-12-07, so check the namespace in the Portal first): accounts, a GPG key for Maven
   Central, and their jobs in the release workflow.
 - **Prebuilt `mobium` binaries — released as `v0.1.0`, 2026-12-07.**
   `make dist` builds all six platforms, static and without build paths, into
@@ -857,7 +866,9 @@ this is what is not.
 - **Every recoverable error says what to do next, as a build rule**
   (written down 2026-10-13). Since CHALLENGES 321 an error's remedy is in
   its text, where an agent reads it, but only an error built with one has
-  one: 109 of about 960 errors set a remedy. An audit of 193 errors agents
+  one: 109 of about 960 errors set a remedy on 2026-10-13, and about 204 of
+  1,210 on 2026-12-07, counted by `WithRemedy(` against `mobiumerr.New(` and
+  `mobiumerr.Wrap(`. An audit of 193 errors agents
   met in the evaluation's stored runs (`mobium-evals`,
   `probes/error_remedies.py`) found 50 whose text named no next step; most
   were right as they were — a timeout an agent used as a sleep, a missing
@@ -1019,7 +1030,8 @@ this is what is not.
     `ios-audio-phone.swift`, `audio-runs.py`). Both heard the Audio Demo's
     440 Hz, a second of silence and 880 Hz, two seconds each, at -15.1
     dBFS — what the app writes — and its silence as zeros while audio kept
-    arriving: the negative control. `mobium audio` still refuses both.
+    arriving: the negative control. `mobium audio` then refused both; the
+    simulator is built since 2026-10-22 (above), the iPhone is not.
     - **The simulator, one app.** An app in the simulator is a process on
       the Mac, and CoreAudio lists it by its bundle id with the process's
       path holding the simulator's UDID. A process tap (macOS 14.2+) on it
@@ -1314,8 +1326,7 @@ this is what is not.
   differ. It passed three times in three, about a minute each, and still
   passes on the Android TV emulator. Found on the way: the runner kept the
   screen after a restart (CHALLENGES 296), focus was in the tree and never
-  read (297), and `alert accept` left the alert up (298). Measured, not yet
-  acted on:
+  read (297), and `alert accept` left the alert up (298). Measured, and acted on where an entry says so:
   - **The first press after the app comes forward moves nothing**: it gives
     the screen focus, like Android's first press after a touch. The check
     absorbs it, as on Android, with two presses up.

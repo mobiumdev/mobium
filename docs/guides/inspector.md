@@ -1,4 +1,4 @@
-# Quick start: `mobium inspect`
+# The inspector: `mobium inspect`
 
 A page on your own machine with the device's screen in it: every element
 `map` finds outlined, the locator for the one you click, actions on it, a
@@ -52,7 +52,7 @@ the swipes act on the screen.
 
 Type a locator and **Find**: every match is outlined in orange, and the page
 says how many. `role=button` on the Login Demo matches two, Back and Log In —
-"2 matches, outlined — an action would refuse it as ambiguous", which is
+"2 matches, outlined — an action would refuse it as ambiguous; narrow it with ,role=… or pick one from the screen", which is
 what `mobium tap role=button` would say, seen before it is said.
 
 ## 4. Record a test
@@ -81,7 +81,7 @@ action is a step. Recorded on the Login Demo:
 }
 ```
 
-(Spaced for reading.) **Download test** saves it as `recorded.test.json`, in
+(Spaced for reading.) **Download** saves it as `recorded.test.json`, in
 the step shorthand and by locator. It runs as it is:
 
 ```
@@ -132,7 +132,10 @@ gives.
 ## 5. Download it as code
 
 Next to **Download**, pick the language: the test file, or a program in
-Python, JavaScript, Go, Java or .NET. Every step is one tool call and every
+Python, JavaScript, Go, Java or .NET. The Python, JavaScript and Go clients
+are published (PyPI, npm, and Go's `clients/go` tag); Java and .NET are not
+yet, so build them from `clients/java` and `clients/dotnet` (their READMEs say
+how). Every step is one tool call and every
 client has every tool, so the program is the same steps through the
 client's own methods, starting from the app launched fresh. The Table Demo
 recording above, as Python:

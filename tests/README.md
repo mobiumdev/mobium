@@ -6,7 +6,7 @@ holds the runner to its word. The format is in the
 
 ```sh
 cd tests
-mobium test --project android                       # emulator-5554
+mobium test --project android                       # emulator-5554; edit mobium.config.json for another serial
 MOBIUM_IOS_DEVICE=<simulator-udid> mobium test      # and an iOS simulator
 mobium test --reporter list,junit,html && mobium show-report
 mobium test --ui --open                             # pick, run and watch on a page
@@ -25,7 +25,7 @@ mobium test --ui --open                             # pick, run and watch on a p
   must fail with two soft failures and still reach its last step, and
   `audio-must-fail.test.json` must fail both its tests, each saying what
   was heard, with its capture saved — `docs/checks/audio.sh` runs it.
-  `docs/checks/test-runner.sh` runs all three and says whether they did.
+  `docs/checks/test-runner.sh` runs the first three and says whether they did.
 - `mobium.config.json` names the projects. The iOS one takes its device from
   `MOBIUM_IOS_DEVICE`: a simulator's id is one Mac's, and a phone's is
   somebody's, so neither is written here.
