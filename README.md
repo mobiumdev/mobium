@@ -38,7 +38,7 @@ person driving an emulator for it. People get the same commands.
 Requirements:
 
 - **A prebuilt binary** for macOS, Linux or Windows, amd64 or arm64, from a
-  release — v0.1.0-rc1 is the first, a release candidate
+  release
   ([SETUP.md](docs/SETUP.md#installing-a-release)) — or **Go 1.25+** to
   install it with `go install`
 - **Android:** platform-tools on `PATH` (or `ANDROID_HOME`, or

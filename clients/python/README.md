@@ -25,10 +25,8 @@ with start(platform="android", app="com.android.settings") as device:
 ## Install
 
 ```sh
-pip install --pre mobium
+pip install mobium
 ```
-
-The client is a release candidate, so `--pre` lets pip take it.
 
 ## Requirements
 

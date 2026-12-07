@@ -31,5 +31,5 @@ still welcome when Mobium's use of them makes it worse.
 
 ## Supported versions
 
-The only release is the prerelease `v0.1.0-rc1`, of 2026-10-28. Fixes land
-on `main` and reach users in the next release.
+The latest release is supported: `v0.1.0`, the first. Fixes land on `main`
+and reach users in the next release.

@@ -12,12 +12,12 @@ Node.js 18 or later.
 
 ## 2. Install the client
 
-From npm. The client is a release candidate, published under the `next` tag.
+From npm.
 
 ```sh
 mkdir quickstart && cd quickstart
 npm init -y
-npm install mobium@next
+npm install mobium
 ```
 
 ## 3. The code
