@@ -15,8 +15,10 @@ func newAccessibilityCmd() *cobra.Command {
 			"screen_reader is TalkBack on Android and VoiceOver on an iPhone (iOS 27); it\n" +
 			"changes how the device answers touch, and is put back like the rest.\n" +
 			"A switch takes \"on\" or \"off\". A platform that lacks one says so.\n\n" +
-			"On a real iPhone, where nothing outside can change them, Mobium goes through\n" +
-			"the Settings app for the six switches and comes back to the app in front.",
+			"On a real iPhone, reduce_motion, increase_contrast, reduce_transparency and\n" +
+			"text_size go through Xcode 27.1's devicectl. The other switches, and these\n" +
+			"with an older Xcode, go through the Settings app, about ten seconds each,\n" +
+			"and the app in front is brought back.",
 		Example: `  mobium accessibility                       # everything, as it is now
   mobium accessibility bold_text on
   mobium accessibility screen_reader on              # TalkBack or VoiceOver

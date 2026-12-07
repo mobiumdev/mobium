@@ -321,10 +321,11 @@ func isFlagRegistration(name string) bool {
 	switch name {
 	case "String", "StringP", "Bool", "BoolP",
 		"Int", "IntP", "Int64", "Int64P", "Float64", "Float64P",
-		"StringSlice", "StringSliceP", "Duration", "DurationP",
+		"StringSlice", "StringSliceP", "StringArray", "StringArrayP", "Duration", "DurationP",
 		"StringVar", "StringVarP", "BoolVar", "BoolVarP",
 		"IntVar", "IntVarP", "Int64Var", "Int64VarP", "Float64Var", "Float64VarP",
-		"StringSliceVar", "StringSliceVarP", "DurationVar", "DurationVarP":
+		"StringSliceVar", "StringSliceVarP", "StringArrayVar", "StringArrayVarP",
+		"DurationVar", "DurationVarP":
 		return true
 	}
 	return false
