@@ -393,12 +393,12 @@ after checking both ([packaging/mcp](../packaging/mcp/README.md)). Publishing
 the entry is a person's step, under the name `dev.mobium/mobium`, which the
 registry grants to whoever proves control of `mobium.dev`.
 
-**Not yet published** (checked 2026-11-03): the registry has no
+**Not yet published** (checked 2026-12-07): the registry has no
 `dev.mobium/mobium`, and `mobium.dev`, on Spaceship's name servers, has no
-TXT record of any kind. v0.1.0-rc1's release carries both files. Publish
-first with v0.1.0, not a release candidate: an rc that is the only version
-listed may be what the registry shows as the latest, and a published
-version cannot be published again with other contents.
+TXT record of any kind. v0.1.0's release carries both files. Publish it
+first with a final version, not a release candidate: an rc that is the only
+version listed may be what the registry shows as the latest, and a
+published version cannot be published again with other contents.
 
 Once, before the first publish — these are the domain owner's, since the key
 is what proves control of the domain:

@@ -125,9 +125,10 @@ CLIENTS = [
     {
         "slug": "java", "name": "Java", "file": "java/Quickstart.java", "lang": "java",
         "needs": "Java 17 or later.",
-        "install_note": "Not on Maven Central yet. Until the first release it installs "
-                        "into your local Maven repository from a clone; after it, the "
-                        "dependency below resolves from Central with no clone at all.",
+        "install_note": "Not on Maven Central yet: v0.1.0 did not publish it. Until a "
+                        "release does, it installs into your local Maven repository from "
+                        "a clone; after that, the dependency below resolves from Central "
+                        "with no clone at all.",
         "install": CLONE + "\ncd ~/mobium/clients/java && ./mvnw install -DskipTests && cd -\n"
                    "mkdir quickstart && cd quickstart",
         "run": {
@@ -160,9 +161,9 @@ CLIENTS = [
         "slug": "dotnet", "name": ".NET", "file": "dotnet/Program.cs", "lang": "csharp",
         "needs": "The .NET SDK 8 or later. The package targets netstandard2.0, so it "
                  "also runs on .NET Framework 4.6.1+.",
-        "install_note": "Not on NuGet yet. Until the first release it installs from a local "
-                        "package built from a clone; after it, `dotnet add package Mobium` "
-                        "needs nothing else.",
+        "install_note": "Not on NuGet yet: v0.1.0 did not publish it. Until a release "
+                        "does, it installs from a local package built from a clone; after "
+                        "that, `dotnet add package Mobium` needs nothing else.",
         "install": (CLONE + "\ndotnet pack ~/mobium/clients/dotnet/Mobium -o ~/mobium-packages\n"
                     "dotnet new console -o quickstart && cd quickstart\n"
                     "dotnet add package Mobium --version 0.1.0 --source ~/mobium-packages"),
