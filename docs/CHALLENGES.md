@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-481 defects, 372 were found only by running against a real device. Thirty-seven
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478 and 479 — were met while
+483 defects, 372 were found only by running against a real device. Thirty-nine
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482 and 483 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-two — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -10166,6 +10166,38 @@ the iPhone the slider then moved 50% to 150% and was put back at 150%,
 and `icecubes-ios.sh` passed. The check's tab step now expects the App
 Store build's Add Account sheet: signed out, the selected Settings tab
 opens it, which Lana confirmed by hand.
+
+### 482. The Python quick start crashed on Windows printing a Settings row
+
+**Found by:** the quick start, on a Windows 11 on ARM VM, from PyPI's
+0.1.0rc4 client, with the rc4 arm64 and amd64 binaries, against an
+Android emulator over the network, output through a pipe. map's fifth row
+reads "Wi‑Fi" with a U+2011 hyphen. Windows prints to a pipe in its ANSI
+code page, cp1252, which has no such character, and `print` raised
+UnicodeEncodeError before the tap. The JavaScript quick start passed on
+the same binaries, and the Python one with PYTHONUTF8=1. The checks never
+met it: lib.sh sets PYTHONUTF8.
+
+**Fixed:** the example writes its output as UTF-8. On the VM, printing
+U+2011 to a pipe raised the same error without that line and wrote UTF-8
+with it. The page also says a venv's programs are in `.venv\Scripts` on
+Windows.
+
+### 483. Two checks misbehaved in a sweep from Windows
+
+**Found by:** every Android check, run from the same VM against the Mac's
+emulator. `test-runner.sh` failed: it did not source lib.sh, so its
+`python3` was the Microsoft Store placeholder that lib.sh shims for every
+other check (#301). `pocketcasts-ios.sh` was handed the Android serial
+and failed at its first device call with exit 5, not the exit 2 a check
+for another platform refuses with.
+
+**Fixed:** test-runner.sh sources lib.sh, and passed on the VM and on the
+Mac. Sourced, it then reported its pass as "changed while it ran": it
+`cd`s into tests/, and lib.sh kept its relative `$0`, which then named
+nothing to checksum. lib.sh keeps an absolute path, and a run edited
+midway is still caught. pocketcasts-ios.sh calls `check_platform ios` and
+refuses an Android serial with exit 2.
 
 ## Findings that were not defects
 

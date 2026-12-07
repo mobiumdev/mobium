@@ -121,7 +121,12 @@ trap 'exit 130' INT TERM
 # hands an EXIT trap a syntax error as status 0, and this trap exits with
 # the status it is given: audio.sh died at line 266 and reported a pass.
 # The checksum catches the other way there: a check edited while it ran.
+# Absolute: a check may cd away from where $0 points (CHALLENGES 483).
 CHECK_SELF="$0"
+case "$CHECK_SELF" in
+  /*) ;;
+  */*) CHECK_SELF="$(cd "$(dirname "$CHECK_SELF")" && pwd)/$(basename "$CHECK_SELF")" ;;
+esac
 CHECK_SUM=""
 if [ -f "$CHECK_SELF" ]; then
   sh -n "$CHECK_SELF" || { echo "$CHECK_SELF does not parse, so it was not run" >&2; exit 2; }

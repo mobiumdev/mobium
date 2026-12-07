@@ -28,13 +28,14 @@
 # clears the app's data, which a phone cannot.
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+. "$ROOT/docs/checks/lib.sh"
 M="$ROOT/bin/mobium"
 APP=dev.mobium.mobiumapp
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf '    %-14s %-58s ok\n' "$1" "$2"; }
 cd "$ROOT/tests"
 OUT=$(mktemp -d)
-trap 'rm -rf "$OUT"' EXIT
+at_exit 'rm -rf "$OUT"'
 
 PROJECTS="android"
 if [ -n "$MOBIUM_IOS_DEVICE" ]; then PROJECTS="android,ios"; fi

@@ -12,7 +12,7 @@ Python 3.9 or later.
 
 ## 2. Install the client
 
-From PyPI. The client is a release candidate, so `--pre` lets pip take it.
+From PyPI. The client is a release candidate, so `--pre` lets pip take it. On Windows the venv's programs are in `.venv\Scripts`, not `.venv/bin`.
 
 ```sh
 mkdir quickstart && cd quickstart
@@ -30,8 +30,13 @@ Save this as `quickstart.py` in the project folder — it is [examples/python/qu
     MOBIUM_PLATFORM=android python3 quickstart.py    # or ios
 """
 import os
+import sys
 
 from mobium import start
+
+# A label can hold any character: Android's "Wi‑Fi" has a U+2011 hyphen.
+# Windows prints to a pipe in a code page that lacks most of them.
+sys.stdout.reconfigure(encoding="utf-8")
 
 # Settings is on every emulator, simulator and phone, with nothing to install.
 PLATFORMS = {
