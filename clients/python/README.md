@@ -32,7 +32,10 @@ pip install mobium
 
 - Python 3.9 or later.
 - **The `mobium` binary**, on your `PATH` or named by `MOBIUM_BIN_PATH`. This
-  package is a client for it. Install it with Go 1.25+:
+  package is a client for it. Download it from a
+  [release](https://github.com/mobiumdev/mobium/releases), as
+  [SETUP.md](https://github.com/mobiumdev/mobium/blob/main/docs/SETUP.md#installing-a-release)
+  says, or install it with Go 1.25+:
 
   ```sh
   go install github.com/mobiumdev/mobium/cmd/mobium@latest

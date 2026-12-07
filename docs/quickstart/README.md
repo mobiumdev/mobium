@@ -72,7 +72,7 @@ It lands in `$(go env GOPATH)/bin`; make sure that is on your `PATH`.
 
 Each client page says how to install that client. Python and JavaScript
 install from PyPI and npm, and Go straight from GitHub; Java and .NET need a
-clone of the repository until their first release on Maven Central and NuGet.
+clone of the repository: v0.1.0 did not publish them to Maven Central or NuGet.
 
 **Working on Mobium itself** — building from source, running the tests,
 sending a change? That is [DEVELOPMENT.md](../DEVELOPMENT.md), not this page.
