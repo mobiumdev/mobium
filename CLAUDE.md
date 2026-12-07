@@ -48,7 +48,6 @@ about it:
 - A defect gets an entry in docs/CHALLENGES.md — how it was found, what it broke, how it is handled — and the counts at its top and in docs/RELEASE-CHECKLIST.md move with it
 - Claims about a device are checked on a device: a `docs/checks/` script, or a measurement you can show. A guide's commands and output are ones that actually ran
 - **A real phone is somebody's.** Never print its private data — location, notifications, network names, the device's name — assert whether, not what. Read a check for device-wide changes before running it on a phone, and put back what it changes
-- American spelling everywhere; `make ci` enforces it
 
 ## Writing Style
 
