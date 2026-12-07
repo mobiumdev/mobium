@@ -19,8 +19,9 @@ change that duplicates a layer is almost always the wrong one.
 [docs/PHILOSOPHY.md](docs/PHILOSOPHY.md) has where the motto comes from — Poul
 Anderson's "The Three-Cornered Wheel" — and the rule applied across the codebase.
 
-- `internal/mobiumdriver` is the only platform-specific layer. Everything above
-  it is written once. A third party adds a backend as a **driver process**
+- `internal/mobiumdriver` is the only layer that acts on a platform's UI, and
+  `internal/device` the only one that finds and readies its devices.
+  Everything above them is written once. A third party adds a backend as a **driver process**
   ([the driver protocol](examples/drivers/PROTOCOL.md)),
   not by importing this package.
 - `internal/device` finds, launches and readies the thing being automated.

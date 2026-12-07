@@ -273,9 +273,12 @@ They are reinstalled automatically next run.
 
 ## What to leave alone
 
-- **`~/.mobium/uiautomator2` and `~/.mobium/webdriveragent`** — about 40MB of
-  pinned, checksummed agents. Deleting them only costs the next run a
-  download.
+- **`~/.mobium/uiautomator2` and `~/.mobium/webdriveragent`** (under
+  `MOBIUM_HOME` when it is set) — about 60MB of pinned, checksummed agents
+  at one version each. Deleting them only costs the next run a download.
+- **`~/.mobium/webdriveragent-device`** — a real iPhone's runner, built and
+  signed for your team, about 300MB. Deleting it costs the next run on the
+  phone a rebuild.
 - **A physical device.** Releasing the session is enough; unplugging is
   yours. USB and wireless debugging stay on until you turn them off — a
   network device's link is ended by `--quit`, its debugging setting is not.

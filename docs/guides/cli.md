@@ -34,6 +34,9 @@ $ mobium devices
 emulator-5554                          device     (android emulator, model: sdk_gphone64_arm64, Android 15 (API 35), navigation: gestures)
 ```
 
+This was a build from source, which says `0.1.0-dev`; a release's binary
+says `mobium version 0.1.0`.
+
 (Trimmed: the Mac also listed its iOS simulators, shut down, and a phone.)
 To start one, `mobium boot <avd | simulator>` boots an Android emulator by its
 AVD's name, or an iOS simulator by its name or UDID, and answers once it has
@@ -209,6 +212,7 @@ that says what kind of failure it was:
 ```
 $ mobium tap testid=noSuchButton
 error: no element matches testid=noSuchButton on the current screen — the screen may have changed, run app_map again
+next: run app_map again, or app_scroll_to if it may be off screen
 ```
 
 With `--json`, the same failure as data — its code, its remedy, whether
@@ -339,7 +343,7 @@ bytes.
 | Flag | Does |
 | --- | --- |
 | `--device <serial or udid>` | which device, when more than one is running |
-| `--driver <name>` | `uiautomator2` (Android's default), `uiautomator` (Android, installs nothing on the device), `wda` (iOS simulators and iPhones), or a third-party driver |
+| `--driver <name>` | `uiautomator2` (Android's default), `uiautomator` (Android, installs nothing on the device), `wda` (iOS simulators and iPhones), `macos` (apps on this Mac), or a third-party driver installed as `mobium-driver-<name>` |
 | `--json` | the structured answer instead of the text |
 | `--remote <[user@]host>` | drive another machine's devices, over SSH — [the grid guide](grid.md) |
 | `-v`, `--verbose` | what mobium is doing, on stderr |

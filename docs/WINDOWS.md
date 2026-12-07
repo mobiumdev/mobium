@@ -1,11 +1,15 @@
 # Windows support
 
-**Status, 2026-10-27: devices driven from Windows; not yet declared
-supported.** Every check that failed on the laptop without explanation on
+**Status, 2026-12-07: v0.1.0 ships Windows binaries; Windows is not yet
+declared supported.** Devices have been driven from Windows since
+2026-10-22. Left: a full sweep of the device checks on an emulator that
+Windows hosts, which an 8 GB laptop cannot hold with Chrome open. The runs
+below are in date order.
+
+On 2026-10-27, every check that failed on the laptop without explanation on
 2026-10-22 is explained and fixed (#291, #292), and the checks a person at
 the machine runs passed on the v0.1.0-rc1 prerelease (below), and the
-three defects they found are fixed (#297, CHALLENGES 373–375). Left: full
-emulator sweeps, which an 8 GB laptop cannot hold with Chrome open.
+three defects they found are fixed (#297, CHALLENGES 373–375).
 
 **At the machine, 2026-10-27.** On the laptop's own keyboard, with
 v0.1.0-rc1 downloaded from its GitHub prerelease in Edge. As a standard
@@ -54,6 +58,25 @@ That laptop's emulator also froze under
 Chrome four times in one evening, with plain adb dropping it as well: an 8 GB
 machine is short of what a headless emulator and Chrome need together.
 
+**On the laptop, run again on 2026-10-27**, on main at d36ce9e, Windows 11 build 26200:
+`go test ./...` passes; `mobium mcp` lists 78 tools; the quick start passes
+in Windows PowerShell 5.1 and PowerShell 7.6; `clients.sh` passed all five
+clients in one run; `dialogs` passes; a deep link with `&`, spaces, `$`,
+`;`, `|` and single quotes reaches the device whole (CHALLENGES 369); and
+`mobium shutdown` ended a frozen emulator in 11 s. Of the rest, three
+failed on the checks themselves, written for macOS — `mktemp -t` and
+`pkill` (mobium-app, graybox-edges), and a Calculator no emulator image
+has (assistant) — and the reference driver did not retry uiautomator's
+transient "null root node" (external-driver); all four are fixed. The last
+three were explained the same evening: speech and codegen failed on the
+checks themselves — Python's `\r\n` on a pipe, a wait too short, a .NET
+path in Git Bash's form, no JDK found — and codegen also on a Mobium
+defect, a row cut off at a list's edge refused as a near miss (CHALLENGES
+370, 371); tv-app needs a TV and now refuses a phone. The emulator froze or exited
+under Chrome twice more; with `-gpu host` the laptop's GPU drew the screen,
+but qemu held more memory idle (3.1 GB against 2.0–2.4) and still exited in
+the first Chrome round.
+
 **Windows on ARM, 2026-10-27**, a clean Windows 11 on ARM (build 26300)
 in a UTM virtual machine on an Apple Silicon Mac, with Mobium built there
 for `windows/arm64`: `go test ./...` passes, `mobium mcp` lists 78 tools,
@@ -101,28 +124,9 @@ cut short passed when run again. Two checks were at fault and are fixed
 (CHALLENGES 483). The v0.1.0-rc4 archives matched SHA256SUMS. Both
 binaries, arm64 and amd64 under Windows' x64 emulation, ran `doctor`
 clean and passed the JavaScript quick start from npm. The Python quick
-start from PyPI crashed on both, printing a Settings row to a pipe
-(CHALLENGES 482). No full sweep has yet run on an emulator that Windows
+start from PyPI crashed on both, printing a Settings row to a pipe; it
+is fixed (CHALLENGES 482). No full sweep has yet run on an emulator that Windows
 hosts.
-
-**Run again on 2026-10-27**, on main at d36ce9e, Windows 11 build 26200:
-`go test ./...` passes; `mobium mcp` lists 78 tools; the quick start passes
-in Windows PowerShell 5.1 and PowerShell 7.6; `clients.sh` passed all five
-clients in one run; `dialogs` passes; a deep link with `&`, spaces, `$`,
-`;`, `|` and single quotes reaches the device whole (CHALLENGES 369); and
-`mobium shutdown` ended a frozen emulator in 11 s. Of the rest, three
-failed on the checks themselves, written for macOS — `mktemp -t` and
-`pkill` (mobium-app, graybox-edges), and a Calculator no emulator image
-has (assistant) — and the reference driver did not retry uiautomator's
-transient "null root node" (external-driver); all four are fixed. The last
-three were explained the same evening: speech and codegen failed on the
-checks themselves — Python's `\r\n` on a pipe, a wait too short, a .NET
-path in Git Bash's form, no JDK found — and codegen also on a Mobium
-defect, a row cut off at a list's edge refused as a near miss (CHALLENGES
-370, 371); tv-app needs a TV and now refuses a phone. The emulator froze or exited
-under Chrome twice more; with `-gpu host` the laptop's GPU drew the screen,
-but qemu held more memory idle (3.1 GB against 2.0–2.4) and still exited in
-the first Chrome round.
 
 Before that, since 2026-09-27 CI runs on a GitHub-hosted Windows runner:
 both modules' tests pass there, the named-pipe transport's acceptance tests
@@ -142,7 +146,7 @@ what the first run found.
 Said here rather than in a footnote, because it is the first question anyone
 asks and the answer is structural rather than a gap in the work.
 
-Mobium drives iOS through `xcrun simctl` — 41 call sites in `internal/device`
+Mobium drives iOS through `xcrun simctl`, throughout `internal/device`
 alone — and through WebDriverAgent, which it installs as the prebuilt
 `WebDriverAgentRunner-Build-Sim-arm64.zip`. `simctl` ships inside Xcode and
 Xcode is macOS-only; the artifact is a *simulator* build for Apple Silicon,
@@ -184,8 +188,9 @@ and the plan changes.
 
 ## What is expected to work already
 
-Never run against a device on Windows — that is the point of this exercise —
-but these have no platform-specific code:
+Written on 2026-09-25, before any device was driven from Windows, and kept
+as it was; devices have been driven since 2026-10-22. These have no
+platform-specific code:
 
 - the tool layer, the driver interface, the tree parser, locators and refs
 - `adb` discovery and every Android command, including port forwarding
@@ -204,14 +209,13 @@ via MCP.
 Found by reading rather than running, **written on 2026-09-25**, and since
 2026-09-27 run on a GitHub-hosted Windows runner: everything below compiles
 and vets for `windows/amd64` and `windows/arm64`, and its tests pass on
-Windows. None of it has yet carried a session to a device, which is the part
-this project's record says is wrong until shown otherwise. The list is still a
+Windows. Since 2026-10-22 it has also carried sessions to devices, on the
+laptop and the ARM VM (above). The list is still a
 starting point, not a complete inventory.
 
 ### 1. The daemon transport — `internal/daemon/listener_windows.go`, `dial_windows.go`
 A named pipe through `github.com/Microsoft/go-winio`, as Vibium does it. It
-adds the project's second and third dependencies after `gorilla/websocket`:
-go-winio and `golang.org/x/sys`, both pure Go, so the single-binary property
+adds go-winio and `golang.org/x/sys`, both pure Go, so the single-binary property
 survives. `x/sys` is at v0.41.0.
 
 Three things differ from the sketch this document used to carry:
@@ -314,8 +318,9 @@ how.
 
 - **iOS is macOS-only.** `simctl` does not exist on Windows. `mobium devices`
   should report that as a note rather than an error — the code path already
-  does this for a missing toolchain, but it has never been exercised with
-  Xcode genuinely absent on a non-Mac.
+  does this for a missing toolchain, and on the ARM VM, with
+  Xcode genuinely absent, it offered an iOS simulator until it was fixed to
+  name what works there (2026-10-27, above).
 - Paths in `app_install` and `screenshot -o` take Windows separators; nothing
   obviously assumes `/`, but nothing has tested it either.
 - **Git Bash rewrites a device path** (measured 2026-10-22): an argument
@@ -352,7 +357,7 @@ reach a device, and how close it is to the Windows most users run. Weighed on
 
 | Host | Cost | Reaches a device | Close to most users | Verdict |
 | --- | --- | --- | --- | --- |
-| An x64 Windows laptop | the hardware | yes: an emulator with WHPX, and phones over USB | the closest | the target; waiting on the hardware |
+| An x64 Windows laptop | the hardware | yes: an emulator with WHPX, and phones over USB | the closest | the target; in use since 2026-10-22 |
 | Windows 11 on ARM in a VM on the Mac (VMware Fusion or UTM) | the VM software is free; Windows needs a license to be used properly, though it installs and runs unactivated | a **real** device only: the Fire TV over `adb connect`, the Pixel over wireless debugging, or the Pixel's USB passed through to the VM. **No emulator**: that needs virtualization inside the VM, which a Windows guest does not get on Apple Silicon | partly: ARM64 Windows, running Mobium's `windows/amd64` build and x64 `adb` under its built-in emulation, or the native `windows/arm64` build | the free route to the first device run, today |
 | GitHub-hosted Windows runner | free for this public repository | no: no emulator acceleration, and no way to reach a device | x64 | already used for everything device-free; keep it |
 | A cloud Windows VM | free tiers are too small; an emulator needs nested virtualization on a paid size | only a device in the same cloud, or a device cloud | x64 | not worth it for one run |
@@ -474,7 +479,7 @@ Then, with an emulator running:
 ```
 
 **3. What exactly does the CLI do?** It goes through the daemon, whose
-named-pipe transport passes in CI but has never carried a device session. Expect it to work; a hang, a
+named-pipe transport has carried device sessions since 2026-10-22. Expect it to work; a hang, a
 panic, or an error that names the wrong cause is a bug, and the exact text is
 what to report.
 ```powershell
@@ -499,8 +504,8 @@ of the above is meaningful.
 
 ## Doing the work
 
-Written and verified in CI without a device; see "The five gaps" above. What
-is left is to run it against one. `internal/daemon`'s tests are the
+Written and verified in CI without a device; see "The five gaps" above. Run
+against devices since 2026-10-22; what is left is in Status, at the top. `internal/daemon`'s tests are the
 acceptance criteria: they start a real daemon, call it over
 the real transport, check the pipe exists and is owner-only while it runs and
 is gone after, and check that a second home reaches no daemon. If those pass

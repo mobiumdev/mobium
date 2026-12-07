@@ -1,4 +1,4 @@
-# Quick start: another machine's devices, and a grid
+# Another machine's devices, and a grid
 
 Two steps, the second built on the first:
 
@@ -101,7 +101,8 @@ routing goes on without it.
 A run keeps its device as long as it lives, so the way to hold one is a
 client — each CLI command is a run of its own. This Python script,
 [examples/grid_run.py](examples/grid_run.py), asks for an Android device,
-holds it eight seconds, and says which it got:
+holds it eight seconds, and says which it got. It needs the Python client
+(`pip install mobium`), and runs from `docs/guides/examples/`:
 
 ```python
 # Three of these at once, with two Android emulators on the grid: each asks

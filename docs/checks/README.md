@@ -3,7 +3,9 @@
 Scripts that drive a real flow end to end through mobium's CLI and assert on
 the result. Not part of `make ci` — they need a device — but they are the
 thing [RELEASE-CHECKLIST.md](../RELEASE-CHECKLIST.md) asks you to run, written
-down so nobody has to invent them again.
+down so nobody has to invent them again. Also here, and run by `make ci`
+with no device: `american-spelling.py`, `doc-links.py`, `private-data.py`
+and `lib-selftest.sh`. `pixel.py` is a helper for `mobium-app.sh`.
 
 ```sh
 ./docs/checks/calculator.sh emulator-5554
@@ -47,9 +49,10 @@ What they share is the machine: an emulator under load stopped answering
 `adb` once, mid-sweep, so start with as many devices as the Mac drives
 comfortably. `make ci` runs [lib-selftest.sh](lib-selftest.sh), which tests
 the prelude without a device and fails when a check stops using it. Four
-checks do not: `clean-stop.sh`, which stops the caller's daemon, and
-`test-runner.sh`, `test-grid.sh` and `test-ui.sh`, which test the sessions
-`mobium test` and the grid give themselves.
+checks do not: `clean-stop.sh`, which stops the caller's daemon;
+`test-grid.sh` and `test-ui.sh`, which test the sessions the grid and
+`mobium test --ui` give themselves; and `ios-webview-probe.sh`, which uses
+no Mobium code.
 
 | Script | What it proves |
 | --- | --- |

@@ -41,7 +41,13 @@ through, rightly; answering it is the owner's. Not run on this phone:
 alarms, and `compose-app.sh` and `third-party-app.sh`, whose apps are not on
 it. Still to run: Windows and the manual items.
 
-**Last full run: 2026-09-25**, on a Pixel 7 AVD (API 35), an iPhone 17 Pro
+**Run on v0.1.0-rc3 (2026-12-05 and 06)**, on an Android 15 emulator, a
+Pixel 8 Pro (Android 17), iOS 26.5 and iOS 27.0 simulators and an iPhone 15
+Plus (iOS 27.2.1). It found CHALLENGES 458–474, fixed in #383 before the
+release. Windows was not run: v0.1.0 ships Windows binaries without
+declaring Windows supported ([WINDOWS.md](WINDOWS.md)).
+
+**The first full run: 2026-09-25**, on a Pixel 7 AVD (API 35), an iPhone 17 Pro
 simulator (iOS 26.5) and an iPhone 15 Plus (iOS 26.6.2): 29 minutes by the
 clock, from booting the emulator to `clean-stop.sh` reporting clean, with the
 three devices' scripts running side by side, each under its own
@@ -54,7 +60,7 @@ checks that could only pass alone), and the phone below found three more:
   (Android 17): `calculator.sh`, `clock-timer.sh`, `external-driver.sh`,
   `crashes.sh` and `clients.sh` pass. It found two defects the emulator could
   not (CHALLENGES 93, 94) and one in the client flows.
-- **Not run: Windows** — the laptop has not arrived; see that section.
+- **Not run: Windows** — the laptop had not arrived; see that section.
 - **Skipped by design on the phone:** setting a location and writing the
   clipboard, which a real iPhone refuses and the check asserts the refusal.
 
@@ -217,8 +223,10 @@ first command builds and signs WebDriverAgent, which takes a minute or two.
 
 These checks are in [checks/](checks/) but were not on this list for the
 last full run (2026-09-25), and most were written after it, so that run
-vouches for none of them. What each proves, and the devices it runs on, is in
-[checks/README.md](checks/README.md).
+vouches for none of them. The list below is not complete: every check in
+[checks/](checks/) belongs in a release run, and
+[checks/README.md](checks/README.md) lists them all, with what each proves
+and the devices it runs on.
 
 - [ ] Third-party apps: `netnewswire-ios.sh <udid>` (NetNewsWire, iOS) and
       `compose-app.sh <serial>` (Seal, the first Jetpack Compose app)
@@ -260,7 +268,8 @@ somebody else's code that we cannot see.
       actually sends, field for field
 - [ ] Every capability in `mobiumdriver.KnownCapabilities` has a matching `As*`
       helper, and nothing above `internal/mobiumdriver` asserts a capability
-      interface directly (`grep 's\.driver\.(mobiumdriver\.'` finds nothing)
+      interface directly (`grep 's\.driver\.(mobiumdriver\.'` finds only
+      `Capable`, `Keys` and `PhoneHomeScreen`, which are not capabilities)
 - [ ] `mobium doctor` lists a driver placed on PATH, and says none are there
       when none are
 
@@ -289,7 +298,8 @@ reports, and a failure that must arrive as that client's own exception.
 
 - [ ] `mobium daemon stop` followed immediately by any command works (defect 28)
 - [ ] One SIGTERM stops an idle daemon and removes its PID file; a stuck call
-      can no longer hold it up past half a minute (defect 89 — the case itself
+      can no longer hold it up past about 85 seconds — 10 for calls, 75 for
+      sessions ([SHUTDOWN.md](SHUTDOWN.md)) (defect 89 — the case itself
       is `TestShutdownIsBoundedWhenClosingHangs`, since nothing on a device can
       be made to hang on purpose)
 - [ ] Quit the emulator mid-session; the next command recovers rather than
@@ -310,10 +320,11 @@ reports, and a failure that must arrive as that client's own exception.
 
 ## Windows
 
-Unsupported until it has run on Windows. The named-pipe transport and the
-other known gaps are written and cross-compile, and [WINDOWS.md](WINDOWS.md),
-"Doing the work", is what to run on a Windows machine. Windows becomes
-supported when those pass, and only then.
+Not declared supported. Devices have been driven from Windows since
+2026-10-22, and the at-the-machine items below were run on v0.1.0-rc1. What
+is left is a full sweep of the device checks on an emulator that Windows
+hosts ([WINDOWS.md](WINDOWS.md), Status). Windows becomes supported when that
+passes, and only then.
 
 - [ ] `make crosscompile` passes (CI does this)
 - [ ] On Windows: `go test ./internal/daemon/ ./internal/paths/` passes (CI
@@ -379,11 +390,18 @@ Each release, after the workflow's `pypi` and `npm` jobs:
       what was staged first: `npm stage download <stage-id>` gives the
       tarball, which MUST match the tag run's `packages` artifact
 
-- [ ] `pip install --pre mobium==<PEP 440 version>` in a clean venv, and
-      `npm install mobium@<version>` in an empty folder, each followed by
-      its quick start in [quickstart/](quickstart/)
+- [ ] `git tag clients/go/v<version> && git push origin clients/go/v<version>`
+      on the same commit; then `go list -m github.com/mobiumdev/mobium/clients/go@v<version>`
+      resolves
+- [ ] `pip install mobium==<PEP 440 version>` in a clean venv (an exact pin
+      takes a release candidate without `--pre`), `npm install mobium@<version>`
+      in an empty folder, and `go get github.com/mobiumdev/mobium/clients/go@v<version>`,
+      each followed by its quick start in [quickstart/](quickstart/)
 - [ ] `npm view mobium dist-tags`: a release candidate is on `next`, and
-      `latest` has not moved off the last final version
+      `latest` has not moved off the last final version. A final version is
+      on `latest`; move `next` to it too, with
+      `npm dist-tag add mobium@<version> next`, or `next` keeps offering an
+      older candidate
 
 ## The MCP Registry
 

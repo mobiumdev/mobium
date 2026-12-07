@@ -11,11 +11,12 @@ when that work is finished and on screen. Every action then waits for the app
 to be idle before it finds its target. The app says when; Mobium does not
 guess.
 
-iOS and Android, on simulators, emulators and phones. Everything here was
+iOS and Android, on simulators, emulators and phones. The waits and hooks were
 measured on an iPhone 15 Plus on iOS 26.6.2, an iPhone 17 Pro simulator on
 iOS 26.5, a Pixel 8 Pro on Android 17 and a Pixel 7 emulator on Android 15,
 on [MobiumApp](https://github.com/mobiumdev/mobium-app)'s Busy Demo, which
-links the library.
+links the library. The Face ID and fingerprint section was measured on the
+iPhone 15 Plus on iOS 27.0.1 and the Pixel 8 Pro on 2026-12-05.
 
 ## Contents
 
@@ -129,6 +130,7 @@ launch the app again without `--gray-box` to act on the screen as it is.
 ```
 $ mobium tap testid=busyRowA
 error: testid=busyRowA failed check idle: the app says it is still busy after 10s, with poll — something in the app never finishes; to act on the screen as it is, launch the app again without gray_box
+next: app_launch without gray_box
 ```
 
 ### When the app is not waited for
@@ -337,8 +339,8 @@ The app decides what counts as work, as it decides when it is finished. In
 MobiumApp the Busy Demo calls the library's `busy("quiet")` when it starts
 and `idle("quiet")` in an effect after the new rows are rendered, so idle
 means "done and on screen", not "the response arrived". The library is a
-local Expo module, `modules/graybox` in MobiumApp, about ninety lines of
-Swift and seventy of Kotlin: copying it into another React Native app, or
+local Expo module, `modules/graybox` in MobiumApp, about 240 lines of
+Swift and 200 of Kotlin, hooks and the Face ID answer included: copying it into another React Native app, or
 writing the same lines from a native one, is all it takes.
 
 ## The Busy Demo, measured

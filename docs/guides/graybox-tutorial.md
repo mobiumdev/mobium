@@ -155,8 +155,9 @@ gray box: waited 1184 ms for the app to go idle (busy: quiet)
 ## 5. Your own app
 
 The library is small, and what it writes is the whole contract. In a React
-Native app, copy MobiumApp's `modules/graybox` (Swift and Kotlin, about 160
-lines between them) and call `busy` and `idle` around the work a test should
+Native app, copy MobiumApp's `modules/graybox` (Swift and Kotlin, about 440
+lines between them, hooks and Face ID included; busy and idle are a small
+part of it) and call `busy` and `idle` around the work a test should
 wait for. In a native app, write the same lines yourself, only when launched
 with the gray box on — on iOS the argument `-MobiumGrayBox YES`, on Android
 the intent extra `MobiumGrayBox=true`:

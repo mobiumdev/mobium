@@ -46,7 +46,7 @@ flowchart TB
 
     subgraph drivers["internal/mobiumdriver — the only platform-specific layer"]
         uia2["uiautomator2<br/>Android default"]
-        dump["uiautomator<br/>Android, installs nothing"]
+        dump["uiautomator<br/>Android, no server: uiautomator dump,<br/>or Mobium's reader under a screen reader"]
         wda["wda<br/>iOS simulator and iPhone"]
         mac["macos<br/>apps on this Mac, in a VM"]
         ext["external driver<br/>mobium-driver-NAME"]
@@ -106,6 +106,9 @@ flowchart LR
     inspect["internal/inspect<br/>mobium inspect"]
     grid["internal/grid<br/>leases on a node"]
     trace["internal/trace<br/>session recording"]
+    audio["internal/audio<br/>captured sound"]
+    claim["internal/claim<br/>mobium check"]
+    codegen["internal/codegen<br/>tests as programs"]
     uitree["internal/uitree<br/>nodes, locators, map"]
     device["internal/device<br/>adb, simctl, devicectl, lockdown"]
     plist["internal/plist<br/>property lists"]
@@ -115,20 +118,21 @@ flowchart LR
     cmd --> agent & daemon & testrun & testui & inspect & grid & device & paths
     daemon --> agent & paths
     apisurface --> agent
-    testrun --> agent
+    testrun --> agent & driver & device
     testui --> testrun
-    inspect --> agent & testrun & uitree
-    agent --> driver & webview & formflux & uitree & device & grid & trace & paths
+    inspect --> agent & testrun & codegen & uitree
+    codegen --> testrun
+    agent --> driver & webview & formflux & uitree & device & grid & trace & audio & claim & paths
     grid --> paths
-    driver --> device & uitree
+    driver --> device & formflux & uitree & paths
     webview --> device & uitree & plist
     formflux --> uitree
     device --> plist & paths
 ```
 
 Nearly every package also imports `internal/mobiumerr`, left out above for
-legibility; only `internal/trace`, `internal/testui` and the test helper
-`internal/fakecmd` do not. Every failure carries one of its codes, which are
+legibility; only `internal/trace`, `internal/testui`, `internal/audio` and the test
+helper `internal/fakecmd` do not. Every failure carries one of its codes, which are
 public API
 ([the codes](guides/cli.md#6-when-a-command-fails)).
 
@@ -138,7 +142,7 @@ public API
 | `internal/daemon` | the long-lived process that holds device sessions and refs |
 | `internal/agent` | every tool: its schema, its handler, waiting, scrolling, refusals |
 | `internal/uitree` | the platform-neutral hierarchy, locators, `map` and password redaction |
-| `internal/mobiumdriver` | the `Driver` interface and its backends, each advertising what it can do |
+| `internal/mobiumdriver` | the `Driver` interface and its backends, each advertising what it can do; `reader` is Mobium's own Android screen reader dex |
 | `internal/webview` | finding WebViews and speaking CDP or Remote Web Inspector to them |
 | `internal/device` | adb, simctl, devicectl, usbmuxd and lockdown; installing the pinned device agents |
 | `internal/formflux` | one device impersonating many screens ([FORMFLUX.md](FORMFLUX.md)) |
@@ -148,6 +152,9 @@ public API
 | `internal/inspect` | `mobium inspect`: a page showing the screen and its elements, recording a test file |
 | `internal/grid` | a grid node's device leases |
 | `internal/trace` | recording a session in Vibium's record format |
+| `internal/audio` | what a stretch of captured sound holds: sound and silence, and each sound's pitch |
+| `internal/claim` | `mobium check`: a claim about a recorded session, judged by a model |
+| `internal/codegen` | a recorded test as a program in each client's language |
 | `internal/apisurface` | build-time checks that every tool and flag is reachable from every front door |
 | `internal/paths` | socket, PID and session paths, and the OS length limit on them |
 | `internal/mobiumerr` | the error codes |

@@ -12,7 +12,7 @@ Go 1.24 or later.
 
 ## 2. Install the client
 
-The Go module is published through GitHub, so this works today.
+From GitHub: `go get` resolves the latest tagged release.
 
 ```sh
 mkdir quickstart && cd quickstart

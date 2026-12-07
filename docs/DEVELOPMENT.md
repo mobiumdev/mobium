@@ -55,8 +55,8 @@ make ci
 It is exactly what the CI workflow runs, so a green local run means a green
 build. Among its other lines it prints `gofmt clean`, `clients parse`, a
 line per JavaScript and Python client check, a `checks, 0 failed` total for
-each of the Java and .NET suites, `license copies match` and `docs: spelling,
-anchors and quick-start pages clean`; the counts in them grow with the API,
+each of the Java and .NET suites, `license and notice copies match` and `docs: spelling,
+anchors, quick-start pages, the checks' prelude and private data clean`; the counts in them grow with the API,
 so none is quoted here. It also covers `go vet`, the linter, both Go modules' tests, cross-compilation
 for six targets, and the checks that the generated docs are current.
 
@@ -79,7 +79,7 @@ the traps — then run the check for what you changed. The five clients' end-to-
 one script:
 
 ```sh
-sh docs/checks/clients.sh emulator-5554
+sh docs/checks/clients.sh <the emulator's serial>
 ```
 
 ```
@@ -130,15 +130,15 @@ stale:
 | a tool, or which surfaces reach it | `make api` | [API.md](API.md) |
 | a tool's arguments or a command's flags | `make flags` | [FLAGS.md](FLAGS.md) |
 | a quick-start example or its captured output | `make quickstart` | the [quick start](quickstart/README.md) pages |
-| the root `LICENSE` | `for d in python javascript go; do cp LICENSE clients/$d/; done` | the clients' copies |
+| the root `LICENSE` or `NOTICE` | `for d in python javascript go; do cp LICENSE NOTICE clients/$d/; done` | the clients' copies |
 
 The checks compare against the git index, so `git add` the regenerated files
 before running `make ci`.
 
 ## 7. Send a pull request
 
-`main` is protected. A change reaches it through a pull request that has been
-reviewed and whose **Build, vet and test** check passes. Two more jobs run on
+`main` is protected. A change reaches it through a pull request whose **Build, vet
+and test** check passes; no approving review is required. Two more jobs run on
 Windows: one runs the .NET client's tests, and `go-windows` runs both Go
 modules' tests, the named-pipe daemon transport's, and a smoke test of the
 built `mobium.exe`. History stays linear: pull requests are

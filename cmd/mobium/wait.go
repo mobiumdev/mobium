@@ -54,7 +54,7 @@ func newWaitCmd() *cobra.Command {
 			return runTool("app_wait_for", call)
 		},
 	}
-	cmd.Flags().StringVar(&condition, "for", "", "Condition: visible (default), hidden, text, value, enabled, disabled, checked, unchecked, focused, or count")
+	cmd.Flags().StringVar(&condition, "for", "", "Condition: visible (default), hidden, text, value, enabled, disabled, checked, unchecked, selected, unselected, focused, or count")
 	cmd.Flags().StringVar(&text, "text", "", "Text to wait for, with --for text; the whole value, with --for value")
 	cmd.Flags().DurationVar(&timeout, "timeout", 10*time.Second, "How long to wait before failing")
 	cmd.Flags().BoolVar(&not, "not", false, "Wait for the opposite: --for text --not waits for the text to change")

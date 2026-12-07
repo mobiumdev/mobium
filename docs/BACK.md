@@ -1,8 +1,7 @@
 # Back, on each platform
 
 What "back" is on Android and iOS, what Mobium sends for it, what MobiumApp
-did with it, and what is still missing before back can be relied on in a
-test. Every row below was measured on 2026-10-01; nothing here is from
+did with it, and what Mobium fixed so back can be relied on in a test. Every row below was measured on 2026-10-01; nothing here is from
 documentation alone unless it says so.
 
 It started with a report: on the Pixel 8 Pro, open MobiumApp, open any demo,

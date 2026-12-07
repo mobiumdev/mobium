@@ -37,7 +37,7 @@ what it printed.
 | | Android emulator or phone | iOS simulator or iPhone |
 | --- | --- | --- |
 | **macOS** | Yes | Yes — needs Xcode |
-| **Linux** | Yes — every page below run on Ubuntu 24.04, x86_64, against an Android 15 emulator. [SETUP.md](../SETUP.md#on-linux) has the emulator's Linux steps | No — iOS needs Xcode, which runs only on macOS |
+| **Linux** | Yes — every page below was run on Ubuntu 24.04, x86_64, against an Android 15 emulator. [SETUP.md](../SETUP.md#on-linux) has the emulator's Linux steps | No — iOS needs Xcode, which runs only on macOS |
 | **Windows** | Not yet supported: everything that needs no device, the named-pipe daemon transport included, passes in CI on a Windows runner, and since 2026-10-22 an Android emulator and a phone have been driven from a Windows laptop through the CLI, MCP and all five clients. What is left is in [WINDOWS.md](../WINDOWS.md) | No — no Xcode |
 
 ## 1. Install mobium
@@ -53,7 +53,7 @@ base=https://github.com/mobiumdev/mobium/releases/download/v$v
 curl -LO "$base/mobium_${v}_${os}_${arch}.tar.gz" -LO "$base/SHA256SUMS"
 shasum -a 256 -c --ignore-missing SHA256SUMS   # must say OK
 tar -xzf "mobium_${v}_${os}_${arch}.tar.gz"
-mv "mobium_${v}_${os}_${arch}/mobium" /usr/local/bin/   # or anywhere on PATH
+sudo mv "mobium_${v}_${os}_${arch}/mobium" /usr/local/bin/   # or any folder on PATH, without sudo
 mobium --version
 ```
 
@@ -72,7 +72,7 @@ It lands in `$(go env GOPATH)/bin`; make sure that is on your `PATH`.
 
 Each client page says how to install that client. Python and JavaScript
 install from PyPI and npm, and Go straight from GitHub; Java and .NET need a
-clone of the repository: v0.1.0 did not publish them to Maven Central or NuGet.
+clone of the repository, since they are not on Maven Central or NuGet yet.
 
 **Working on Mobium itself** — building from source, running the tests,
 sending a change? That is [DEVELOPMENT.md](../DEVELOPMENT.md), not this page.
@@ -112,7 +112,7 @@ runtime (Settings → Components). Then boot a simulator by name:
 
 ```sh
 xcrun simctl list devices available | grep iPhone    # pick one
-mobium boot "iPhone 17 Pro" --window                # --window to watch it; optional
+mobium boot "iPhone 18 Pro" --window                # a name from the list; --window to watch it
 ```
 
 ### iPhone (macOS)

@@ -1,7 +1,7 @@
 # Guides
 
 Past [the quick start](../quickstart/README.md): one task each, walked on a
-real device, with every command and line of output what mobium printed.
+device, with every command and line of output what mobium printed.
 
 | Guide | For |
 | --- | --- |

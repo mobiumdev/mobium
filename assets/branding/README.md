@@ -82,9 +82,10 @@ Both icons and the favicon are generated from `mobium-mark.svg`, and their
 drawing elements are identical — checked, not assumed — so the set cannot
 drift apart.
 
-The two PNGs are the only ones the repository tracks: `*.png` is in
-`.gitignore` because device screenshots land in the working tree constantly,
-and these are excepted by name rather than the rule being loosened.
+PNGs are tracked only in this folder and for the .NET package's icon:
+`*.png` is in `.gitignore` because device screenshots land in the working
+tree constantly, and this folder and that icon are excepted rather than the
+rule being loosened.
 
 ## How the vectors were made, and how good they are
 
@@ -114,7 +115,7 @@ almost right, which is worse than not doing it. Use
 [mobium-logo.png](mobium-logo.png) for the full lockup until the typeface is
 known, then set it properly and convert to outlines.
 
-The repository README uses the PNG rather than the SVG for the same sort of
+The repository README uses the banner GIF rather than the SVG for the same sort of
 reason: GitHub sanitizes inline SVG, and a mark that renders differently
 there than everywhere else is not worth the smaller file.
 
@@ -164,8 +165,8 @@ which matches the Java package name.
 
 ## Use
 
-Nothing in the tool renders these; they are for the README, a future site, and
-package listings.
+Nothing in the tool renders these; they are for the README, the MCP bundle's
+icon, and package listings.
 
 Still missing: a `.ico`, which some contexts still insist on. PNG exports are
 made with the rasterizer macOS ships:

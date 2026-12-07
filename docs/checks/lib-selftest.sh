@@ -56,10 +56,10 @@ out=$(sh -c '. "$1"; M=fake; fake() { echo "@e3 x (button)"; }; shows label=x &&
 [ "$out" = shown ] && pass "shows: a match is shown" || bad "shows: a match read as $out"
 # 8. every check, but for these, and none sets its own EXIT
 #    trap, which would replace the prelude's. clean-stop.sh stops the
-#    caller's daemon, so it must not have one of its own; the test-runner,
-#    grid and test-ui checks test mobium test's own sessions, which it gives
-#    each project only when none is set; the rest run no device check.
-exempt=" clean-stop.sh test-runner.sh test-grid.sh test-ui.sh lib.sh lib-selftest.sh ios-webview-probe.sh "
+#    caller's daemon, so it must not have one of its own; the grid and
+#    test-ui checks test mobium test's own sessions, which it gives each
+#    project only when none is set; the rest run no device check.
+exempt=" clean-stop.sh test-grid.sh test-ui.sh lib.sh lib-selftest.sh ios-webview-probe.sh "
 for f in "$ROOT"/docs/checks/*.sh; do
   n=$(basename "$f")
   case "$exempt" in *" $n "*) continue ;; esac

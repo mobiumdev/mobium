@@ -118,6 +118,7 @@ One is covered entirely by another button:
 ```
 $ mobium tap testid=fullTarget
 error: testid=fullTarget failed check receivesEvents: it is covered by "full cover" (button), and was for 2s — a touch there would press that instead; wait for it to go, dismiss it, or tap its own ref from app_map if it is what you meant
+next: dismiss what is over it, wait for it to go, or tap the cover's own ref from app_map
 ```
 
 It waited two seconds in case the cover went away — a toast does — and then
@@ -166,6 +167,7 @@ refused before a key is sent:
 ```
 $ mobium type testid=loginBtn hello
 error: testid=loginBtn failed check editable: it is a button, not a text field — app_type types into a field; to press it, use app_tap
+next: app_tap for a button; app_type for a text field
 ```
 
 ## 5. Waiting on purpose: `mobium wait`
