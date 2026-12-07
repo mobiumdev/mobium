@@ -27,10 +27,8 @@ simulator or iPhone the same way.
 ## Install
 
 ```sh
-npm install mobium@next
+npm install mobium
 ```
-
-The client is a release candidate, published under the `next` tag.
 
 ## Requirements
 

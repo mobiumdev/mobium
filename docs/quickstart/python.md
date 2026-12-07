@@ -12,12 +12,12 @@ Python 3.9 or later.
 
 ## 2. Install the client
 
-From PyPI. The client is a release candidate, so `--pre` lets pip take it. On Windows the venv's programs are in `.venv\Scripts`, not `.venv/bin`.
+From PyPI. On Windows the venv's programs are in `.venv\Scripts`, not `.venv/bin`.
 
 ```sh
 mkdir quickstart && cd quickstart
 python3 -m venv .venv
-.venv/bin/pip install --pre mobium
+.venv/bin/pip install mobium
 ```
 
 ## 3. The code

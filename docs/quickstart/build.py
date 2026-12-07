@@ -74,12 +74,11 @@ CLIENTS = [
     {
         "slug": "python", "name": "Python", "file": "python/quickstart.py", "lang": "python",
         "needs": "Python 3.9 or later.",
-        "install_note": "From PyPI. The client is a release candidate, so `--pre` lets "
-                        "pip take it. On Windows the venv's programs are in "
+        "install_note": "From PyPI. On Windows the venv's programs are in "
                         "`.venv\\Scripts`, not `.venv/bin`.",
         "install": ('mkdir quickstart && cd quickstart\n'
                     'python3 -m venv .venv\n'
-                    '.venv/bin/pip install --pre mobium'),
+                    '.venv/bin/pip install mobium'),
         "run": {"dir": "", "cmd": "MOBIUM_PLATFORM={p} .venv/bin/python quickstart.py"},
         "start": "`start(platform=..., app=...)`",
         "quit": "`device.quit()`, or leaving the `with` block",
@@ -94,9 +93,8 @@ CLIENTS = [
     {
         "slug": "javascript", "name": "JavaScript", "file": "javascript/quickstart.mjs", "lang": "js",
         "needs": "Node.js 18 or later.",
-        "install_note": "From npm. The client is a release candidate, published under "
-                        "the `next` tag.",
-        "install": "mkdir quickstart && cd quickstart\nnpm init -y\nnpm install mobium@next",
+        "install_note": "From npm.",
+        "install": "mkdir quickstart && cd quickstart\nnpm init -y\nnpm install mobium",
         "run": {"dir": "", "cmd": "MOBIUM_PLATFORM={p} node quickstart.mjs"},
         "start": "`await start({ platform, app })`",
         "quit": "`await device.quit()`",
