@@ -325,3 +325,38 @@ func TestCommandsAreNamedByTheirPath(t *testing.T) {
 		}
 	}
 }
+
+// TestEveryFlagKindIsRecognized: a registration the sweep does not know is a
+// flag missing from FLAGS.md. StringArrayVar was, and `verdict --evidence`
+// and four of launch's flags went unlisted (CHALLENGES 484).
+func TestEveryFlagKindIsRecognized(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join(repoRoot, "cmd", "mobium", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no CLI sources read: %v", err)
+	}
+	call := regexp.MustCompile(`Flags\(\)\.(\w+)\(`)
+	seen := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range call.FindAllStringSubmatch(string(data), -1) {
+			name := m[1]
+			if name == "Changed" || name == "Lookup" || strings.HasPrefix(name, "Get") ||
+				strings.HasPrefix(name, "Set") || strings.HasPrefix(name, "Mark") {
+				continue
+			}
+			seen++
+			if !isFlagRegistration(name) {
+				t.Errorf("%s: Flags().%s registers a flag the sweep does not recognize", filepath.Base(f), name)
+			}
+		}
+	}
+	if seen < 100 {
+		t.Fatalf("found only %d flag registrations; the pattern no longer finds them", seen)
+	}
+}

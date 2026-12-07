@@ -427,7 +427,7 @@ arguments and the two global flags.
 | `inspect` | — | --open --port --record | darwin, windows |
 | `install` | app_install | --no-grant | grant, path |
 | `keyboard` | app_keyboard | --hide --key --text | hide, key, text |
-| `launch` | app_launch | --action --activity --data --fresh --gray-box --hit-test --timed | action, activity, app, arguments, data, environment, extras, fresh, gray_box, hit_test, timed |
+| `launch` | app_launch | --action --activity --arg --data --env --extra --extra-string --fresh --gray-box --hit-test --timed | action, activity, app, arguments, data, environment, extras, fresh, gray_box, hit_test, timed |
 | `locale` | app_locale | — | app, locale |
 | `location` | app_location | --clear --gpx --lat --lon --speed | clear, gpx, latitude, longitude, speed, waypoints |
 | `lock` | app_lock | — | state |
@@ -479,6 +479,6 @@ arguments and the two global flags.
 | `unset` | app_set | — | target, value |
 | `up` | — | — | — |
 | `upload` | app_upload | --app --device-path --name | app, device_path, name, path |
-| `verdict` | app_verdict | --input --status --summary | claim, evidence, record, status, summary |
+| `verdict` | app_verdict | --evidence --input --status --summary | claim, evidence, record, status, summary |
 | `wait` | app_wait_for | --count --exact --for --not --text --timeout | condition, count, exact, not, target, text, timeout_ms |
 | `zoom` | app_zoom | --from --target --to | direction, from, target, to |

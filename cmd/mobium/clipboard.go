@@ -8,7 +8,9 @@ func newClipboardCmd() *cobra.Command {
 		Short: "Read the device clipboard, or write it",
 		Long: "With no argument, prints what the clipboard holds.\n\n" +
 			"The platforms are not symmetric and mobium says so. iOS reads and\n" +
-			"writes through simctl, so a write is confirmed by reading it back.\n" +
+			"writes through simctl, and on a real iPhone through Xcode 27.1's\n" +
+			"devicectl, so a write is confirmed by reading it back. A phone's\n" +
+			"clipboard is its owner's: what it held before a write is not put back.\n" +
 			"Android can only write: since Android 10 only an app with focus may\n" +
 			"read the clipboard, and the UiAutomator2 server has no activity of its\n" +
 			"own, so it answers with an empty string however full the clipboard is.\n" +

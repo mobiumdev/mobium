@@ -60,7 +60,14 @@ mobium devices
 If nothing is listed, an emulator or simulator can be started with `mobium boot
 <avd-or-simulator-name>`, which answers once it has booted; a phone has to be
 plugged in by the user (Android with USB debugging on; an iPhone trusted and
-unlocked). Say so rather than retrying.
+unlocked). Say so rather than retrying. `mobium shutdown <serial|name>` ends
+the session on an emulator or simulator and shuts it down; a real phone is
+refused.
+
+The first command on a device is slow: it installs UiAutomator2, or on an
+iPhone builds WebDriverAgent. `mobium session start --app <id>` takes that
+up front and launches the app fresh. `mobium session end` puts back what the
+session changed.
 
 ## Commands
 
@@ -91,6 +98,13 @@ unlocked). Say so rather than retrying.
 - `mobium uninstall <package|bundle-id>` — remove one, verified by listing
   afterwards, because `adb uninstall` reports success when it has only removed
   the updates to a system app
+- `mobium clear-data <package|bundle-id>` — a fresh install's state without
+  reinstalling. On Android it also revokes the permissions the user granted.
+  A real iPhone cannot clear in place: give `--bundle <the app's .app or
+  .ipa>` and it uninstalls and installs again
+- `mobium assistant "Open Clock"` — ask Gemini or Siri, typed, and report
+  what came back and which app is in front. Whether the app did the task is
+  for the app to show
 
 **Refs do not survive these.** Launching, terminating or opening a link
 discards the previous screen's refs; run `mobium map` afterwards.
@@ -193,6 +207,10 @@ device from the grid for the run. `-g`, `--project`,
 `mobium show-report`. A failure keeps the step, its error code, a screenshot
 and the map. `tests/` in the repository is a worked example.
 
+A test names what it cannot run without: `"needs": ["interruptions"]`. On a
+device that lacks it the test is skipped, with the device's reason, and a
+skip does not fail the run.
+
 ### Files
 
 ```sh
@@ -247,10 +265,11 @@ only for the session — the device is put back exactly as it was when it ends:
   `text_scale 1.3` (Android) — text size is a category on one and a scale on
   the other, and each says so if given the other's
 
-On a real iPhone, where nothing outside can change them, Mobium goes through
-the Settings app and comes back to the app that was in front — about ten
-seconds a change. The six switches work there; invert_colors, grayscale and
-text size are refused, naming the Settings screen. On Android a text-size
+On a real iPhone, Xcode 27.1's devicectl sets reduce_motion,
+increase_contrast, reduce_transparency and text_size in a second or two, and
+appearance too. The other switches, and all of them with an older Xcode, go
+through the Settings app, about ten seconds each, and the app that was in
+front is brought back. On Android a text-size
 change restarts the running app's screen, so map again afterwards.
 
 ### Acting
@@ -271,6 +290,24 @@ passed to `type`.
 - `mobium swipe left` — next pager screen
 - `mobium swipe 540 1800 540 600` — exact drag
 - `mobium long-press @e4` — open a context menu
+- `mobium double-tap @e4` — two taps the platform reads as one gesture
+- `mobium set testid=terms` / `mobium unset testid=terms` — a checkbox or
+  switch to a known state, confirmed by reading it back. `tap` flips
+  whatever is there; `set` on a checked box does nothing and says so
+- `mobium fill label=Volume 0.3` — a slider, 30% of the way along; the
+  answer is the value it then reports. A fill on a slider with a control
+  over it is refused, naming the control: a drag cannot be aimed around it
+- `mobium drag @e3 @e7` — carry one thing onto another, held at both ends.
+  Not `swipe`, which scrolls a reorderable list instead of moving the row.
+  If nothing is picked up, raise `--hold-ms`
+- `mobium zoom in --target @e2`, `mobium zoom out`, `mobium rotate 45` —
+  two-finger gestures. They report only that the gesture was delivered:
+  confirm the effect yourself (in a WebView, `eval 'visualViewport.scale'`)
+- `mobium press-tap @e3 @e7`, `mobium press-drag @e3 @e5 @e9` — one finger
+  holds while a second taps or drags
+- `mobium keyboard` — is it up, and which field has focus. `--text` types at
+  the cursor of a field nothing names, `--key enter` presses a key, `--hide`
+  hides it
 - `mobium screenshot -o shot.png` — capture the screen
 
 ### Several steps in one call
@@ -341,6 +378,12 @@ Two things that look like bugs and are not:
   that page. Ask the user to close Safari's Web Inspector, or run
   `mobium daemon stop` if a previous session is still switched into it.
 
+In a WebView context, `mobium cookies` lists the cookies the page is sent,
+HttpOnly ones included; `mobium cookies <name> <value>` sets one and reads it
+back. `mobium storage -o state.json` saves cookies and web storage, and
+`mobium storage restore state.json` puts them back, so a signed-in state can
+be reused.
+
 Switch back to `NATIVE_APP` when finished with a page. Leaving a session inside
 one keeps it locked away from everything else.
 
@@ -366,6 +409,22 @@ Two honest limits worth knowing, because neither platform will tell you:
   then renders in its default language. Look at the screen.
 
 Relaunch an app after changing its language, or it keeps the old one.
+
+```sh
+mobium location --lat 51.5074 --lon -0.1278   # flags: a negative number is not an option
+mobium location --gpx walk.gpx --speed 5      # follow a recorded track
+mobium location --clear                       # the device's own position again
+mobium clipboard "hello there"                # write it; with no argument, read it
+mobium screen small-phone                     # Android: pretend to be another screen
+mobium screen reset                           # put the device back
+```
+
+- **Android confirms a location by reading it back; iOS cannot be read**, so
+  there the answer says only that the request was accepted.
+- **Android cannot read its clipboard from outside**, and refuses rather than
+  report it empty. To check a write, paste into a field and read the field.
+- **A screen override outlives the session.** Run `mobium screen reset` when
+  done, and map again after any change. iOS cannot change its screen.
 
 ### Interruptions and hardware buttons
 
@@ -418,11 +477,45 @@ Every one of these can move the screen, so map again before acting.
   it presses that button, confirms the dialog went, carries on, and says so
   in its result. `mobium dialogs` lists the rules, `--clear` removes them.
 
+### Evidence
+
+- `mobium crashes` — crashes and apps that stopped responding, newest first;
+  `--app <id>` for one app's, and `mobium crashes <id>` reads one in full.
+  Not drained: asking twice shows it twice
+- `mobium record start` … `mobium record stop -o flow.mp4` — a video,
+  checked by its own header before it is called saved
+- `mobium trace start` … `mobium trace stop -o flow.zip` — every call as a
+  step with the screen after it; it opens at player.vibium.dev. On a real
+  phone the screenshots are its owner's screen: `--no-screenshots` keeps none
+- `mobium audit` — the platform's accessibility audit on the screen in front
+- `mobium speech --walk` — what TalkBack or VoiceOver says, element by element
+- `mobium audio start` … `mobium audio stop -o out.wav` — what the device
+  played, as a timeline of sound and silence. Assert on sound, silence and
+  pitch, not level: level follows the volume
+- `mobium source` — the raw hierarchy, when `map` leaves out what you need
+- `mobium recording summary -i flow.zip`, then `mobium verdict "<claim>" -i
+  flow.zip --status passed|failed|inconclusive --summary … --evidence …` —
+  judge a claim about a trace yourself; a passed or failed verdict must cite
+  a call by id, such as `call@3`
+- `mobium inspect --open` — for a person: a page that gives the locator of
+  anything clicked and records what they do as a test
+
+### Gray box
+
+An app built with Mobium's gray-box library can be set up without walking
+the UI: `mobium launch --gray-box <app>`, then `mobium hook <name> [args...]`
+calls a function the app registered. An unknown name is refused, naming the
+hooks the app has.
+
 ### Choosing a device or backend
 - `--device <serial>` — when more than one device is running
 - `--driver uiautomator` — Android without installing anything (slower, and
   it cannot type)
 - `--driver wda` — iOS simulators and iPhones
+- `--driver macos` (`--device macos`) — apps on the Mac `mobium` runs on,
+  through Accessibility. It moves the real pointer, so it refuses a Mac that
+  is not a virtual machine; `mobium devices` lists it as `ready`, `refused`
+  or `no accessibility`
 - `--driver <anything else>` — a third-party driver the user installed, as an
   executable named `mobium-driver-<name>`. `mobium doctor` lists the ones it
   can find. Such a driver may not support everything: if it refuses something,
