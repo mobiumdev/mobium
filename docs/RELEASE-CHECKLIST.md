@@ -347,6 +347,14 @@ put its first version on `latest` as well as `next`: a final `0.1.0` moves
 both registries' default install off the candidate. A version number MUST
 NOT be reused: neither registry takes it again, even after a deletion.
 
+Both carry the binary. PyPI gets a wheel per platform, from the release
+archives, beside the pure wheel and the sdist, which pip takes only where no
+platform wheel matches. npm gets `@mobium/<os>-<cpu>` for each
+platform, staged before `mobium`, which lists them as optional
+dependencies: approve them first, or `npm install mobium` finds no binary.
+`packaging/clients.sh` installs this machine's wheel and npm package and
+runs `mobium --version` from each.
+
 **Published** from the `v0.1.0` tag (2026-12-07): `0.1.0` on PyPI by the
 workflow, and `0.1.0` on npm, staged by the workflow and approved by hand.
 Each is byte for byte the tag run's package. `pip install mobium` and
@@ -357,6 +365,10 @@ client at `clients/go/v0.1.0`. The first candidates, from `v0.1.0-rc2`
 placeholder from its processing.
 
 Once, before the first release that publishes them:
+
+- [ ] npm: each of the six `@mobium/<os>-<cpu>` platform packages
+      published once by hand, so a trusted publisher can be set on it. The
+      `mobium` organization owns the `@mobium` scope.
 
 - [ ] PyPI: an account with two-factor authentication, and a pending
       publisher (Account, Publishing): project `mobium`, owner `mobiumdev`,

@@ -33,8 +33,18 @@ npm install mobium
 ## Requirements
 
 - Node.js 18 or later.
-- **The `mobium` binary**, on your `PATH` or named by `MOBIUM_BIN_PATH`. This
-  package is a client for it. Download it from a
+- **The `mobium` binary**, which this package installs.
+  The packages for macOS, Linux and Windows, on arm64 and x64, carry it:
+  `npm install mobium` installs the one for this machine, the client finds
+  it, and `npx mobium` runs it. `npx mobium mcp` is the MCP server, so an
+  agent needs no other install:
+
+  ```sh
+  claude mcp add mobium -- npx -y mobium mcp
+  ```
+
+  Elsewhere, or to pin another build, put it on your `PATH` or name it with
+  `MOBIUM_BIN_PATH`, which wins. Download it from a
   [release](https://github.com/mobiumdev/mobium/releases), as
   [SETUP.md](https://github.com/mobiumdev/mobium/blob/main/docs/SETUP.md#installing-a-release)
   says, or install it with Go 1.25+:

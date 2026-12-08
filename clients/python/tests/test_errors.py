@@ -55,7 +55,12 @@ check(type(o) is MobiumError and o.code == "error", "text-only failure mishandle
 import os  # noqa: E402
 import tempfile  # noqa: E402
 
+from mobium import _rpc  # noqa: E402
 from mobium._rpc import find_binary  # noqa: E402
+
+# No installed binary here, whatever this interpreter's scripts directory
+# holds: these checks are about PATH.
+_rpc._bundled_dirs = lambda: []
 
 saved = (os.getcwd(), os.environ.get("PATH"), os.environ.pop("MOBIUM_BIN_PATH", None))
 with tempfile.TemporaryDirectory() as tmp:
@@ -81,6 +86,14 @@ with tempfile.TemporaryDirectory() as tmp:
         # would for the shell; everywhere else, the file as written.
         bare = os.path.join(tmp, "bin", "mobium")
         check(find_binary(bare) == os.path.join(tmp, "bin", name), f"{bare} was not taken for {name}")
+        # The binary a platform wheel installed comes before PATH.
+        installed = os.path.join(tmp, "scripts")
+        os.makedirs(installed)
+        pathlib.Path(installed, name).write_text("#!/bin/sh\nexit 0\n")
+        os.chmod(os.path.join(installed, name), 0o755)
+        _rpc._bundled_dirs = lambda: [installed]
+        check(find_binary() == os.path.join(installed, name), "the installed binary did not come before PATH")
+        _rpc._bundled_dirs = lambda: []
     finally:
         os.chdir(saved[0])
         if saved[1] is None:

@@ -13,6 +13,7 @@ import os
 import queue
 import subprocess
 import sys
+import sysconfig
 import threading
 from typing import Any
 
@@ -20,12 +21,36 @@ from typing import Any
 from ._errors import InvalidArgumentError, MobiumError, error_from
 
 
+def _bundled_dirs() -> list[str]:
+    """Where pip put the binary a platform wheel carries: the scripts
+    directory of this interpreter's install scheme, and of the user scheme
+    for `pip install --user`. The binary is a wheel's data script, so pip
+    copies it there unchanged, next to the interpreter's other commands.
+    """
+    dirs = []
+    schemes = [None]
+    user = sysconfig.get_preferred_scheme("user") if hasattr(sysconfig, "get_preferred_scheme") else (
+        "nt_user" if os.name == "nt" else "posix_user")
+    schemes.append(user)
+    for scheme in schemes:
+        try:
+            d = sysconfig.get_path("scripts", scheme) if scheme else sysconfig.get_path("scripts")
+        except KeyError:
+            continue
+        if d and os.path.isabs(d) and d not in dirs:
+            dirs.append(d)
+    return dirs
+
+
 def find_binary(explicit: str | None = None) -> str:
     """Locate the mobium binary: the explicit path, then MOBIUM_BIN_PATH,
-    then PATH — and nothing else.
+    then the one this package's wheel installed, then PATH — and nothing
+    else.
 
     MOBIUM_BIN_PATH wins, so a test run can pin a specific build — the same
-    escape hatch vibium's clients have. The current directory is never
+    escape hatch vibium's clients have. The installed binary comes before
+    PATH: it is the build this client was released with, and it is found
+    whether or not the environment is activated. The current directory is never
     searched, not in ./bin and not through a relative PATH entry: a library
     that runs whatever mobium sits where a test was started runs a binary
     anyone could have planted there. PATH is walked here rather than through
@@ -43,14 +68,15 @@ def find_binary(explicit: str | None = None) -> str:
             raise MobiumError(f"{candidate} is not an executable mobium binary")
 
     name = "mobium.exe" if sys.platform == "win32" else "mobium"
-    for directory in os.environ.get("PATH", "").split(os.pathsep):
+    for directory in _bundled_dirs() + os.environ.get("PATH", "").split(os.pathsep):
         if not os.path.isabs(directory):
             continue
         found = os.path.join(directory, name)
         if os.path.isfile(found) and os.access(found, os.X_OK):
             return found
     raise MobiumError(
-        "mobium not found — put it on PATH or set MOBIUM_BIN_PATH to the binary"
+        "mobium not found — no wheel for this platform carries it; put it on"
+        " PATH or set MOBIUM_BIN_PATH to the binary"
     )
 
 

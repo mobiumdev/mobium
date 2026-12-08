@@ -11,7 +11,8 @@
 
 import { spawn } from 'node:child_process'
 import { accessSync, constants, readFileSync, statSync } from 'node:fs'
-import { delimiter, extname, isAbsolute, join, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 
 /**
@@ -137,9 +138,34 @@ export function errorFrom(text, structured) {
 }
 
 /**
+ * The binary npm installed with this package: the platform package
+ * `@mobium/<platform>-<arch>`, an optional dependency that npm
+ * installs only where its os and cpu match. Null where none was installed:
+ * another platform, or an install with optional dependencies left out.
+ */
+export function bundledBinary() {
+  const pkg = `@mobium/${process.platform}-${process.arch}`
+  let dir
+  try {
+    dir = dirname(createRequire(import.meta.url).resolve(`${pkg}/package.json`))
+  } catch {
+    return null
+  }
+  const found = join(dir, 'bin', process.platform === 'win32' ? 'mobium.exe' : 'mobium')
+  try {
+    accessSync(found, constants.X_OK)
+    return found
+  } catch {
+    return null
+  }
+}
+
+/**
  * Locate the mobium binary: the explicit path, then MOBIUM_BIN_PATH, then
- * PATH — and nothing else. MOBIUM_BIN_PATH wins so a test run can pin a
- * specific build.
+ * the one npm installed with this package, then PATH — and nothing else.
+ * MOBIUM_BIN_PATH wins so a test run can pin a specific build. The
+ * installed binary comes before PATH: it is the build this client was
+ * released with.
  *
  * The current directory is never searched, not in ./bin and not through a
  * relative PATH entry: a library that runs whatever mobium sits where a test
@@ -164,6 +190,8 @@ export function findBinary(explicit) {
     }
     throw new MobiumError(`${candidate} is not an executable mobium binary`)
   }
+  const bundled = bundledBinary()
+  if (bundled) return bundled
   const name = process.platform === 'win32' ? 'mobium.exe' : 'mobium'
   for (const dir of (process.env.PATH || '').split(delimiter)) {
     if (!isAbsolute(dir)) continue
@@ -177,7 +205,7 @@ export function findBinary(explicit) {
       // Not here, or not executable; keep looking.
     }
   }
-  throw new MobiumError('mobium not found — put it on PATH or set MOBIUM_BIN_PATH to the binary')
+  throw new MobiumError('mobium not found — no package for this platform carries it; put it on PATH or set MOBIUM_BIN_PATH to the binary')
 }
 
 function textOf(result) {

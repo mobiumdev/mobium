@@ -31,8 +31,14 @@ pip install mobium
 ## Requirements
 
 - Python 3.9 or later.
-- **The `mobium` binary**, on your `PATH` or named by `MOBIUM_BIN_PATH`. This
-  package is a client for it. Download it from a
+- **The `mobium` binary**, which this package installs.
+  The wheels for macOS (12+), Linux and Windows, on arm64 and x86-64,
+  carry it: `pip install mobium` puts `mobium` in the environment's `bin`
+  (`Scripts` on Windows), and the client finds it there even when the
+  environment is not activated. `mobium mcp` is the MCP server.
+
+  Elsewhere, or to pin another build, put it on your `PATH` or name it with
+  `MOBIUM_BIN_PATH`, which wins. Download it from a
   [release](https://github.com/mobiumdev/mobium/releases), as
   [SETUP.md](https://github.com/mobiumdev/mobium/blob/main/docs/SETUP.md#installing-a-release)
   says, or install it with Go 1.25+:
