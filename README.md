@@ -351,8 +351,10 @@ guide](docs/guides/cli.md) is the same for `mobium` itself.
 loop, the locators, WebView contexts, and that a command reporting success is
 not evidence the app did anything.
 
+It comes with the binary, matching its commands:
+
 ```sh
-npx skills add mobiumdev/mobium --skill mobile-check
+mobium skill install          # into .claude/skills; --user for every project
 ```
 
 **Language clients** — Python, JavaScript, Go, Java and .NET, each covering the

@@ -70,6 +70,8 @@ func TestCLICommandsWithoutAToolAreTheProcessOnes(t *testing.T) {
 		// The inspector calls tools too, from what its page asks for,
 		// through internal/inspect.
 		"inspect": true,
+		// The agent skill is a file this binary carries; it reaches no device.
+		"skill": true, "skill install": true, "skill show": true,
 	}
 	for _, cmd := range sweep(t).Extra {
 		if !expected[cmd] {

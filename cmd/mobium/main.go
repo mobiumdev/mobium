@@ -84,6 +84,7 @@ func main() {
 	root.AddCommand(
 		newDevicesCmd(),
 		newDoctorCmd(),
+		newSkillCmd(),
 		newMapCmd(),
 		newTapCmd(),
 		newDoubleTapCmd(),

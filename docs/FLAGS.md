@@ -426,6 +426,7 @@ arguments and the two global flags.
 | `hook` | app_hook | --timeout-ms | args, hook, timeout_ms |
 | `inspect` | — | --open --port --record | darwin, windows |
 | `install` | app_install | --no-grant | grant, path |
+| `install` | — | --dir --user | — |
 | `keyboard` | app_keyboard | --hide --key --text | hide, key, text |
 | `launch` | app_launch | --action --activity --arg --data --env --extra --extra-string --fresh --gray-box --hit-test --timed | action, activity, app, arguments, data, environment, extras, fresh, gray_box, hit_test, timed |
 | `locale` | app_locale | — | app, locale |
@@ -454,8 +455,10 @@ arguments and the two global flags.
 | `session` | app_session | --app --platform | action, app, platform |
 | `set` | app_set | — | target, value |
 | `shake` | app_shake | — | — |
+| `show` | — | — | — |
 | `show-report` | — | — | darwin, windows |
 | `shutdown` | app_shutdown | — | name |
+| `skill` | — | — | — |
 | `sms` | app_sms | --from | from, text |
 | `source` | app_source | — | — |
 | `speech` | app_speech | --limit --listen --walk | limit, listen, target, walk |

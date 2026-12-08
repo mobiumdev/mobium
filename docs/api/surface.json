@@ -966,12 +966,12 @@
   ],
   "counts": {
     "tools": 78,
-    "cliRegistered": 87,
-    "cliVisible": 86,
+    "cliRegistered": 88,
+    "cliVisible": 87,
     "cliHidden": [
       "pipe"
     ],
-    "cliConstructors": 93,
+    "cliConstructors": 96,
     "clients": 5
   },
   "cliWithoutTool": [
@@ -987,6 +987,9 @@
     "mcp",
     "pipe",
     "show-report",
+    "skill",
+    "skill install",
+    "skill show",
     "test"
   ]
 }

@@ -3405,6 +3405,13 @@
       ]
     },
     {
+      "command": "install",
+      "flags": [
+        "--dir",
+        "--user"
+      ]
+    },
+    {
       "command": "keyboard",
       "tools": [
         "app_keyboard"
@@ -3802,6 +3809,9 @@
       ]
     },
     {
+      "command": "show"
+    },
+    {
       "command": "show-report",
       "sends": [
         "darwin",
@@ -3816,6 +3826,9 @@
       "sends": [
         "name"
       ]
+    },
+    {
+      "command": "skill"
     },
     {
       "command": "sms",

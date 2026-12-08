@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -40,7 +39,8 @@ func (e *Error) Error() string {
 }
 
 // FindBinary locates the mobium executable: the explicit path, then
-// MOBIUM_BIN_PATH, then PATH — and nothing else.
+// MOBIUM_BIN_PATH, then PATH, then the release matching this client's
+// version (ReleaseBinary) — and nothing else.
 //
 // MOBIUM_BIN_PATH wins, so a test run can pin a specific build — the same
 // escape hatch the other clients have. The current directory is never
@@ -77,7 +77,14 @@ func FindBinary(explicit string) (string, error) {
 			return found, nil
 		}
 	}
-	return "", errors.New("mobium not found — put it on PATH or set MOBIUM_BIN_PATH to the binary")
+	// Last, the release this client was fetched at: a Go module cannot
+	// carry the binary as a wheel or an npm package does, so it comes on
+	// first use, checked against the release's SHA256SUMS.
+	bin, err := ReleaseBinary(context.Background())
+	if err != nil {
+		return "", fmt.Errorf("mobium not found on PATH, and no release binary: %w", err)
+	}
+	return bin, nil
 }
 
 func executable(path string) bool {
