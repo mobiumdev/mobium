@@ -19,10 +19,10 @@ differently.
 | | |
 | --- | --- |
 | Tools | **78** |
-| CLI commands registered | 87 |
-| …visible in `mobium --help` | 86 |
+| CLI commands registered | 88 |
+| …visible in `mobium --help` | 87 |
 | …hidden | 1 (pipe) |
-| Command constructors in source | 93 (includes `daemon start`, `stop`, `status`) |
+| Command constructors in source | 96 (includes `daemon start`, `stop`, `status`) |
 | Client libraries | 5 |
 
 Those three command counts differ on purpose, and the arithmetic is asserted
@@ -137,6 +137,9 @@ been wrong twice.
 - `mcp`
 - `pipe`
 - `show-report`
+- `skill`
+- `skill install`
+- `skill show`
 - `test`
 
 

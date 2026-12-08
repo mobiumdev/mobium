@@ -7,7 +7,21 @@ MCP server. Standard library only.
 
 ```sh
 go get github.com/mobiumdev/mobium/clients/go
-go install github.com/mobiumdev/mobium/cmd/mobium@latest   # the binary it drives
+```
+
+The client drives the `mobium` binary. It uses one on PATH, or
+`MOBIUM_BIN_PATH`. With neither, it downloads the release matching its own
+version on first use, into your cache folder, and checks it against the
+release's `SHA256SUMS` first.
+
+The same binary gives you the command line, the MCP server and the agent
+skill. Install it as `mobium`, from this module, with nothing but the
+standard library:
+
+```sh
+go install github.com/mobiumdev/mobium/clients/go/cmd/mobium@latest
+mobium mcp                # the MCP server
+mobium skill install      # the mobile-check skill, into .claude/skills
 ```
 
 ```go
