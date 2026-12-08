@@ -25,6 +25,9 @@ type Policy struct {
 	// Apps, when not empty, are the only apps a call may name, and the only
 	// apps a call that acts on the screen may act on.
 	Apps []string
+	// Device, when set, is the only device a call may name; a call that names
+	// none goes to it. mobium mcp --device sets it.
+	Device string
 }
 
 // PolicyEnvReadOnly and PolicyEnvApps set a Policy from the environment.
@@ -59,7 +62,15 @@ func SplitApps(s string) []string {
 // Merge is p with q's restrictions added: either read-only makes it
 // read-only, and both app lists must allow an app.
 func (p Policy) Merge(q Policy) Policy {
-	out := Policy{ReadOnly: p.ReadOnly || q.ReadOnly}
+	out := Policy{ReadOnly: p.ReadOnly || q.ReadOnly, Device: p.Device}
+	if q.Device != "" {
+		if out.Device != "" && out.Device != q.Device {
+			// Two different devices allow neither.
+			out.Device = "\x00none"
+		} else {
+			out.Device = q.Device
+		}
+	}
 	switch {
 	case len(p.Apps) == 0:
 		out.Apps = q.Apps
@@ -80,7 +91,7 @@ func (p Policy) Merge(q Policy) Policy {
 }
 
 // Active says whether p restricts anything.
-func (p Policy) Active() bool { return p.ReadOnly || len(p.Apps) > 0 }
+func (p Policy) Active() bool { return p.ReadOnly || len(p.Apps) > 0 || p.Device != "" }
 
 func (p Policy) allows(app string) bool { return slices.Contains(p.Apps, app) }
 
@@ -113,7 +124,15 @@ var screenActions = map[string]bool{
 // open in, "" when that is not known before it opens; nil knows none.
 func (p Policy) permit(name string, args map[string]interface{}, foreground func() (string, error),
 	opens func(url string) (string, error)) error {
-	if !p.Active() || name == "app_batch" {
+	if !p.Active() {
+		return nil
+	}
+	if named, _ := args["device"].(string); p.Device != "" && named != "" && named != p.Device {
+		return mobiumerr.New(mobiumerr.NotPermitted, "%s names %s, and this Mobium may use only %s",
+			name, named, p.Device).
+			WithRemedy("leave device out: every call goes to " + p.Device + "; the device is set where Mobium is started (mobium mcp --device)")
+	}
+	if name == "app_batch" {
 		return nil
 	}
 	reads := IsReadCall(name, args)

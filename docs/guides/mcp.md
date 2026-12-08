@@ -31,8 +31,9 @@ claude mcp add mobium -- mobium mcp
 ```
 
 With more than one device, pin one — `mobium mcp --device emulator-5554` —
-or let the agent pass `device` to each call. `--driver wda` makes iOS the
-default.
+or let the agent pass `device` to each call. A pinned server drives only
+that device: a call that names another is refused (§7). `--driver wda`
+makes iOS the default.
 
 A client that takes MCP bundles can install the release's
 `mobium-<version>.mcpb` instead, for macOS and Linux.
@@ -303,12 +304,13 @@ disconnects.
 
 ## 7. Limiting what an agent can do
 
-Two limits, set by whoever starts Mobium and never by a call, so the agent
-cannot lift them:
+Three limits, set by whoever starts Mobium and never by a call, so the
+agent cannot lift them:
 
 ```sh
-claude mcp add mobium -- mobium mcp --read-only            # look, never act
-claude mcp add mobium -- mobium mcp --apps dev.mobium.shop  # act only in this app
+claude mcp add mobium -- mobium mcp --read-only              # look, never act
+claude mcp add mobium -- mobium mcp --apps dev.mobium.shop    # act only in this app
+claude mcp add mobium -- mobium mcp --device emulator-5554    # use only this device
 ```
 
 **`--read-only`** refuses every call that acts, and `tools/list` offers only
@@ -332,6 +334,17 @@ chooser is refused. iOS cannot say before the link opens, so under a list
 every link is refused there; open the app with `app_launch` instead. Device
 settings, Home and Back stay
 allowed; `--read-only` is the limit for those.
+
+**`--device`** is the only device a call may name. A call that names none
+goes to it, and a call that names another device, to read or to act, is
+refused. `app_devices` still lists every device. Without it, an agent held
+to one app on one device could open that app on any other device on the
+machine, a phone plugged in included:
+
+```
+app_launch names emulator-5554, and this Mobium may use only B2580DC0-1C76-4B2E-ADD3-802A58033078
+next: leave device out: every call goes to B2580DC0-1C76-4B2E-ADD3-802A58033078; the device is set where Mobium is started (mobium mcp --device)
+```
 
 A refusal is `not_permitted` (exit status 8 on the command line), checked
 before anything acts on a device, and each step of an `app_batch` is

@@ -95,8 +95,9 @@ type Handlers struct {
 	// (provenance.go).
 	markDeviceText bool
 
-	// defaultDevice pins every call to one serial when set from the command
-	// line, so a --device flag survives into the daemon for that call.
+	// defaultDevice is the device a call that names none goes to, set from
+	// the command line. Under mobium mcp, Policy.Device also refuses a call
+	// that names another.
 	defaultDevice string
 
 	// backend selects the Android driver implementation.
