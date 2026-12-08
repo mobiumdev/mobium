@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -65,10 +66,11 @@ func TestUnzipAppFindsTheOneApp(t *testing.T) {
 		if filepath.Base(app) != "Morpho Market.app" {
 			t.Errorf("%q: answered %s", dir, app)
 		}
-		if info, err := os.Stat(filepath.Join(app, "Morpho Market")); err != nil || info.Mode().Perm()&0o100 == 0 {
+		// Windows has no executable bit, and an iOS app installs from a Mac.
+		if info, err := os.Stat(filepath.Join(app, "Morpho Market")); err != nil || runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 {
 			t.Errorf("%q: the binary lost its executable bit: %v %v", dir, info, err)
 		}
-		if link, err := os.Readlink(filepath.Join(app, "Frameworks/A.framework/Current")); err != nil || link != "Versions/A" {
+		if link, err := os.Readlink(filepath.Join(app, "Frameworks/A.framework/Current")); err != nil || filepath.ToSlash(link) != "Versions/A" {
 			t.Errorf("%q: the link was not kept: %q %v", dir, link, err)
 		}
 		cleanup()
@@ -90,6 +92,13 @@ func TestUnzipAppRefusesWhatIsNotOneApp(t *testing.T) {
 		{"two apps", []zipEntry{{name: "A.app/Info.plist", body: "x"}, {name: "Payload/B.app/Info.plist", body: "x"}}, "holds 2 apps (A.app, B.app)"},
 		{"an escaping entry", []zipEntry{{name: "../evil", body: "x"}}, "could not be unpacked"},
 		{"an escaping link", []zipEntry{{name: "A.app/link", body: "../../../etc", mode: os.ModeSymlink | 0o777}}, "could not be unpacked"},
+		{"an absolute link", []zipEntry{{name: "A.app/link", body: "/etc", mode: os.ModeSymlink | 0o777}}, "could not be unpacked"},
+		// y is the top folder, and y/../q reads as inside it while through y
+		// it is outside.
+		{"a link that climbs through another", []zipEntry{
+			{name: "A.app/y", body: ".", mode: os.ModeSymlink | 0o777},
+			{name: "A.app/x", body: "y/../q", mode: os.ModeSymlink | 0o777},
+		}, "could not be unpacked"},
 	} {
 		_, _, err := UnzipApp(writeZip(t, tc.entries...))
 		if mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument || err == nil || !strings.Contains(err.Error(), tc.says) {

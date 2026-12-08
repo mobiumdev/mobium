@@ -264,8 +264,9 @@ func unzipTo(src, dest string) error {
 }
 
 // writeZipLink makes a link a zip entry stores as its target's path, the
-// way `zip -y` keeps a bundle's framework links. Only one that stays inside
-// clean is kept, as untarGz does.
+// way `zip -y` keeps a bundle's framework links. Only a relative link that
+// never climbs is kept: one that climbs through another link can leave
+// clean while its text stays inside it.
 func writeZipLink(f *zip.File, target, clean string) error {
 	rc, err := f.Open()
 	if err != nil {
@@ -276,11 +277,22 @@ func writeZipLink(f *zip.File, target, clean string) error {
 	if err != nil {
 		return fmt.Errorf("extract %s: %w", f.Name, err)
 	}
-	if !strings.HasPrefix(filepath.Join(filepath.Dir(target), string(link)), clean) {
-		return mobiumerr.New(mobiumerr.ToolchainMissing, "archive link %q escapes the destination directory", f.Name)
+	to := string(link)
+	if !filepath.IsLocal(to) || climbs(to) || !strings.HasPrefix(filepath.Join(filepath.Dir(target), to), clean) {
+		return mobiumerr.New(mobiumerr.ToolchainMissing, "archive link %q points outside or upward: %q", f.Name, to)
 	}
 	_ = os.Remove(target)
-	return os.Symlink(string(link), target)
+	return os.Symlink(to, target)
+}
+
+// climbs reports whether a path has a ".." element anywhere.
+func climbs(p string) bool {
+	for _, e := range strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if e == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 func writeZipEntry(f *zip.File, target string) error {
