@@ -38,7 +38,12 @@ public final class Release {
 
     private Release() {}
 
-    /** The release binary for this client's version and this machine. */
+    /**
+     * The release binary for this client's version and this machine.
+     *
+     * @return the binary's absolute path
+     * @throws MobiumException if this jar is not a released package, or the download failed
+     */
     public static String binary() {
         return binary(Connection.clientVersion(), os(), arch(), cacheDir()).toString();
     }

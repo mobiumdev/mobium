@@ -16,6 +16,11 @@ public final class Main {
 
     private Main() {}
 
+    /**
+     * Runs mobium with these arguments and exits with its status.
+     *
+     * @param args the mobium command line, such as {@code mcp} or {@code skill install}
+     */
     public static void main(String[] args) {
         String bin = System.getenv("MOBIUM_BIN_PATH");
         try {

@@ -119,7 +119,7 @@ namespace Mobium.Tests
                 _eq("release " + os + ": the binary unpacked", "binary for " + os, File.ReadAllText(bin));
                 _eq("release " + os + ": named for the platform", os == "windows" ? "mobium.exe" : "mobium", Path.GetFileName(bin));
                 _yes("release " + os + ": kept per version and platform", bin.Contains(Path.Combine("v0.9.0", os + "_" + arch)));
-                if (os != "windows" && !OperatingSystem.IsWindows())
+                if (!OperatingSystem.IsWindows())
                     _yes("release " + os + ": executable", (File.GetUnixFileMode(bin) & UnixFileMode.UserExecute) != 0);
                 _eq("release " + os + ": first use asks for SHA256SUMS and the archive", 2, s.Requests);
                 _eq("release " + os + ": second use is the cache", bin, Release.Binary("0.9.0", os, arch, cache));

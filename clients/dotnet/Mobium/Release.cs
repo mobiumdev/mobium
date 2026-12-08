@@ -81,7 +81,8 @@ namespace Mobium
                 try
                 {
                     File.WriteAllBytes(tmp, body);
-                    if (os != "windows") MakeExecutable(tmp);
+                    // The machine's, not the archive's: a test fetches another platform's.
+                    if (Os() != "windows") MakeExecutable(tmp);
                     if (File.Exists(bin)) return bin;
                     File.Move(tmp, bin);
                 }
