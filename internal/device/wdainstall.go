@@ -250,11 +250,37 @@ func unzipTo(src, dest string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
+		if f.Mode()&os.ModeSymlink != 0 {
+			if err := writeZipLink(f, target, filepath.Clean(dest)+string(os.PathSeparator)); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := writeZipEntry(f, target); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeZipLink makes a link a zip entry stores as its target's path, the
+// way `zip -y` keeps a bundle's framework links. Only one that stays inside
+// clean is kept, as untarGz does.
+func writeZipLink(f *zip.File, target, clean string) error {
+	rc, err := f.Open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	link, err := io.ReadAll(io.LimitReader(rc, 4096))
+	if err != nil {
+		return fmt.Errorf("extract %s: %w", f.Name, err)
+	}
+	if !strings.HasPrefix(filepath.Join(filepath.Dir(target), string(link)), clean) {
+		return mobiumerr.New(mobiumerr.ToolchainMissing, "archive link %q escapes the destination directory", f.Name)
+	}
+	_ = os.Remove(target)
+	return os.Symlink(string(link), target)
 }
 
 func writeZipEntry(f *zip.File, target string) error {

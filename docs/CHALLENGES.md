@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-485 defects, 372 were found only by running against a real device. Forty
+486 defects, 373 were found only by running against a real device. Forty
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483 and 485 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10241,6 +10241,34 @@ none, or the same device, goes to it. Measured on the same two devices:
 the call naming the emulator was refused, and the emulator stayed on its
 home screen. `mcp-device.sh` checks it with either device pinned; v0.1.0
 fails it.
+
+### 486. `mobium install` could not install an iOS app shipped as a .zip
+
+**Found by:** writing demo 1's quick start for an iOS simulator. Morpho
+Market's release ships its simulator build as
+`MorphoMarket-ios-simulator.zip`, a zip with `Morpho Market.app` at its top
+level, and `mobium install` of that file failed.
+
+**What it broke:** a zipped `.app` is how CI and release pages ship a
+simulator build, and how a device build travels before it is an `.ipa`.
+Mobium handed the zip to simctl or devicectl as it was. On a simulator the
+error came back with the generic code `error` and simctl's own text,
+"Missing bundle ID", which does not say the file was the wrong shape.
+
+**Measured:** Mobium v0.1.0, an iOS 27.0 simulator and an iPhone 15 Plus on
+iOS 27.2.1, Xcode 27.1. `simctl install` of the zip failed with
+IXErrorDomain 13, "Missing bundle ID"; `devicectl device install app` of a
+device build zipped the same way failed with CoreDevice error 3002, "not of
+a type that CoreDevice recognizes". Both installed the same build as an
+`.ipa`, the `.app` under `Payload/`.
+
+**Fixed:** on iOS, `mobium install` of a `.zip` unpacks it and installs the
+one `.app` at its top level or under `Payload/`. A zip with none, or with
+several, is refused as `invalid_argument`, and so is an entry or a link
+that would land outside the folder it is unpacked into. An `.ipa` still
+goes to simctl or devicectl as it is. Links in the zip are kept as links,
+as a bundle's frameworks need. `install-zip.sh` checks it on a simulator
+and on an iPhone, from a path and as content; v0.1.0 fails it.
 
 ## Findings that were not defects
 
