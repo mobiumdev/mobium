@@ -333,10 +333,14 @@ this is what is not.
   remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace
   was set up with a TXT record on `mobium.dev` on 2026-09-27; there is no TXT
   record there on 2026-12-07, so check the namespace in the Portal first): accounts, a GPG key for Maven
-  Central, and their jobs in the release workflow. Each SHOULD carry the
-  binary too: NuGet in `runtimes/<rid>/native/`, Java as per-platform jars
-  or a checked download on first use. The Go client could download the
-  release binary the same way; until then Go users `go install` it.
+  Central, and their jobs in the release workflow. Every binary carries
+  the `mobile-check` skill (`mobium skill install`). The Go, Java and .NET
+  clients download the release binary matching their own version on first
+  use, checked against `SHA256SUMS`, into one shared cache folder; Go's
+  `clients/go/cmd/mobium` and the jar's `Main-Class` are the `mobium`
+  command, MCP server included. A .NET `mobium` command (a `dotnet tool`)
+  is not built yet, and the NuGet and Maven packages are not published, so
+  their in-tree versions are development ones that the download refuses.
 - **Prebuilt `mobium` binaries — released as `v0.1.0`, 2026-12-07.**
   `make dist` builds all six platforms, static and without build paths, into
   archives with the license, notices and README and a `SHA256SUMS`; the

@@ -35,7 +35,12 @@ dotnet add package Mobium --source ~/mobium-packages
 
 ## What it needs
 
-The `mobium` binary on `PATH`, or `MOBIUM_BIN_PATH` pointing at it. Nothing
+The `mobium` binary: `MOBIUM_BIN_PATH`, then `PATH`. With neither, a
+released package downloads the release binary matching its own version on
+first use, into your cache folder, checked against the release's
+`SHA256SUMS`; `Release.Binary()` returns its path, so `mobium mcp` and
+`mobium skill install` come with it. A build from a clone has no release to
+match and says so. Nothing
 else — **this package has no NuGet dependencies at all**, which is the point
 of it: a library for driving a phone should not hand you a dependency graph.
 

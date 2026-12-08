@@ -392,7 +392,8 @@ namespace Mobium
 
         /// <summary>
         /// Locates the mobium executable: the explicit path, then
-        /// MOBIUM_BIN_PATH, then PATH — and nothing else. MOBIUM_BIN_PATH wins,
+        /// MOBIUM_BIN_PATH, then PATH, then the release matching this
+        /// client's version (<see cref="Release.Binary()"/>) — and nothing else. MOBIUM_BIN_PATH wins,
         /// so a test run can pin a specific build — the same escape hatch the
         /// other clients have.
         /// </summary>
@@ -427,8 +428,14 @@ namespace Mobium
                 }
             }
 
-            throw new MobiumException(
-                "mobium not found — put it on PATH or set MOBIUM_BIN_PATH to the binary");
+            try
+            {
+                return Release.Binary();
+            }
+            catch (MobiumException e)
+            {
+                throw new MobiumException("mobium not found on PATH, and no release binary: " + e.Message);
+            }
         }
 
         // Path.IsPathRooted accepts "\\bin" and "C:bin" on Windows, both of

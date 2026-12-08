@@ -41,6 +41,7 @@ namespace Mobium.Tests
             BoundsComputeTheirCenter();
             UntilBuildsItsArguments();
             FindBinaryRejectsSomethingThatIsNotOne();
+            ReleaseTests.Run(Eq, Yes);
             FindBinaryNeverSearchesTheCurrentDirectory();
             ArgumentsSurviveSpacesAndQuotes();
             EveryErrorCodeHasItsException();
