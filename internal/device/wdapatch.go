@@ -1,6 +1,7 @@
 package device
 
 import (
+	_ "embed"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,8 +12,18 @@ import (
 // wdaPatchLevel names the changes Mobium makes to WebDriverAgent's pinned
 // source, or to how it is built, before building it for a phone. A build made
 // at an older level is built again, so a phone never keeps running a runner
-// from before a fix. Level 2 renamed the runner (PhoneWDAName).
-const wdaPatchLevel = "2"
+// from before a fix. Level 2 renamed the runner (PhoneWDAName); level 3 gave
+// it Mobium's icon (wdaIcon).
+const wdaPatchLevel = "3"
+
+// wdaIcon is the runner's home-screen icon on a phone, in place of
+// WebDriverAgent's: the phone shows the app, and it is Mobium's.
+//
+//go:embed wda-icon.png
+var wdaIcon []byte
+
+// wdaIconFile is the one image the runner's icon set names.
+var wdaIconFile = filepath.Join("WebDriverAgentRunner", "Assets.xcassets", "AppIcon.appiconset", "icon-1024.png")
 
 // wdaStreamBind is the one change, to WebDriverAgentLib/Routing/FBWebServer.m.
 //
@@ -36,6 +47,12 @@ var wdaStreamBind = struct {
 // twice is a no-op. A source whose text no longer has the anchor is refused:
 // building it unpatched would bring back what the patch exists to stop.
 func patchWDASource(src string) error {
+	// The icon is cosmetic: a source without the icon set builds as it is.
+	if icon := filepath.Join(src, wdaIconFile); isFile(icon) {
+		if err := os.WriteFile(icon, wdaIcon, 0o644); err != nil {
+			return err
+		}
+	}
 	path := filepath.Join(src, wdaStreamBind.file)
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -69,4 +86,9 @@ func patchMarker(dir string) string { return filepath.Join(dir, "mobium-patch-le
 func builtAtCurrentPatch(dir string) bool {
 	raw, err := os.ReadFile(patchMarker(dir))
 	return err == nil && strings.TrimSpace(string(raw)) == wdaPatchLevel
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }

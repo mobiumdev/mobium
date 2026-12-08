@@ -5,6 +5,7 @@ dist/
 *.png
 !assets/branding/*.png
 !clients/dotnet/Mobium/icon.png
+!internal/device/wda-icon.png
 *.zip
 .DS_Store
 clients/java/target/
