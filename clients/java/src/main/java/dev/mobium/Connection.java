@@ -298,7 +298,8 @@ final class Connection implements AutoCloseable {
 
     /**
      * Locates the mobium executable: the explicit path, then MOBIUM_BIN_PATH,
-     * then PATH — and nothing else. MOBIUM_BIN_PATH wins, so a test run can
+     * then PATH, then the release matching this client's version
+     * ({@link Release#binary()}) — and nothing else. MOBIUM_BIN_PATH wins, so a test run can
      * pin a specific build — the same escape hatch the other clients have.
      *
      * <p>The current directory is never searched, not in ./bin and not
@@ -322,8 +323,11 @@ final class Connection implements AutoCloseable {
         String name = System.getProperty("os.name", "").startsWith("Windows") ? "mobium.exe" : "mobium";
         String found = searchPath(System.getenv("PATH"), name);
         if (found != null) return found;
-        throw new MobiumException(
-                "mobium not found — put it on PATH or set MOBIUM_BIN_PATH to the binary");
+        try {
+            return Release.binary();
+        } catch (MobiumException e) {
+            throw new MobiumException("mobium not found on PATH, and no release binary: " + e.getMessage());
+        }
     }
 
     /**

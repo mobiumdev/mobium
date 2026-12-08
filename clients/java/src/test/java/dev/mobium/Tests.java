@@ -35,6 +35,7 @@ public final class Tests {
         boundsComputeTheirCenter();
         waitForBuildsItsArguments();
         findBinaryRejectsSomethingThatIsNotOne();
+        ReleaseTests.run(Tests::eq, Tests::yes);
         findBinaryTakesAPathWithoutItsSuffix();
         pathSearchSkipsRelativeDirectories();
         everyErrorCodeHasItsException();

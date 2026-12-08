@@ -189,6 +189,8 @@
               <!-- Implementation-Version is what the client reports to mobium
                    as its own version, so it is stated once, above. -->
               <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+              <!-- java -jar mobium.jar <command> runs the release binary. -->
+              <mainClass>dev.mobium.Main</mainClass>
             </manifest>
             <manifestEntries>
               <!-- A stable module name for anyone on the module path. -->

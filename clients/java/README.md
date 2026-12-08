@@ -24,8 +24,19 @@ its `close()` leaves the session open for whoever started it. The
 [quick start](../../docs/quickstart/java.md) walks through it on Android and
 iOS.
 
-Requires Java 17+ and the `mobium` binary on `PATH`, or `MOBIUM_BIN_PATH`
-pointing at it. The current directory is never searched for it.
+Requires Java 17+ and the `mobium` binary: `MOBIUM_BIN_PATH`, then `PATH`.
+With neither, a released jar downloads the release binary matching its own
+version on first use, into your cache folder, checked against the release's
+`SHA256SUMS`. A build from a clone has no release to match and says so. The
+current directory is never searched.
+
+The jar is also the `mobium` command, so the MCP server and the agent skill
+come with it:
+
+```sh
+java -jar mobium.jar mcp              # the MCP server
+java -jar mobium.jar skill install    # the mobile-check skill, into .claude/skills
+```
 
 ## Installing
 

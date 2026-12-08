@@ -27,7 +27,7 @@
     <Nullable>enable</Nullable>
 
     <PackageId>Mobium</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.0-dev</Version>
     <Authors>Lana Begunova</Authors>
     <Description>Drives mobile apps on Android emulators, Android phones, iOS simulators and iPhones, over the mobium CLI. No dependencies.</Description>
     <Copyright>Copyright (c) 2026 Lana Begunova</Copyright>
