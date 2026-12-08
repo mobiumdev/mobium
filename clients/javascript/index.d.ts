@@ -224,7 +224,10 @@ export function start(options?: StartOptions): Promise<Device>
 /** Connect to mobium without touching the device. `close()` leaves the session open. */
 export function connect(options?: ConnectOptions): Promise<Device>
 
-/** Locate the mobium binary: the explicit path, then MOBIUM_BIN_PATH, then PATH. */
+/** The binary npm installed with this package's platform package, or null where none was installed. */
+export function bundledBinary(): string | null
+
+/** Locate the mobium binary: the explicit path, then MOBIUM_BIN_PATH, then the installed platform package's, then PATH. */
 export function findBinary(explicit?: string): string
 
 /** The exception for a failed tool call, from its text and structured content. */

@@ -347,6 +347,14 @@ put its first version on `latest` as well as `next`: a final `0.1.0` moves
 both registries' default install off the candidate. A version number MUST
 NOT be reused: neither registry takes it again, even after a deletion.
 
+Both carry the binary. PyPI gets a wheel per platform, from the release
+archives, beside the pure wheel and the sdist, which pip takes only where no
+platform wheel matches. npm gets `@mobium/<os>-<cpu>` for each
+platform, staged before `mobium`, which lists them as optional
+dependencies: approve them first, or `npm install mobium` finds no binary.
+`packaging/clients.sh` installs this machine's wheel and npm package and
+runs `mobium --version` from each.
+
 **Published** from the `v0.1.0` tag (2026-12-07): `0.1.0` on PyPI by the
 workflow, and `0.1.0` on npm, staged by the workflow and approved by hand.
 Each is byte for byte the tag run's package. `pip install mobium` and
@@ -357,6 +365,23 @@ client at `clients/go/v0.1.0`. The first candidates, from `v0.1.0-rc2`
 placeholder from its processing.
 
 Once, before the first release that publishes them:
+
+- [ ] npm: each of the six `@mobium/<os>-<cpu>` platform packages
+      published once by hand, so a trusted publisher can be set on it. The
+      `mobium` organization owns the `@mobium` scope. Use the first
+      candidate tag's own build. Its npm job fails on the first platform
+      package, which does not exist yet, so nothing is staged:
+
+      gh run download <release run id> -R mobiumdev/mobium -n packages
+      npm login
+      for p in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-arm64 win32-x64; do
+        npm publish npm/mobium-$p-<version>.tgz --tag next --access public
+      done
+
+      Then set each one's trusted publisher, as for `mobium` below, and
+      re-run the failed npm job. It skips the six with a notice and stages
+      `mobium`. A trusted publisher that is not used within two days lapses,
+      so re-run the job the same day.
 
 - [ ] PyPI: an account with two-factor authentication, and a pending
       publisher (Account, Publishing): project `mobium`, owner `mobiumdev`,
@@ -385,8 +410,9 @@ Once, before the first release that publishes them:
 
 Each release, after the workflow's `pypi` and `npm` jobs:
 
-- [ ] Approve the staged npm version with 2FA, on npmjs.com or with npm 12:
-      `npm stage list mobium`, then `npm stage approve <stage-id>`. Check
+- [ ] Approve the staged npm versions with 2FA, on npmjs.com or with npm 12:
+      the six `@mobium/<os>-<cpu>` first, then `mobium`, which depends on
+      them. `npm stage list <name>`, then `npm stage approve <stage-id>`. Check
       what was staged first: `npm stage download <stage-id>` gives the
       tarball, which MUST match the tag run's `packages` artifact
 
@@ -396,7 +422,10 @@ Each release, after the workflow's `pypi` and `npm` jobs:
 - [ ] `pip install mobium==<PEP 440 version>` in a clean venv (an exact pin
       takes a release candidate without `--pre`), `npm install mobium@<version>`
       in an empty folder, and `go get github.com/mobiumdev/mobium/clients/go@v<version>`,
-      each followed by its quick start in [quickstart/](quickstart/)
+      each followed by its quick start in [quickstart/](quickstart/), with no
+      other `mobium` on PATH. The pip and npm installs MUST bring the binary:
+      `mobium --version` from the venv and `npx mobium --version` report
+      `<version>`. Do this on macOS, Linux and Windows.
 - [ ] `npm view mobium dist-tags`: a release candidate is on `next`, and
       `latest` has not moved off the last final version. A final version is
       on `latest`; move `next` to it too, with

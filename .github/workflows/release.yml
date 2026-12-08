@@ -7,7 +7,9 @@
 # the release, so the build is proven before a tag ever needs it.
 #
 # The same tag publishes the Python client to PyPI and the JavaScript client
-# to npm, both by trusted publishing: no token is stored here.
+# to npm, both by trusted publishing: no token is stored here. Each carries
+# the binary: a wheel per platform, and an npm package per platform that the
+# mobium package depends on.
 # docs/RELEASE-CHECKLIST.md, "Client packages", is what each registry needs
 # first.
 #
@@ -26,6 +28,9 @@ on:
       - .github/workflows/release.yml
       - packaging/mcp/**
       - packaging/clients.sh
+      - packaging/platform_wheels.py
+      - packaging/npm_platforms.py
+      - clients/javascript/bin/**
       - clients/python/pyproject.toml
       - clients/javascript/package.json
 
@@ -121,7 +126,7 @@ jobs:
           node-version: 24
 
       - name: Client packages
-        run: packaging/clients.sh "$VERSION" packages
+        run: packaging/clients.sh "$VERSION" packages dist
 
       - uses: actions/upload-artifact@v7
         with:
@@ -198,15 +203,23 @@ jobs:
 
       # The trusted publisher may only stage: a version goes live when a
       # maintainer approves it with 2FA. A prerelease goes to the next tag,
-      # never latest.
+      # never latest. The platform packages go first: mobium names them, so
+      # they MUST be approved before it.
       - name: Stage
         run: |
           v="${GITHUB_REF_NAME#v}"
-          if [ "$(npm view "mobium@$v" version 2>/dev/null)" = "$v" ]; then
-            echo "::notice::mobium@$v is already on npm"
-            exit 0
-          fi
           tag=latest
           case "$v" in *-*) tag=next ;; esac
-          npm stage publish "packages/npm/mobium-$v.tgz" --tag "$tag"
-          echo "::notice::mobium@$v is staged on npm. Approve it with 2FA on npmjs.com, or: npm stage list mobium, then npm stage approve <stage-id>"
+          for os_cpu in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-arm64 win32-x64 ""; do
+            if [ -n "$os_cpu" ]; then
+              name="@mobium/$os_cpu" file="packages/npm/mobium-$os_cpu-$v.tgz"
+            else
+              name=mobium file="packages/npm/mobium-$v.tgz"
+            fi
+            if [ "$(npm view "$name@$v" version 2>/dev/null)" = "$v" ]; then
+              echo "::notice::$name@$v is already on npm"
+              continue
+            fi
+            npm stage publish "$file" --tag "$tag" --access public
+            echo "::notice::$name@$v is staged on npm. Approve it with 2FA on npmjs.com, or: npm stage list $name, then npm stage approve <stage-id>"
+          done

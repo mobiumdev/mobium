@@ -15,12 +15,21 @@
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
+  "bin": { "mobium": "bin/mobium.js" },
   "exports": {
     ".": {
       "types": "./index.d.ts",
       "default": "./index.js"
     }
   },
-  "files": ["index.js", "index.d.ts", "NOTICE"],
+  "files": ["index.js", "index.d.ts", "bin/mobium.js", "NOTICE"],
+  "optionalDependencies": {
+    "@mobium/darwin-arm64": "0.1.0",
+    "@mobium/darwin-x64": "0.1.0",
+    "@mobium/linux-arm64": "0.1.0",
+    "@mobium/linux-x64": "0.1.0",
+    "@mobium/win32-arm64": "0.1.0",
+    "@mobium/win32-x64": "0.1.0"
+  },
   "engines": { "node": ">=18" }
 }

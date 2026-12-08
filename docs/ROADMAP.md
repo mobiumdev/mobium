@@ -325,11 +325,18 @@ this is what is not.
   npm, each installed from its registry and run through its quick start on
   an Android emulator. The Go module is tagged `clients/go/v0.1.0`. A tag publishes to PyPI and
   stages on npm, where the maintainer approves it with 2FA
-  (docs/RELEASE-CHECKLIST.md, "Client packages"). What
+  (docs/RELEASE-CHECKLIST.md, "Client packages"). **From 0.2.0 the Python
+  and npm packages carry the binary**: a wheel per platform, and the
+  `@mobium/<os>-<cpu>` npm packages, so `pip install mobium` or `npm install
+  mobium` needs no separate download; `npx mobium mcp` is the MCP server.
+  The quick starts and the demos drop `go install` once 0.2.0 is out. What
   remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace
   was set up with a TXT record on `mobium.dev` on 2026-09-27; there is no TXT
   record there on 2026-12-07, so check the namespace in the Portal first): accounts, a GPG key for Maven
-  Central, and their jobs in the release workflow.
+  Central, and their jobs in the release workflow. Each SHOULD carry the
+  binary too: NuGet in `runtimes/<rid>/native/`, Java as per-platform jars
+  or a checked download on first use. The Go client could download the
+  release binary the same way; until then Go users `go install` it.
 - **Prebuilt `mobium` binaries — released as `v0.1.0`, 2026-12-07.**
   `make dist` builds all six platforms, static and without build paths, into
   archives with the license, notices and README and a `SHA256SUMS`; the

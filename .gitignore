@@ -26,3 +26,6 @@ mobium-report/
 # must never be committed: a release builds them fresh.
 clients/python/build/
 clients/python/*.egg-info/
+
+# The npm package's mobium command, not build output.
+!clients/javascript/bin/
