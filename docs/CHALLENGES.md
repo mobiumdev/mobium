@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-484 defects, 372 were found only by running against a real device. Thirty-nine
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482 and 483 — were met while
+485 defects, 372 were found only by running against a real device. Forty
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483 and 485 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -10212,6 +10212,35 @@ was not among them. `launch --arg`, `--env`, `--extra` and
 both spellings. A test now reads every `Flags().` call in `cmd/mobium` and
 fails on a registration the generator does not recognize. Without the fix
 it named all five.
+
+### 485. `mobium mcp --device` did not stop a call naming another device
+
+**Found by:** a demo run on an iOS simulator, with an Android emulator also
+running. The agent's MCP server was started with `--device` and the
+simulator's UDID, and `--apps` limited it to the store. The simulator's
+store closed when a second session restarted WebDriverAgent. The agent then
+listed the apps on both devices and placed the order on the emulator, naming
+it in each call. The demo's transcript dropped every call's `device`
+argument, so it read as if Mobium had chosen the emulator.
+
+**What it broke:** `--device` set only the default. An agent held to one app
+on one device could open that app on any other device on the machine, a
+phone plugged in included. The code's own comment said the default pinned
+every call.
+
+**Measured:** Mobium v0.1.0, an Android 17 emulator and an iOS 27.0
+simulator running. Under `mobium mcp --device <simulator>`, calls that named
+no device went to the simulator, in a probe and in two full demo runs (28
+and 30 calls). An `app_launch` that named `emulator-5554` launched the store
+on the emulator.
+
+**Fixed:** `mobium mcp --device` is also a limit, held with `--read-only`
+and `--apps` before anything reaches a device. A call that names another
+device, to read or to act, is refused as `not_permitted`; one that names
+none, or the same device, goes to it. Measured on the same two devices:
+the call naming the emulator was refused, and the emulator stayed on its
+home screen. `mcp-device.sh` checks it with either device pinned; v0.1.0
+fails it.
 
 ## Findings that were not defects
 

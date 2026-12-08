@@ -187,3 +187,46 @@ func TestAnAppListHoldsALinkToTheAppItOpensIn(t *testing.T) {
 		t.Errorf("without a policy a link was refused: %v", err)
 	}
 }
+
+func TestADeviceLimitHoldsWhatACallNames(t *testing.T) {
+	p := Policy{Device: "emulator-5554"}
+	for _, c := range []struct {
+		name string
+		args map[string]interface{}
+		ok   bool
+	}{
+		{"app_launch", map[string]interface{}{"app": "x"}, true},                             // names no device
+		{"app_launch", map[string]interface{}{"app": "x", "device": "emulator-5554"}, true},  // names this one
+		{"app_launch", map[string]interface{}{"app": "x", "device": "emulator-5556"}, false}, // names another
+		{"app_text", map[string]interface{}{"device": "emulator-5556"}, false},               // a read too
+		{"app_batch", map[string]interface{}{"device": "emulator-5556"}, false},
+		{"app_devices", map[string]interface{}{}, true},
+	} {
+		err := p.permit(c.name, c.args, noFront(t), nil)
+		if c.ok != (err == nil) {
+			t.Errorf("%s %v: %v", c.name, c.args, err)
+		}
+		if err != nil && mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+			t.Errorf("%s refused as %s, want not_permitted", c.name, mobiumerr.CodeOf(err))
+		}
+	}
+	if m := p.Merge(Policy{Apps: []string{"x"}}); m.Device != "emulator-5554" || len(m.Apps) != 1 {
+		t.Errorf("a device and an app list merge to %+v", m)
+	}
+	if m := p.Merge(Policy{Device: "emulator-5556"}); m.permit("app_text", map[string]interface{}{"device": "emulator-5554"}, noFront(t), nil) == nil ||
+		m.permit("app_text", map[string]interface{}{"device": "emulator-5556"}, noFront(t), nil) == nil {
+		t.Errorf("two different devices merge to %+v, want neither allowed", m)
+	}
+}
+
+// Through the handlers, as mobium mcp --device sets them up: the refusal
+// comes before any device is looked for.
+func TestADeviceLimitRefusesBeforeReachingADevice(t *testing.T) {
+	h := NewHandlers()
+	h.SetDefaultDevice("emulator-9998")
+	h.SetPolicy(Policy{Device: "emulator-9998"})
+	_, err := h.Call("app_launch", map[string]interface{}{"app": "x", "device": "emulator-9999"})
+	if mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+		t.Fatalf("a call naming another device: %v", err)
+	}
+}

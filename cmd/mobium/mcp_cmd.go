@@ -18,9 +18,10 @@ func newMCPCmd() *cobra.Command {
 		Long: "Serves the same tools the CLI uses, over the Model Context Protocol.\n\n" +
 			"Register with an agent, for example:\n" +
 			"  claude mcp add mobium -- mobium mcp\n\n" +
-			"--read-only and --apps limit what the agent can do, and only the command\n" +
-			"line can lift them: a refused call is not_permitted. MOBIUM_READ_ONLY and\n" +
-			"MOBIUM_APPS in the environment do the same, and the two add up.",
+			"--read-only, --apps and --device limit what the agent can do, and only the\n" +
+			"command line can lift them: a refused call is not_permitted. Under --device,\n" +
+			"a call that names another device is refused. MOBIUM_READ_ONLY and\n" +
+			"MOBIUM_APPS in the environment do the same as the first two, and they add up.",
 		Example: `  mobium mcp
   mobium mcp --device emulator-5554
   mobium mcp --read-only
@@ -31,7 +32,7 @@ func newMCPCmd() *cobra.Command {
 			// daemon: an editor's client owns its own long-lived session, and
 			// stdio is already the connection that keeps it alive.
 			srv := agent.NewServer(version)
-			srv.SetPolicy(agent.Policy{ReadOnly: readOnly, Apps: agent.SplitApps(apps)})
+			srv.SetPolicy(agent.Policy{ReadOnly: readOnly, Apps: agent.SplitApps(apps), Device: deviceSerial})
 			if markDeviceText {
 				srv.SetMarkDeviceText(true)
 			}
