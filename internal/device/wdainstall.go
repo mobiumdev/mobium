@@ -237,7 +237,7 @@ func unzipTo(src, dest string) error {
 		// A zip entry may name any path it likes; joining blindly lets an
 		// archive write outside the cache directory.
 		target := filepath.Join(dest, f.Name)
-		if !strings.HasPrefix(target, filepath.Clean(dest)+string(os.PathSeparator)) {
+		if !filepath.IsLocal(f.Name) || !strings.HasPrefix(target, filepath.Clean(dest)+string(os.PathSeparator)) {
 			return mobiumerr.New(mobiumerr.ToolchainMissing, "archive entry %q escapes the destination directory", f.Name)
 		}
 
@@ -251,7 +251,7 @@ func unzipTo(src, dest string) error {
 			return err
 		}
 		if f.Mode()&os.ModeSymlink != 0 {
-			if err := writeZipLink(f, target, filepath.Clean(dest)+string(os.PathSeparator)); err != nil {
+			if err := writeZipLink(f, dest, target); err != nil {
 				return err
 			}
 			continue
@@ -267,7 +267,22 @@ func unzipTo(src, dest string) error {
 // way `zip -y` keeps a bundle's framework links. Only a relative link that
 // never climbs is kept: one that climbs through another link can leave
 // clean while its text stays inside it.
-func writeZipLink(f *zip.File, target, clean string) error {
+func writeZipLink(f *zip.File, dest, target string) error {
+	// The folder the link goes in, with any link already on its way resolved:
+	// its path as written can stay inside while a link above it does not.
+	root, err := filepath.EvalSymlinks(dest)
+	if err != nil {
+		return err
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Dir(target))
+	if err != nil {
+		return err
+	}
+	clean := filepath.Clean(root) + string(os.PathSeparator)
+	if dir+string(os.PathSeparator) != clean && !strings.HasPrefix(dir, clean) {
+		return mobiumerr.New(mobiumerr.ToolchainMissing, "archive link %q escapes the destination directory", f.Name)
+	}
+	target = filepath.Join(dir, filepath.Base(target))
 	rc, err := f.Open()
 	if err != nil {
 		return err
