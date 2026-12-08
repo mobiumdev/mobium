@@ -485,7 +485,8 @@ func GetToolSchemas() []Tool {
 		},
 		{
 			Name: "app_install",
-			Description: "Install an app from a local .apk (Android) or .app bundle (iOS). " +
+			Description: "Install an app from a local .apk (Android), or on iOS a .app bundle, an .ipa, " +
+				"or a .zip that holds one .app at its top level or under Payload/. " +
 				"On Android it grants every runtime permission the app declares unless grant is " +
 				"false, so its first launch asks for nothing; iOS grants none. granted_all in the " +
 				"answer says which happened.",
@@ -494,12 +495,12 @@ func GetToolSchemas() []Tool {
 				"properties": withDevice(map[string]interface{}{
 					"path": map[string]interface{}{
 						"type":        "string",
-						"description": "Local path to the .apk or .app.",
+						"description": "Local path to the .apk, .app, .ipa or .zip.",
 					},
 					"content": map[string]interface{}{
 						"type": "string",
-						"description": "The app itself, base64, instead of a path: a .apk, or a .app " +
-							"directory as a .tar.gz. For a daemon on another machine; the CLI " +
+						"description": "The app itself, base64, instead of a path: a .apk, .ipa or .zip, or " +
+							"a .app directory as a .tar.gz. For a daemon on another machine; the CLI " +
 							"and pipe send it from a path.",
 					},
 					"name": map[string]interface{}{

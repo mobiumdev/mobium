@@ -237,7 +237,7 @@ func unzipTo(src, dest string) error {
 		// A zip entry may name any path it likes; joining blindly lets an
 		// archive write outside the cache directory.
 		target := filepath.Join(dest, f.Name)
-		if !strings.HasPrefix(target, filepath.Clean(dest)+string(os.PathSeparator)) {
+		if !filepath.IsLocal(f.Name) || !strings.HasPrefix(target, filepath.Clean(dest)+string(os.PathSeparator)) {
 			return mobiumerr.New(mobiumerr.ToolchainMissing, "archive entry %q escapes the destination directory", f.Name)
 		}
 
@@ -250,11 +250,64 @@ func unzipTo(src, dest string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
+		if f.Mode()&os.ModeSymlink != 0 {
+			if err := writeZipLink(f, dest, target); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := writeZipEntry(f, target); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// writeZipLink makes a link a zip entry stores as its target's path, the
+// way `zip -y` keeps a bundle's framework links. Only a relative link that
+// never climbs is kept: one that climbs through another link can leave
+// clean while its text stays inside it.
+func writeZipLink(f *zip.File, dest, target string) error {
+	// The folder the link goes in, with any link already on its way resolved:
+	// its path as written can stay inside while a link above it does not.
+	root, err := filepath.EvalSymlinks(dest)
+	if err != nil {
+		return err
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Dir(target))
+	if err != nil {
+		return err
+	}
+	clean := filepath.Clean(root) + string(os.PathSeparator)
+	if dir+string(os.PathSeparator) != clean && !strings.HasPrefix(dir, clean) {
+		return mobiumerr.New(mobiumerr.ToolchainMissing, "archive link %q escapes the destination directory", f.Name)
+	}
+	target = filepath.Join(dir, filepath.Base(target))
+	rc, err := f.Open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	link, err := io.ReadAll(io.LimitReader(rc, 4096))
+	if err != nil {
+		return fmt.Errorf("extract %s: %w", f.Name, err)
+	}
+	to := string(link)
+	if !filepath.IsLocal(to) || climbs(to) || !strings.HasPrefix(filepath.Join(filepath.Dir(target), to), clean) {
+		return mobiumerr.New(mobiumerr.ToolchainMissing, "archive link %q points outside or upward: %q", f.Name, to)
+	}
+	_ = os.Remove(target)
+	return os.Symlink(to, target)
+}
+
+// climbs reports whether a path has a ".." element anywhere.
+func climbs(p string) bool {
+	for _, e := range strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if e == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 func writeZipEntry(f *zip.File, target string) error {

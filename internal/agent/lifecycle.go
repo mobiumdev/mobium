@@ -480,12 +480,21 @@ func (h *Handlers) installAppOn(ctx context.Context, s *session, args map[string
 	if _, err := os.Stat(abs); err != nil {
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "no app bundle at %s", abs)
 	}
+	bundle, from := abs, ""
+	if s.backend == BackendWDA && strings.EqualFold(filepath.Ext(abs), ".zip") {
+		app, cleanup, err := device.UnzipApp(abs)
+		if err != nil {
+			return nil, err
+		}
+		defer cleanup()
+		bundle, from = app, fmt.Sprintf(" (%s, from %s)", filepath.Base(app), filepath.Base(abs))
+	}
 
 	_, grantSet := args["grant"]
 	view := InstallView{Path: abs, Device: s.dev.Serial}
 	if g, ok := mobiumdriver.AsGrantingInstaller(s.driver); ok {
 		grantAll := !grantSet || boolArg(args, "grant")
-		if err := g.InstallGranting(ctx, abs, grantAll); err != nil {
+		if err := g.InstallGranting(ctx, bundle, grantAll); err != nil {
 			return nil, err
 		}
 		view.GrantedAll = &grantAll
@@ -501,14 +510,14 @@ func (h *Handlers) installAppOn(ctx context.Context, s *session, args map[string
 			"permissions; install, then grant them with app_grant", s.backend).
 			WithRemedy("install without grant, then call app_grant")
 	}
-	if err := ctrl.Install(ctx, abs); err != nil {
+	if err := ctrl.Install(ctx, bundle); err != nil {
 		return nil, err
 	}
 	if s.backend == BackendWDA {
 		none := false
 		view.GrantedAll = &none
 	}
-	return Result(fmt.Sprintf("installed %s", abs), view), nil
+	return Result(fmt.Sprintf("installed %s%s", abs, from), view), nil
 }
 
 func (h *Handlers) openURL(ctx context.Context, args map[string]interface{}) (*ToolsCallResult, error) {

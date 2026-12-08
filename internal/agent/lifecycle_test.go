@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"archive/zip"
 	"context"
 	"fmt"
 	"os"
@@ -333,6 +334,71 @@ func TestInstallGrantRefusedWhereNothingIsGranted(t *testing.T) {
 	}
 	if v, _ := res.StructuredContent.(InstallView); v.GrantedAll == nil || *v.GrantedAll {
 		t.Errorf("an iOS install answered granted_all %+v", v.GrantedAll)
+	}
+}
+
+// bundleDriver records the path it was asked to install, and whether an
+// app's Info.plist was there to install.
+type bundleDriver struct {
+	openDriver
+	path  string
+	found bool
+}
+
+func (d *bundleDriver) Install(ctx context.Context, path string) error {
+	d.path = path
+	_, err := os.Stat(filepath.Join(path, "Info.plist"))
+	d.found = err == nil
+	return nil
+}
+
+// TestInstallUnpacksAnIOSAppZip: on iOS, the .app inside a .zip is what is
+// installed, since neither simctl nor devicectl installs the zip itself
+// (CHALLENGES 486). Android is handed the file as it is.
+func TestInstallUnpacksAnIOSAppZip(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "MorphoMarket-ios-simulator.zip")
+	f, err := os.Create(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := zip.NewWriter(f)
+	out, _ := w.Create("Morpho Market.app/Info.plist")
+	_, _ = out.Write([]byte("plist"))
+	_ = w.Close()
+	f.Close()
+
+	call := func(backend Backend) (*bundleDriver, *ToolsCallResult, error) {
+		d := &bundleDriver{}
+		h := NewHandlers()
+		s := &session{dev: fakeDevice(), driver: d, backend: backend}
+		h.sessions["fake"] = s
+		ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+		defer cancel()
+		res, err := h.installAppOn(ctx, s, map[string]interface{}{"path": src})
+		return d, res, err
+	}
+
+	d, res, err := call(BackendWDA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(d.path) != "Morpho Market.app" || !d.found {
+		t.Errorf("iOS installed %q (app found: %v)", d.path, d.found)
+	}
+	if !strings.Contains(textOf(res), "Morpho Market.app, from MorphoMarket-ios-simulator.zip") {
+		t.Errorf("the answer does not say what was installed: %q", textOf(res))
+	}
+	if _, err := os.Stat(d.path); !os.IsNotExist(err) {
+		t.Errorf("the unpacked app was left at %s", d.path)
+	}
+
+	d, _, err = call(BackendUIA2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.path != src {
+		t.Errorf("Android was handed %q, not the file", d.path)
 	}
 }
 
