@@ -10423,6 +10423,13 @@ point, and reached Settings, General, About on the iPhone simulator in 2 of
 2 runs checked by a screenshot taken outside Mobium. Halving adds about
 0.07s on Android and 0.12s on iOS.
 
+What half saves depends on the model. Over MCP in Claude Code, on the
+Android 17 emulator, two runs at each size, a full screenshot was sent whole
+to Claude Opus 5.5, Fable 5.2 and Haiku 5.5: it added 3,666 to 3,693 input
+tokens and a half one 1,253 to 1,279, about 2,400 saved. With Claude Sonnet
+4.6, Claude Code showed the full image at 900x2000 and the model's own limit
+shrank it further: 1,865 tokens full, 1,302 half, about 560 saved.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.
