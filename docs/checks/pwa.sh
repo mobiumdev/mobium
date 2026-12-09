@@ -13,7 +13,10 @@
 # a real package: the check launches it by its package name, holds
 # app_launch to saying it is an installed web app (CHALLENGES 202), and
 # if the check installed it, removes its home-screen icon and uninstalls it
-# (CHALLENGES 476). On a phone it prints no
+# (CHALLENGES 476). On a simulator, a Squoosh the check added is deleted
+# again — long-press, Delete Bookmark, Delete — and its web clip, data and
+# all, must be gone from the simulator's WebClips folder: before this, every
+# run left one behind. On a phone it prints no
 # listing — a context list there is somebody's tabs — and closes the tabs it
 # opened.
 #
@@ -115,6 +118,12 @@ if [ "$PLATFORM" = android ]; then
   $M open "https://example.com/?pwa=$RUN" >/dev/null; sleep 3
 fi
 APK=""; INSTALLED=""
+# The simulator's web clips, one folder each, read before and after: the
+# home screen alone cannot tell a clip deleted from one hidden on a page.
+CLIPS=""
+[ "$PLATFORM" = ios ] && CLIPS="$HOME/Library/Developer/CoreSimulator/Devices/$DEV/data/Library/WebClips"
+clips() { [ -n "$CLIPS" ] && ls "$CLIPS" 2>/dev/null | sort; }
+clips > "$CHECK_TMP/clips-before"
 [ "$PLATFORM" = android ] && APK=$(squooshApk)
 ICON=""
 [ -z "$APK" ] && ICON=$(icon)
@@ -162,6 +171,7 @@ if [ -z "$APK" ] && [ -z "$ICON" ]; then
     sleep 3
     $M map | grep -q 'Open as Web App (switch, checked)' || fail "the sheet would not add Squoosh as a web app"
     $M tap 'label=Add,role=button' >/dev/null; sleep 3
+    INSTALLED=1
   fi
   if [ -n "$APK" ]; then
     row "installed" "Squoosh, as a WebAPK: $APK"
@@ -175,6 +185,20 @@ cleanup() {
   [ -n "$PHONE" ] && closeTabs "example\\.com/\\?pwa=$RUN|squoosh\\.app/$"
   [ -n "$INSTALLED" ] || return 0
   $M context NATIVE_APP >/dev/null 2>&1 || true
+  if [ "$PLATFORM" = ios ]; then
+    r=$(icon)
+    if [ -n "$r" ]; then
+      $M long-press "$r" >/dev/null; sleep 2
+      $M tap 'label=Delete Bookmark,role=button' >/dev/null 2>&1 || true; sleep 2
+      $M alert --button Delete >/dev/null 2>&1 || true; sleep 3
+    fi
+    $M press home >/dev/null
+    [ -z "$(icon)" ] || { echo "FAIL: the Squoosh icon this check added is still on the home screen" >&2; exit 1; }
+    added=$(clips | comm -13 "$CHECK_TMP/clips-before" -)
+    [ -z "$added" ] || { echo "FAIL: the web clip this check added is still in the simulator's WebClips: $added" >&2; exit 1; }
+    row "removed" "the web app this check added, its icon and its web clip"
+    return 0
+  fi
   # Uninstalling a WebAPK leaves its icon, dead.
   r=$(icon)
   if [ -n "$r" ]; then
