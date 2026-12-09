@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-486 defects, 373 were found only by running against a real device. Forty
+487 defects, 374 were found only by running against a real device. Forty
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483 and 485 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10269,6 +10269,41 @@ that would land outside the folder it is unpacked into. An `.ipa` still
 goes to simctl or devicectl as it is. Links in the zip are kept as links,
 as a bundle's frameworks need. `install-zip.sh` checks it on a simulator
 and on an iPhone, from a path and as content; v0.1.0 fails it.
+
+### 487. A dropped clipboard write printed what the clipboard held, which was the Mac's
+
+**Found by:** a sweep of MobiumApp's checks on an iPhone 17 Pro simulator
+for a MobiumApp change. `dialogs.sh` and `mobium-app.sh` failed seeding the
+clipboard, and their logs quoted text the person at the Mac had copied.
+
+**What it broke:** two things. On the iOS 26.5 runtime under Xcode 27.1 a
+`simctl pbcopy` succeeds and changes nothing: the simulator holds the Mac's
+clipboard from the moment it boots, and `simctl pbpaste` keeps answering
+with it. Mobium caught the dropped write, as it should, and then printed
+what it read back — the Mac's clipboard, into a check log. A phone's
+clipboard was already never printed (CHALLENGES 455); a simulator's can be
+the Mac's.
+
+**Measured:** 2026-12-08, Xcode 27.1, nothing else running on the
+simulator. On the iPhone 17 Pro, iOS 26.5: before any write it already held
+the Mac's text; three writes in a row were each lost, with `pbcopy`
+exiting 0; after `simctl shutdown` and `boot` the same. Not Simulator.app:
+it was not running, and its `PasteboardAutomaticSync` preference was 0.
+Restarting the simulator's `dtpasteboardd` changed nothing. The Mac's
+clipboard was compared by hash before and after, never printed, and a
+write into the simulator did not change it. On a freshly booted iPhone 18
+Pro, iOS 27.0, the simulator did not take the Mac's text and a write read
+back. Earlier sweeps passed `dialogs.sh`'s paste step on iOS 26.5, so what
+starts the mirroring is not known.
+
+**Fixed:** a write that does not read back says the write was dropped, how
+many characters the clipboard holds instead, and not what they are, with
+the runtime measured and the remedy, an iOS 27 simulator. `lib.sh`'s
+`seed_clipboard` reports a dropped write as the step NOT CHECKED, naming
+this entry, and fails on any other error; `dialogs.sh` and
+`mobium-app.sh` seed through it. **Open:** a plain read of such a
+simulator's clipboard still answers with the Mac's, and nothing on the
+simulator says that is where it came from.
 
 ## Findings that were not defects
 

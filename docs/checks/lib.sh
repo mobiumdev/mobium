@@ -167,6 +167,17 @@ check_platform() {
   exit 2
 }
 
+# seed_clipboard TEXT writes TEXT to the device's clipboard through $M. It
+# answers 0 when the write held, and 1 when the device dropped it: an iOS 26.5
+# simulator under Xcode 27.1 keeps this Mac's clipboard and drops every write
+# (CHALLENGES 487), so the step is reported NOT CHECKED rather than failed.
+# Any other error fails the check. What the clipboard held is never printed.
+seed_clipboard() {
+  _seed_err=$($M clipboard "$1" 2>&1 >/dev/null) && return 0
+  case "$_seed_err" in *"dropped the write"*) return 1 ;; esac
+  fail "the clipboard could not be seeded: $_seed_err"
+}
+
 # check_lock DEV takes the device for this check, or refuses: two checks on
 # one device fight over its session. A lock whose holder has gone is taken.
 #

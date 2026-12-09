@@ -232,8 +232,8 @@ if [ -n "$PHONE" ] && [ "$PLATFORM" = ios ]; then
   # An iPhone's clipboard is its owner's, and what a write replaces is not
   # put back (CHALLENGES 455), so nothing is put there for the prompt.
   printf '    %-18s %s\n' "paste" "NOT CHECKED — an iPhone's clipboard is its owner's"
-elif ! $M clipboard "$CLIP" >/dev/null; then
-  fail "the clipboard could not be seeded"
+elif ! seed_clipboard "$CLIP"; then
+  printf '    %-18s %s\n' "paste" "NOT CHECKED — this simulator drops clipboard writes (CHALLENGES 487)"
 elif [ "$PLATFORM" = ios ] && ! paste_can_prompt; then
   # The iOS 27 simulator runtimes cannot show the prompt at all: pasted asks
   # SpringBoard to post it, SpringBoard refuses pasted for lacking an
