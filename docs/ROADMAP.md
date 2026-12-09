@@ -627,10 +627,16 @@ this is what is not.
   success whether or not the app acts on the link, so the screen must
   confirm it. On Android, `am start -p <package>` opened a link the app
   declares and refused the rest ("unable to resolve Intent"), leaving the
-  app in front. `app_open_url` already takes `app`: under an app limit it
-  would send there, on a phone and on Android. A simulator has no such
-  route, so 493 stays its answer. Not measured: a universal link the app
-  handles through `onContinueUserActivity`, and an app not installed.
+  app in front. WebDriverAgent's `POST /url` with `bundleId` (XCTest's
+  `openURL:usingApplication:`, iOS 16.4 and later) did the same on an iOS
+  27.1 simulator and on the iPhone: all four links reached the app, cold
+  and running, and nothing else came forward. An app not installed was
+  refused (`FBSOpenApplicationServiceErrorDomain` code 4). That is one
+  route for both iOS targets, through the runner Mobium already drives.
+  `app_open_url` already takes `app`: under an app limit it would send
+  there, through `/url` on iOS and `-p` on Android. 493 stays the answer
+  for a link with no app named. Not measured: a universal link the app
+  handles through `onContinueUserActivity`.
 
 - **Approved web links on an iOS simulator, under `--apps`** (written down
   2026-12-09). Android resolves an app link before it opens, approved or
