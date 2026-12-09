@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-493 defects, 374 were found only by running against a real device. Forty-one
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485 and 493 — were met while
+494 defects, 374 were found only by running against a real device. Forty-two
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 493 and 494 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -10466,6 +10466,25 @@ change.
 
 A real iPhone is not resolved: its app bundles are not on the Mac. Links
 there stay refused under an app limit.
+
+### 494. An approved app link was refused under an app limit on Android
+
+**Found by:** measuring 434's lookup against a test app on the Android 17
+emulator. The app declared `mobiumshop://` and `https://twin.example.com`,
+and the domain was approved with `pm set-app-links`.
+
+**What it broke:** `am start` opened the link in the test app. The lookup
+answered the chooser, so under `--apps` naming that app the link was
+refused. `am start` adds the DEFAULT category to an implicit intent; the
+lookup asked without it.
+
+**Fixed:** the lookup asks with DEFAULT. Of the links measured, only the
+approved app link changed: it now resolves to its app, and under an app
+limit naming another app it is refused by that app's name. A scheme two
+apps declare still answers the chooser and is refused. `https://`
+without the approval, `mailto:`, `tel:` and `geo:` resolve to the same apps
+as before. Asking without DEFAULT matches more apps, not fewer, so it
+only refused too much: nothing opened elsewhere.
 
 ## Findings that were not defects
 
