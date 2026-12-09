@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-487 defects, 374 were found only by running against a real device. Forty
+489 defects, 374 were found only by running against a real device. Forty
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483 and 485 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10304,6 +10304,43 @@ this entry, and fails on any other error; `dialogs.sh` and
 `mobium-app.sh` seed through it. **Open:** a plain read of such a
 simulator's clipboard still answers with the Mac's, and nothing on the
 simulator says that is where it came from.
+
+### 488. A screen recording nobody stopped ran until the device was full
+
+**Found by:** reading the code for the threat model's LLM10, unbounded
+consumption. Android's `screenrecord` stops itself at 180 seconds; Mobium
+starts it with `--time-limit 0`, so a recording is as long as its session.
+
+**What it broke:** a recording an agent started and never stopped never
+ended. The daemon's idle timer counted it as use, so the daemon stayed up
+and the recorder kept writing to the device. An audio capture already
+stopped counting at its limit (CHALLENGES 282); a screen recording did not.
+
+**Measured:** 2026-12-08, the Android 17 emulator. Scrolling Settings, the
+recording grew 35MB in 23 seconds, about 1.5MB a second; the emulator had
+7.5GB free, so a moving screen fills it in about 80 minutes. A still
+screen writes almost nothing.
+
+**Fixed:** a recording stops itself at 30 minutes (`MaxScreenRecording`),
+on every driver. Mobium ends the recorder and keeps the video on this
+machine; a later stop saves it and says it was cut there. The idle timer
+counts a recording only until its limit. With a 6-second limit on the
+emulator, `screenrecord` had exited and its file was gone from the device
+at the limit, and the stop saved a playable 71-frame video.
+
+### 489. One log read could return the whole log
+
+**Found by:** reading the schema for LLM10. `app_logs`' `lines` and
+`app_crashes`' `limit` had a minimum and no maximum.
+
+**What it broke:** nothing bounded one answer. On the Android 17 emulator,
+2026-12-08, `mobium logs --source device --lines 1000000` returned 35,082
+lines: 8.6MB of JSON, about two million tokens, in one tool result.
+
+**Fixed:** `lines` is at most 1,000, about 245KB at the 245 bytes a line
+measured; `limit` at most 100. Past either the call is refused, before any
+device is read, and the remedy narrows it: by app or level, or one crash
+report by its id. The schema carries both maximums.
 
 ## Findings that were not defects
 
