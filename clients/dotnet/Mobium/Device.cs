@@ -127,6 +127,12 @@ namespace Mobium
         public IDictionary<string, object?> Source() => Data("app_source", Args());
 
         /// <summary>
+        /// Saves the raw hierarchy to a file, whatever its size: <see cref="Source()"/>
+        /// refuses one over 256KB. <c>path</c> and <c>bytes</c> say where and how big.
+        /// </summary>
+        public IDictionary<string, object?> Source(string path) => Data("app_source", Args("path", path));
+
+        /// <summary>
         /// Declares how to answer a dialog, so an action that meets it carries
         /// on: when a dialog whose text contains <paramref name="when"/> is in
         /// the way, press the button captioned <paramref name="press"/>. It names

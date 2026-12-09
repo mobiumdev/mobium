@@ -1829,10 +1829,21 @@ func GetToolSchemas() []Tool {
 				"for when map leaves out the thing you need to see. Password fields have their " +
 				"contents hidden, keeping the length. Geometry is in the platform's units: " +
 				"pixels on Android, but POINTS on iOS, where map, taps and screenshots are in " +
-				"pixels — multiply by the answer's scale. Never tap coordinates read from it.",
+				"pixels — multiply by the answer's scale. Never tap coordinates read from it. A source " +
+				"over 256KB is refused, not cut: save it with path, or read the screen with app_map.",
 			InputSchema: map[string]interface{}{
-				"type":                 "object",
-				"properties":           withDevice(map[string]interface{}{}),
+				"type": "object",
+				"properties": withDevice(map[string]interface{}{
+					"path": map[string]interface{}{
+						"type":        "string",
+						"description": "Save the source to this file on this machine, whatever its size, instead of returning it.",
+					},
+					"return_data": map[string]interface{}{
+						"type": "boolean",
+						"description": "Set by the CLI and pipe to save the source where the caller said: the whole " +
+							"source comes back, whatever its size. Dropped from an agent's call over MCP.",
+					},
+				}),
 				"additionalProperties": false,
 			},
 		},
@@ -2459,6 +2470,7 @@ var PathArguments = map[string][]string{
 	"app_verdict":    {"record"},
 	"app_upload":     {"path"},
 	"app_download":   {"path"},
+	"app_source":     {"path"},
 }
 
 // AbsolutePaths makes each path argument of a call absolute, against this

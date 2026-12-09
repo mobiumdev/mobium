@@ -325,15 +325,18 @@ class Device:
         """Remove every rule for this device."""
         self._call("app_dialogs", {"clear": True})
 
-    def source(self) -> dict:
+    def source(self, path: str | None = None) -> dict:
         """The raw hierarchy — the page source — for when map leaves out the thing you need to see. map is what to act on.
 
         ``source`` is the platform's XML, or in a WebView the page's markup;
         ``format`` is "xml" or "html"; ``units`` is "px" on Android and "pt"
         on iOS, where map, taps and screenshots are in pixels, ``scale`` times
         as many. ``redacted`` counts the password fields hidden.
+
+        A source over 256KB is refused; with ``path`` it is saved there
+        whole, and ``path`` and ``bytes`` say where and how big.
         """
-        return self._data("app_source") or {}
+        return self._data("app_source", {"path": str(path)} if path else None) or {}
 
     def find(self, locator: str) -> list[Element]:
         """Elements matching a locator, without acting on them."""

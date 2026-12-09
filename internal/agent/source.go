@@ -2,8 +2,12 @@ package agent
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 	"github.com/mobiumdev/mobium/internal/webview"
 )
@@ -11,8 +15,12 @@ import (
 // SourceView is the result of app_source.
 type SourceView struct {
 	// Source is the hierarchy as the device-side server sent it, or in a
-	// WebView the page's markup as it stands now.
+	// WebView the page's markup as it stands now. Empty when it was saved
+	// to Path.
 	Source string `json:"source"`
+	// Path is where the source was saved, and Bytes its size.
+	Path  string `json:"path,omitempty"`
+	Bytes int    `json:"bytes,omitempty"`
 	// Format is "xml" for a native screen and "html" for a page.
 	Format string `json:"format"`
 	// Units is what the source's geometry is in: "px" on Android, "pt" on
@@ -31,8 +39,13 @@ func (h *Handlers) source(ctx context.Context, args map[string]interface{}) (*To
 	if err != nil {
 		return nil, err
 	}
-	return h.sourceOn(ctx, s)
+	return h.sourceOn(ctx, s, args)
 }
+
+// maxSourceBytes bounds a source answered inline. Native screens measured
+// 23KB to 85KB; a news front page 352KB and a long article's page 1.48MB.
+// CHALLENGES 490.
+const maxSourceBytes = 256 << 10
 
 // sourceOn is app_source once the device is resolved.
 //
@@ -40,15 +53,13 @@ func (h *Handlers) source(ctx context.Context, args map[string]interface{}) (*To
 // the one that needs its passwords hidden separately — uitree.RedactSource,
 // on the same terms the parsers use, and in a page by the script that
 // serializes it.
-func (h *Handlers) sourceOn(ctx context.Context, s *session) (*ToolsCallResult, error) {
+func (h *Handlers) sourceOn(ctx context.Context, s *session, args map[string]interface{}) (*ToolsCallResult, error) {
 	if s.web != nil {
 		html, n, err := webview.Source(ctx, s.web)
 		if err != nil {
 			return nil, err
 		}
-		return Result(html, SourceView{
-			Source: html, Format: "html", Redacted: n, Context: s.webCtx, Device: s.dev.Serial,
-		}), nil
+		return sourceAnswer(html, SourceView{Format: "html", Redacted: n, Context: s.webCtx, Device: s.dev.Serial}, args)
 	}
 	r, ok := mobiumdriver.AsSourceReader(s.driver)
 	if !ok {
@@ -62,8 +73,43 @@ func (h *Handlers) sourceOn(ctx context.Context, s *session) (*ToolsCallResult, 
 	if err != nil {
 		return nil, err
 	}
-	return Result(string(xml), SourceView{
-		Source: string(xml), Format: "xml", Units: src.Units, Scale: src.Scale,
-		Redacted: n, Device: s.dev.Serial,
-	}), nil
+	return sourceAnswer(string(xml), SourceView{
+		Format: "xml", Units: src.Units, Scale: src.Scale, Redacted: n, Device: s.dev.Serial,
+	}, args)
+}
+
+// sourceAnswer saves the source to path when one is given, returns it whole
+// when the CLI or pipe asked for it to save (return_data), and otherwise
+// answers it inline up to maxSourceBytes.
+func sourceAnswer(src string, view SourceView, args map[string]interface{}) (*ToolsCallResult, error) {
+	view.Bytes = len(src)
+	if path := stringArg(args, "path"); path != "" {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "save the source: %v", err)
+		}
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "save the source: %v", err)
+		}
+		view.Path = path
+		return Result(SourceSavedMessage(view), view), nil
+	}
+	if len(src) > maxSourceBytes && !boolArg(args, "return_data") {
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "the %s source is %s, more than the %s one answer may carry",
+			view.Format, kib(len(src)), kib(maxSourceBytes)).
+			WithRemedy("save it to a file with path (mobium source -o FILE), or read the screen with app_map or app_text")
+	}
+	view.Source = src
+	return Result(src, view), nil
+}
+
+// SourceSavedMessage is what a source saved to a file says.
+func SourceSavedMessage(v SourceView) string {
+	return fmt.Sprintf("saved the %s source to %s: %s", v.Format, v.Path, kib(v.Bytes))
+}
+
+func kib(n int) string {
+	if n < 1024 {
+		return fmt.Sprintf("%d bytes", n)
+	}
+	return fmt.Sprintf("%dKB", n/1024)
 }

@@ -305,6 +305,15 @@ public final class Mobium implements AutoCloseable {
     public Map<String, Object> source() { return data("app_source", args()); }
 
     /**
+     * Saves the raw hierarchy to a file, whatever its size: {@link #source()}
+     * refuses one over 256KB.
+     *
+     * @param path where to save it
+     * @return {@code path} and {@code bytes}, with {@code format}, {@code units}, {@code scale} and {@code redacted}
+     */
+    public Map<String, Object> source(Path path) { return data("app_source", args("path", path.toString())); }
+
+    /**
      * Declares how to answer a dialog, so an action that meets it carries on:
      * when a dialog whose text contains {@code when} is in the way, press the
      * button captioned {@code press}. It names a button, not accept or

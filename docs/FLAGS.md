@@ -298,6 +298,8 @@ command mentions them.
 | `app_sms` | `text` | string | sms |
 | `app_source` | `device` | string | _global_ --device |
 | `app_source` | `driver` | string | _global_ --driver |
+| `app_source` | `path` | string | source |
+| `app_source` | `return_data` | boolean | — |
 | `app_speech` | `device` | string | _global_ --device |
 | `app_speech` | `driver` | string | _global_ --driver |
 | `app_speech` | `limit` | integer | speech |
@@ -435,7 +437,7 @@ arguments and the two global flags.
 | `logs` | app_logs | --app --level --lines --source | app, level, lines, source |
 | `long-press` | app_long_press | --duration | duration_ms, target, x, y |
 | `map` | app_map | --diff | diff |
-| `mcp` | — | --apps --mark-device-text --read-only | — |
+| `mcp` | — | --apps --mark-device-text --max-calls --max-duration --read-only | — |
 | `network` | app_network | --download --latency --no-proxy --offline --online --proxy --reset --upload | download_kbps, latency_ms, offline, proxy, reset, upload_kbps |
 | `notifications` | app_notifications | --app --post --shade --tag --title | app, shade, tag, text, title |
 | `open` | app_open_url | — | url |
@@ -460,7 +462,7 @@ arguments and the two global flags.
 | `shutdown` | app_shutdown | — | name |
 | `skill` | — | — | — |
 | `sms` | app_sms | --from | from, text |
-| `source` | app_source | — | — |
+| `source` | app_source | --output | path |
 | `speech` | app_speech | --limit --listen --walk | limit, listen, target, walk |
 | `start` | — | --idle-timeout | — |
 | `state` | app_state | — | app |

@@ -74,6 +74,27 @@ func sendFilesAsContent(tool string, args map[string]interface{}) (func(*agent.T
 		args["gpx_data"] = string(raw)
 		return same, nil
 
+	case "app_source":
+		if path == "" {
+			return same, nil
+		}
+		delete(args, "path")
+		args["return_data"] = true
+		return func(r *agent.ToolsCallResult) (*agent.ToolsCallResult, error) {
+			if r.IsError {
+				return r, nil
+			}
+			var v agent.SourceView
+			if err := remarshal(r.StructuredContent, &v); err != nil {
+				return nil, mobiumerr.New(mobiumerr.DeviceServer, "the daemon returned no source to save at %s", path)
+			}
+			if err := writeLocal(path, []byte(v.Source)); err != nil {
+				return nil, err
+			}
+			v.Source, v.Path = "", path
+			return agent.Result(agent.SourceSavedMessage(v), v), nil
+		}, nil
+
 	case "app_record":
 		if action, _ := args["action"].(string); action != "stop" || path == "" {
 			return same, nil

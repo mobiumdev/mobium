@@ -233,16 +233,39 @@ func (s *Server) SetMarkDeviceText(on bool) { s.handlers.SetMarkDeviceText(on) }
 func (s *Server) SetProgress(fn func(string)) { s.handlers.SetProgress(fn) }
 
 // absoluteCallParams is a tools/call's params with its path arguments made
-// absolute; anything it cannot read goes on unchanged, for Route to refuse.
+// absolute, and an agent's return_data on app_source dropped; anything it
+// cannot read goes on unchanged, for Route to refuse.
 func absoluteCallParams(raw json.RawMessage) json.RawMessage {
 	var p ToolsCallParams
 	if json.Unmarshal(raw, &p) != nil || p.Arguments == nil {
 		return raw
 	}
 	AbsolutePaths(p.Name, p.Arguments)
+	dropSourceReturnData(p.Name, p.Arguments)
 	out, err := json.Marshal(p)
 	if err != nil {
 		return raw
 	}
 	return out
+}
+
+// dropSourceReturnData removes return_data from an app_source call, the
+// steps of an app_batch included. It is how the CLI and pipe save a source;
+// from an agent it would lift the cap on one answer. CHALLENGES 490.
+func dropSourceReturnData(tool string, args map[string]interface{}) {
+	if tool == "app_source" {
+		delete(args, "return_data")
+		return
+	}
+	if tool != "app_batch" {
+		return
+	}
+	steps, _ := args["steps"].([]interface{})
+	for _, item := range steps {
+		step, _ := item.(map[string]interface{})
+		name, _ := step["name"].(string)
+		if stepArgs, _ := step["arguments"].(map[string]interface{}); stepArgs != nil {
+			dropSourceReturnData(name, stepArgs)
+		}
+	}
 }

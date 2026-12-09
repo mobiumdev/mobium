@@ -140,12 +140,16 @@ type Handlers struct {
 	// from (graybox.go).
 	idled    []device.IdleWait
 	prevCall device.Previous
+	// started and calls are what the policy's budget is spent against.
+	started time.Time
+	calls   int
 }
 
 // NewHandlers creates the tool layer.
 func NewHandlers() *Handlers {
 	return &Handlers{
 		policy:         PolicyFromEnv(),
+		started:        time.Now(),
 		markDeviceText: markDeviceTextFromEnv(),
 		refs:           map[string]*refTable{},
 		lastMaps:       map[string]*lastMap{},
@@ -402,6 +406,9 @@ func (h *Handlers) lockedFailure(ctx context.Context, name string, args map[stri
 }
 
 func (h *Handlers) dispatch(ctx context.Context, name string, args map[string]interface{}) (*ToolsCallResult, error) {
+	if err := h.spend(name); err != nil {
+		return nil, err
+	}
 	if err := h.permitCall(ctx, name, args); err != nil {
 		return nil, err
 	}
