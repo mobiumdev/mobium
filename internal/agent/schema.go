@@ -836,6 +836,7 @@ func GetToolSchemas() []Tool {
 						"description": "Device log only: the most recent lines to return, at most.",
 						"default":     100,
 						"minimum":     1,
+						"maximum":     maxLogLines,
 					},
 				}),
 				"additionalProperties": false,
@@ -848,7 +849,8 @@ func GetToolSchemas() []Tool {
 				"holds — its frame count and duration, read from its own header — and a recorder that " +
 				"could not finish is reported, not saved as if it had. Android records a frame only " +
 				"when the screen changes, so a still screen is one frame; that is not a failure. One " +
-				"recording per device; ending the session finishes and discards it. A real iPhone " +
+				"recording per device; ending the session finishes and discards it. A recording stops " +
+				"itself at 30 minutes and keeps its video for the stop to save. A real iPhone " +
 				"records WebDriverAgent's screen stream, about ten frames a second at full size. " +
 				"On a real phone a screenshot has its notifications and system UI blacked out, " +
 				"but a recording cannot be: it does not start over them, and a banner that " +
@@ -1044,6 +1046,7 @@ func GetToolSchemas() []Tool {
 						"description": "The newest reports to list, at most.",
 						"default":     20,
 						"minimum":     1,
+						"maximum":     maxCrashLimit,
 					},
 				}),
 				"additionalProperties": false,

@@ -17,6 +17,10 @@ import (
 // one it is handed.
 const defaultLogLines = 100
 
+// maxLogLines bounds one read: on an emulator a million asked for returned
+// 35,082 lines, 8.6MB. CHALLENGES 489.
+const maxLogLines = 1000
+
 // deviceLogsOn is app_logs with source "device": the device's own log.
 //
 // It keeps the WebView console's contract — each read reports what arrived
@@ -39,9 +43,9 @@ func (h *Handlers) deviceLogsOn(ctx context.Context, s *session, args map[string
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "unknown device log level %q (want one of %s)",
 			level, strings.Join(device.LogLevels, ", "))
 	}
-	lines := intArgOr(args, "lines", defaultLogLines)
-	if lines < 1 {
-		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "lines must be at least 1, got %d", lines)
+	lines, err := logLinesArg(args)
+	if err != nil {
+		return nil, err
 	}
 	app := stringArg(args, "app")
 
@@ -136,6 +140,9 @@ func levelLetter(level string) string {
 // entries, and the ones worth reading are the latest.
 const defaultCrashLimit = 20
 
+// maxCrashLimit bounds one listing. CHALLENGES 489.
+const maxCrashLimit = 100
+
 // crashes is app_crashes: the crashes the device recorded, or one in full.
 //
 // An agent that drives an app into a crash and can then read why is doing
@@ -163,9 +170,9 @@ func (h *Handlers) crashes(ctx context.Context, args map[string]interface{}) (*T
 		return Result(r.Text, CrashesView{Crashes: []device.CrashReport{r}, Device: s.dev.Serial}), nil
 	}
 
-	limit := intArgOr(args, "limit", defaultCrashLimit)
-	if limit < 1 {
-		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "limit must be at least 1, got %d", limit)
+	limit, err := crashLimitArg(args)
+	if err != nil {
+		return nil, err
 	}
 	app := stringArg(args, "app")
 	list, err := reports.Crashes(ctx, app)
@@ -223,4 +230,24 @@ func countOf(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// logLinesArg is app_logs' lines, within its bounds.
+func logLinesArg(args map[string]interface{}) (int, error) {
+	lines := intArgOr(args, "lines", defaultLogLines)
+	if lines < 1 || lines > maxLogLines {
+		return 0, mobiumerr.New(mobiumerr.InvalidArgument, "lines is from 1 to %d, got %d", maxLogLines, lines).
+			WithRemedy("narrow the read with app or level; each read after the first returns only what arrived since")
+	}
+	return lines, nil
+}
+
+// crashLimitArg is app_crashes' limit, within its bounds.
+func crashLimitArg(args map[string]interface{}) (int, error) {
+	limit := intArgOr(args, "limit", defaultCrashLimit)
+	if limit < 1 || limit > maxCrashLimit {
+		return 0, mobiumerr.New(mobiumerr.InvalidArgument, "limit is from 1 to %d, got %d", maxCrashLimit, limit).
+			WithRemedy("narrow the listing with app, or read one report by its id")
+	}
+	return limit, nil
 }

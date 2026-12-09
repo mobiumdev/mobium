@@ -200,8 +200,14 @@ func (h *Handlers) SetCallParent(ctx context.Context) {
 func (h *Handlers) Recording() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.heldTraces) > 0 || len(h.heldRecordings) > 0 {
+	if len(h.heldTraces) > 0 {
 		return true
+	}
+	// A screen recording counts until its limit, as a capture does.
+	for _, r := range h.heldRecordings {
+		if time.Since(r.Started()) < MaxScreenRecording {
+			return true
+		}
 	}
 	for _, s := range h.sessions {
 		// A capture counts until it is full: one left running is not a
@@ -209,7 +215,10 @@ func (h *Handlers) Recording() bool {
 		if s.audio != nil && time.Since(s.audio.Started()) < device.MaxAudioCapture {
 			return true
 		}
-		if s.recording != nil || s.trace != nil {
+		if s.recording != nil && time.Since(s.recording.Started()) < MaxScreenRecording {
+			return true
+		}
+		if s.trace != nil {
 			return true
 		}
 	}

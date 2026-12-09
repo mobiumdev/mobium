@@ -35,7 +35,7 @@ usually wrong (see [CHALLENGES](CHALLENGES.md)).
 | **LLM07 System prompt leakage** | — | Mobium holds no prompts | — |
 | **LLM08 Vector and embedding weaknesses** | — | Mobium keeps no index | — |
 | **LLM09 Misinformation** | An agent reports "tapped Allow" and a person believes it | Every answer says what was checked and what was only sent — "report only what was checked" is a project rule; a tap that did not land is reported, not assumed | — |
-| **LLM10 Unbounded consumption** | Long calls tie up the device and the daemon | Per-call timeouts; a batch takes at most 100 steps; backgrounding at most 180 seconds | Output size bounds for `record`, `logs` and `source` |
+| **LLM10 Unbounded consumption** | Long calls tie up the device and the daemon; a recording left running fills the device; one read returns a whole log | Per-call timeouts; a batch takes at most 100 steps; backgrounding at most 180 seconds. **Since 2026-12-08:** a screen recording stops itself at 30 minutes, keeping its video, and stops keeping the daemon up (CHALLENGES 488); `app_logs` returns at most 1,000 lines and `app_crashes` lists at most 100 reports, refused past that (489) | An output size bound for `source`; a per-session budget, a most calls or a longest run set when Mobium starts |
 
 ## From the agentic risks
 
