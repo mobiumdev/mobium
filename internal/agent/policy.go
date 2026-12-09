@@ -186,6 +186,15 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 			WithRemedy("install the app before starting Mobium with an app list, or add it to " + PolicyEnvApps)
 	}
 	if name == "app_open_url" {
+		// A link given to a named app goes nowhere else.
+		if app, _ := args["app"].(string); app != "" {
+			if !p.allows(app) {
+				return mobiumerr.New(mobiumerr.NotPermitted, "app_open_url names %s, and this Mobium may act only on %s",
+					app, strings.Join(p.Apps, ", ")).
+					WithRemedy("give the link to one of the allowed apps with app")
+			}
+			return nil
+		}
 		// A link names no app: the device picks one (CHALLENGES 434, 493).
 		url, _ := args["url"].(string)
 		app := ""
@@ -198,12 +207,12 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 		if app == "" {
 			return mobiumerr.New(mobiumerr.NotPermitted, "app_open_url cannot tell which app %s would open in before it opens, and this Mobium may act only on %s",
 				url, strings.Join(p.Apps, ", ")).
-				WithRemedy("open the allowed app with app_launch and reach the screen there; a link only an allowed app handles is opened, on Android and on a simulator, but not a web link on iOS or any link on a real iPhone")
+				WithRemedy("give the link to an allowed app with app, which opens it there and nowhere else")
 		}
 		if !p.allows(app) {
 			return mobiumerr.New(mobiumerr.NotPermitted, "%s would open in %s, and this Mobium may act only on %s",
 				url, app, strings.Join(p.Apps, ", ")).
-				WithRemedy("open a link an allowed app handles, or open the app with app_launch")
+				WithRemedy("give the link to an allowed app with app, or open a link an allowed app handles")
 		}
 		return nil
 	}

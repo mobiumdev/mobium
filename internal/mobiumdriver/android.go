@@ -331,6 +331,11 @@ func (a *Android) OpenURL(ctx context.Context, url string) error {
 	return a.adb.OpenURL(ctx, url)
 }
 
+// OpenURLIn gives a link to one app.
+func (a *Android) OpenURLIn(ctx context.Context, url, appID string) error {
+	return a.adb.OpenURLIn(ctx, url, appID)
+}
+
 // SetPermission grants or revokes one runtime permission.
 func (a *Android) SetPermission(ctx context.Context, appID, permission string, grant bool) error {
 	return a.adb.SetPermission(ctx, appID, permission, grant)

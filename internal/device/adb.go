@@ -867,6 +867,53 @@ func (a *ADB) OpenURL(ctx context.Context, url string) error {
 	return nil
 }
 
+// OpenURLIn gives a link to one app: the intent names the package, so no
+// other app can take it, and a link the app does not declare is refused.
+func (a *ADB) OpenURLIn(ctx context.Context, url, pkg string) error {
+	out, err := a.Shell(ctx, "am", "start", "-a", "android.intent.action.VIEW", "-d", shellQuote(url), "-p", shellQuote(pkg))
+	text := string(out)
+	if err != nil {
+		text += err.Error()
+	}
+	if NoAppOpensIt(text) {
+		return a.notOpenedIn(ctx, url, pkg)
+	}
+	if err != nil {
+		return err
+	}
+	if strings.Contains(text, "Error:") {
+		return mobiumerr.New(mobiumerr.DeviceServer, "open %s in %s: %s", url, pkg, strings.TrimSpace(firstLine(text)))
+	}
+	return nil
+}
+
+// notOpenedIn says why pkg took no link: it is not installed, or it declares
+// no activity for url.
+func (a *ADB) notOpenedIn(ctx context.Context, url, pkg string) error {
+	out, err := a.Shell(ctx, "pm", "list", "packages", shellQuote(pkg))
+	if err == nil && !hasLine(string(out), "package:"+pkg) {
+		return NotInstalled(pkg)
+	}
+	return mobiumerr.New(mobiumerr.InvalidArgument, "%s does not open %s: it declares no activity for that link", pkg, url).
+		WithRemedy("use a link the app declares, or leave out app to let the device choose")
+}
+
+// NotInstalled is the refusal of a link given to an app the device does not
+// have.
+func NotInstalled(app string) error {
+	return mobiumerr.New(mobiumerr.InvalidArgument, "%s is not installed on the device", app).
+		WithRemedy("app_list_apps lists what is installed")
+}
+
+func hasLine(out, line string) bool {
+	for _, l := range strings.Split(out, "\n") {
+		if strings.TrimSpace(l) == line {
+			return true
+		}
+	}
+	return false
+}
+
 // NoAppOpens is the refusal for a link nothing on the device handles,
 // which each platform reports in its own words (CHALLENGES 437).
 func NoAppOpens(url string) error {

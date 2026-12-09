@@ -780,6 +780,14 @@ namespace Mobium
         public string OpenUrl(string url) =>
             Json.Str(Data("app_open_url", Args("url", url)), "app");
 
+        /// <summary>
+        /// Gives a URL or deep link to one app, so no other app can take it,
+        /// and returns the app that ended up in the foreground. On iOS a web
+        /// link arrives as a URL, not as a universal link.
+        /// </summary>
+        public string OpenUrl(string url, string app) =>
+            Json.Str(Data("app_open_url", Args("url", url, "app", app)), "app");
+
         /// <summary>Apps someone installed. A stock emulator ships about 240 system ones.</summary>
         public IList<App> Apps() => Apps(false);
 

@@ -230,3 +230,20 @@ func TestADeviceLimitRefusesBeforeReachingADevice(t *testing.T) {
 		t.Fatalf("a call naming another device: %v", err)
 	}
 }
+
+// A link given to an allowed app needs no guess at where the device would
+// send it; one given to another app is refused before anything opens.
+func TestAnAppListHoldsALinkGivenToAnApp(t *testing.T) {
+	p := Policy{Apps: []string{"dev.mobium.shop"}}
+	unasked := func(string) (string, error) {
+		t.Error("the device was asked where a link goes when the call named the app")
+		return "", nil
+	}
+	if err := p.permit("app_open_url", map[string]interface{}{"url": "https://example.com", "app": "dev.mobium.shop"}, noFront(t), unasked); err != nil {
+		t.Errorf("a link given to the allowed app was refused: %v", err)
+	}
+	err := p.permit("app_open_url", map[string]interface{}{"url": "shop://cart", "app": "com.android.chrome"}, noFront(t), unasked)
+	if mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+		t.Errorf("a link given to another app: %v, want not_permitted", err)
+	}
+}

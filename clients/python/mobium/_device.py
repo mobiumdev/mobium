@@ -956,9 +956,16 @@ class Device:
             args["app"] = app
         return self._data("app_background", args) or {}
 
-    def open_url(self, url: str) -> None:
-        """Open a URL or deep link — the quickest way to a specific screen."""
-        self._call("app_open_url", {"url": url})
+    def open_url(self, url: str, app: str | None = None) -> None:
+        """Open a URL or deep link — the quickest way to a specific screen.
+
+        With ``app``, the link goes to that app alone. On iOS a web link
+        arrives as a URL, not as a universal link.
+        """
+        args: dict[str, Any] = {"url": url}
+        if app:
+            args["app"] = app
+        self._call("app_open_url", args)
 
     def current(self) -> str:
         """The package name or bundle id of the foreground app.

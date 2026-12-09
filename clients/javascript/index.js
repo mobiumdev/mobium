@@ -1202,9 +1202,15 @@ export class Device {
     return (await this.#data('app_background', args)) || {}
   }
 
-  /** Open a URL or deep link — the quickest way to a specific screen. */
-  async openUrl(url) {
-    await this.#text('app_open_url', { url })
+  /**
+   * Open a URL or deep link — the quickest way to a specific screen. With
+   * `{ app }`, the link goes to that app alone; on iOS a web link arrives
+   * as a URL, not as a universal link.
+   */
+  async openUrl(url, { app } = {}) {
+    const args = { url }
+    if (app) args.app = app
+    await this.#text('app_open_url', args)
   }
 
   /**

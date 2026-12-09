@@ -138,18 +138,26 @@ func newInstallCmd() *cobra.Command {
 }
 
 func newOpenCmd() *cobra.Command {
-	return &cobra.Command{
+	var app string
+	cmd := &cobra.Command{
 		Use:   "open <url>",
 		Short: "Open a URL or deep link",
 		Long: "The quickest way to reach a specific screen without tapping through\n" +
 			"to it, when the app exposes a deep link for it.",
 		Example: `  mobium open https://example.com
-  mobium open myapp://cart`,
+  mobium open myapp://cart
+  mobium open myapp://cart --app com.example.shop   # to that app only`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runTool("app_open_url", map[string]interface{}{"url": args[0]})
+			call := map[string]interface{}{"url": args[0]}
+			if app != "" {
+				call["app"] = app
+			}
+			return runTool("app_open_url", call)
 		},
 	}
+	cmd.Flags().StringVar(&app, "app", "", "Give the link to this app only (package or bundle id); on iOS a web link arrives as a URL, not a universal link")
+	return cmd
 }
 
 func newCurrentCmd() *cobra.Command {

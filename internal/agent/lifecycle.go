@@ -541,10 +541,23 @@ func (h *Handlers) openURLOn(ctx context.Context, s *session, args map[string]in
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "app_open_url needs a url or deep link")
 	}
 
+	target := stringArg(args, "app")
+	var opener mobiumdriver.AppLinkOpener
+	if target != "" {
+		var ok bool
+		if opener, ok = mobiumdriver.AsAppLinkOpener(s.driver); !ok {
+			return nil, mobiumerr.New(mobiumerr.Unsupported, "the %s driver cannot give a link to one app", s.backend).
+				WithRemedy("leave out app to let the device choose")
+		}
+	}
+
 	s.closeWeb()
 
 	wasApp, wasScreen := h.screenNow(ctx, s)
 	before := h.tabsBefore(ctx, s)
+	if opener != nil {
+		return h.openURLIn(ctx, s, opener, url, target, wasApp, wasScreen, before)
+	}
 	// A link the app in front handles brings no other app: there is nothing
 	// to wait out but its own screen (CHALLENGES 436).
 	sameApp := false
@@ -576,6 +589,50 @@ func (h *Handlers) openURLOn(ctx context.Context, s *session, args map[string]in
 		msg += " in " + app
 	}
 	return Result(msg, OpenURLView{URL: url, Device: s.dev.Serial, App: app}), nil
+}
+
+// openURLIn is app_open_url with an app named: the link goes to that app
+// only. Its answer says the app came forward, which is all the device
+// confirms; whether the app acted on the link is on its screen.
+func (h *Handlers) openURLIn(ctx context.Context, s *session, opener mobiumdriver.AppLinkOpener,
+	url, target, wasApp, wasScreen string, before map[string]bool) (*ToolsCallResult, error) {
+	if err := opener.OpenURLIn(ctx, url, target); err != nil {
+		return nil, err
+	}
+	delete(h.refs, s.dev.Serial)
+	var app string
+	if target == wasApp {
+		app = h.awaitSameAppLink(ctx, s, wasApp, wasScreen)
+	} else {
+		app = h.awaitForeground(ctx, s, target, wasApp, wasScreen)
+	}
+	h.trackOpenedTabs(ctx, s, app, before)
+	if app != target {
+		if err := h.lockedInstead(ctx, s, "gave "+url+" to "+target); err != nil {
+			return nil, err
+		}
+		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "gave %s to %s, but %s is in front", url, target, orNothing(app)).
+			WithRemedy("app_current shows what is in front; app_screenshot shows why")
+	}
+	msg := fmt.Sprintf("gave %s to %s", url, target)
+	if s.backend == BackendWDA && webLink(url) {
+		msg += " as a URL, not as a universal link"
+	}
+	return Result(msg, OpenURLView{URL: url, Device: s.dev.Serial, App: app}), nil
+}
+
+// webLink is an http or https link, which iOS can hand an app as a
+// universal link.
+func webLink(url string) bool {
+	u := strings.ToLower(url)
+	return strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
+}
+
+func orNothing(app string) string {
+	if app == "" {
+		return "no app"
+	}
+	return app
 }
 
 // currentApp reports the foreground app.

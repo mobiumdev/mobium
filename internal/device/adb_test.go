@@ -469,3 +469,41 @@ func TestGoingToSleep(t *testing.T) {
 		}
 	}
 }
+
+// A link given to one app names its package in the intent. Refused, the
+// answer says whether the app is missing or only the link is unknown to it.
+func TestOpenURLInNamesThePackageAndSaysWhyItWasRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake adb is a shell script")
+	}
+	dir := t.TempDir()
+	got := filepath.Join(dir, "got")
+	fake := filepath.Join(dir, "adb")
+	// am prints the refusal when REFUSE is set; pm lists INSTALLED.
+	script := "#!/bin/sh\nshift  # shell\nif [ \"$1\" = am ]; then printf '%s\\n' \"$@\" > " + got +
+		"; [ -n \"$REFUSE\" ] && echo 'Error: Activity not started, unable to resolve Intent'; exit 0; fi\n" +
+		"[ -n \"$INSTALLED\" ] && echo \"package:$INSTALLED\"; exit 0\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := &ADB{Path: fake}
+	ctx := context.Background()
+	if err := a.OpenURLIn(ctx, "shop://cart", "dev.mobium.shop"); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := os.ReadFile(got)
+	if !strings.Contains(string(out), "-p\n'dev.mobium.shop'") && !strings.Contains(string(out), "-p\ndev.mobium.shop") {
+		t.Errorf("am was not told the package:\n%s", out)
+	}
+	t.Setenv("REFUSE", "1")
+	t.Setenv("INSTALLED", "dev.mobium.shopping")
+	err := a.OpenURLIn(ctx, "shop://cart", "dev.mobium.shop")
+	if err == nil || !strings.Contains(err.Error(), "is not installed") {
+		t.Errorf("an app not installed, beside one whose name starts the same: %v", err)
+	}
+	t.Setenv("INSTALLED", "dev.mobium.shop")
+	err = a.OpenURLIn(ctx, "https://example.com", "dev.mobium.shop")
+	if err == nil || !strings.Contains(err.Error(), "declares no activity") {
+		t.Errorf("a link the app does not declare: %v", err)
+	}
+}

@@ -108,6 +108,12 @@ type AppControl interface {
 	OpenURL(ctx context.Context, url string) error
 }
 
+// AppLinkOpener is implemented by backends that can give a link to one named
+// app, so that no other app can take it.
+type AppLinkOpener interface {
+	OpenURLIn(ctx context.Context, url, appID string) error
+}
+
 // GrantingInstaller is implemented by backends whose Install grants every
 // runtime permission an app declares, and that can install without that:
 // Android's `adb install -g` (CHALLENGES 421).

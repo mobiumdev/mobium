@@ -570,3 +570,72 @@ func TestALinkIntoAnotherAppStillWaitsForIt(t *testing.T) {
 		t.Errorf("reported %q; want the app the link opened", got)
 	}
 }
+
+// targetDriver can give a link to one app; the app named comes forward.
+type targetDriver struct {
+	openDriver
+	gaveTo string
+	// stays, when set, keeps the first app in front: the link was given and
+	// nothing came forward.
+	stays bool
+}
+
+func (d *targetDriver) OpenURLIn(ctx context.Context, url, app string) error {
+	d.gaveTo = app
+	d.opened, d.openedAt = true, time.Now()
+	if !d.stays {
+		d.becomes = app
+	}
+	return nil
+}
+
+func TestOpenURLGivesTheLinkToTheNamedApp(t *testing.T) {
+	for _, c := range []struct {
+		backend Backend
+		url     string
+		note    bool
+	}{
+		{BackendDump, "https://example.com/cart", false},
+		{BackendWDA, "https://example.com/cart", true},
+		{BackendWDA, "shop://cart", false},
+	} {
+		d := &targetDriver{openDriver: openDriver{pkg: "com.launcher"}}
+		h, s := withOpener(t, &d.openDriver)
+		s.driver, s.backend = d, c.backend
+		res, err := openURL(h, s, map[string]interface{}{"url": c.url, "app": "com.example.shop"})
+		if err != nil {
+			t.Fatalf("%s %s: %v", c.backend, c.url, err)
+		}
+		if d.gaveTo != "com.example.shop" {
+			t.Errorf("%s %s: the link went to %q", c.backend, c.url, d.gaveTo)
+		}
+		if got := res.StructuredContent.(OpenURLView).App; got != "com.example.shop" {
+			t.Errorf("%s %s: reported %q in front", c.backend, c.url, got)
+		}
+		if got := strings.Contains(textOf(res), "not as a universal link"); got != c.note {
+			t.Errorf("%s %s: %q, want the universal-link note %v", c.backend, c.url, textOf(res), c.note)
+		}
+	}
+}
+
+func TestOpenURLSaysWhenTheNamedAppDidNotComeForward(t *testing.T) {
+	d := &targetDriver{openDriver: openDriver{pkg: "com.launcher"}, stays: true}
+	h, s := withOpener(t, &d.openDriver)
+	s.driver = d
+	_, err := openURL(h, s, map[string]interface{}{"url": "shop://cart", "app": "com.example.shop"})
+	if mobiumerr.CodeOf(err) != mobiumerr.NotConfirmed {
+		t.Errorf("got %v, want not_confirmed", err)
+	}
+}
+
+func TestOpenURLRefusesAnAppADriverCannotTarget(t *testing.T) {
+	d := &openDriver{pkg: "com.launcher"}
+	h, s := withOpener(t, d)
+	_, err := openURL(h, s, map[string]interface{}{"url": "shop://cart", "app": "com.example.shop"})
+	if mobiumerr.CodeOf(err) != mobiumerr.Unsupported {
+		t.Errorf("got %v, want unsupported", err)
+	}
+	if d.opened {
+		t.Error("the link was opened anyway, where the device chose")
+	}
+}

@@ -341,15 +341,17 @@ next: read the screen with app_map, app_text or app_screenshot; acting needs Mob
 screen may act on: a tap with another app in front is refused, while the
 system's own UI over an allowed app, such as a permission prompt, can be
 answered. `app_install` is refused under a list, since an app file's package
-is not known until it is installed. `app_open_url` is allowed only for a
-link an allowed app would open: Android is asked which app handles the link
-before it opens, and a link it would hand to another app, to no app, or to a
-chooser is refused. On an iOS simulator, a custom scheme resolves to the
-one installed app that declares it. A web link, a scheme two apps declare,
-and every link on a real iPhone are not known before they open, so they are
-refused; open the app with `app_launch` instead. Device
-settings, Home and Back stay
-allowed; `--read-only` is the limit for those.
+is not known until it is installed. `app_open_url` with `app` set to an
+allowed app gives the link to that app and no other, on Android and on iOS
+alike. On iOS the app gets a web link as a URL, not as a universal link, so
+a test of the universal link itself needs it opened without `app`. Without
+`app`, a link is allowed only where an allowed app would open it: Android is
+asked which app handles the link before it opens, and a link it would hand
+to another app, to no app, or to a chooser is refused. On an iOS simulator,
+a custom scheme resolves to the one installed app that declares it. A web
+link, a scheme two apps declare, and every link on a real iPhone are not
+known before they open, so without `app` they are refused. Device
+settings, Home and Back stay allowed; `--read-only` is the limit for those.
 
 **`--device`** is the only device a call may name. A call that names none
 goes to it, and a call that names another device, to read or to act, is

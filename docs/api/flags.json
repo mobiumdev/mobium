@@ -1582,6 +1582,14 @@
     },
     {
       "tool": "app_open_url",
+      "arg": "app",
+      "type": "string",
+      "setBy": [
+        "open"
+      ]
+    },
+    {
+      "tool": "app_open_url",
       "arg": "device",
       "type": "string",
       "setBy": [
@@ -3624,7 +3632,11 @@
       "tools": [
         "app_open_url"
       ],
+      "flags": [
+        "--app"
+      ],
       "sends": [
+        "app",
         "url"
       ]
     },
