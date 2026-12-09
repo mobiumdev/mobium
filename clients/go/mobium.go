@@ -823,6 +823,9 @@ type PageSource struct {
 	Scale float64 `json:"scale,omitempty"`
 	// Redacted is how many password fields had their contents hidden.
 	Redacted int `json:"redacted"`
+	// Path is where SaveSource saved it, and Bytes its size.
+	Path  string `json:"path,omitempty"`
+	Bytes int    `json:"bytes,omitempty"`
 }
 
 // Source returns the raw hierarchy — the page source — for when Map leaves
@@ -830,6 +833,14 @@ type PageSource struct {
 func (d *Device) Source(ctx context.Context) (PageSource, error) {
 	var out PageSource
 	err := d.data(ctx, "app_source", map[string]any{}, &out)
+	return out, err
+}
+
+// SaveSource saves the raw hierarchy to path, whatever its size: Source
+// refuses one over 256KB.
+func (d *Device) SaveSource(ctx context.Context, path string) (PageSource, error) {
+	var out PageSource
+	err := d.data(ctx, "app_source", map[string]any{"path": path}, &out)
 	return out, err
 }
 

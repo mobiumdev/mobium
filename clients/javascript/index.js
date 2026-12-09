@@ -632,10 +632,11 @@ export class Device {
    * the platform's XML, or in a WebView the page's markup; `format` is "xml"
    * or "html"; `units` is "px" on Android and "pt" on iOS, where map, taps and
    * screenshots are in pixels, `scale` times as many. `redacted` counts the
-   * password fields hidden.
+   * password fields hidden. A source over 256KB is refused; with `path` it is
+   * saved there whole, and `path` and `bytes` say where and how big.
    */
-  async source() {
-    return (await this.#data('app_source')) || {}
+  async source(path) {
+    return (await this.#data('app_source', path ? { path: String(path) } : undefined)) || {}
   }
 
   /** Elements matching a locator, without acting on them. */

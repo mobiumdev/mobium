@@ -21,7 +21,8 @@ func newTextCmd() *cobra.Command {
 }
 
 func newSourceCmd() *cobra.Command {
-	return &cobra.Command{
+	var output string
+	cmd := &cobra.Command{
 		Use:   "source",
 		Short: "Print the raw hierarchy, as the device-side server sent it",
 		Long: "The page source: the platform's own XML on a native screen,\n" +
@@ -29,12 +30,20 @@ func newSourceCmd() *cobra.Command {
 			"for when map leaves out the thing you need to see.\n\n" +
 			"Password fields have their contents hidden, keeping the length. Geometry is in\n" +
 			"the platform's units — pixels on Android, points on iOS, where map, taps and\n" +
-			"screenshots are in pixels. --json says which, and the scale between them.",
+			"screenshots are in pixels. --json says which, and the scale between them.\n\n" +
+			"A source over 256KB is refused rather than cut; -o saves it whole.",
 		Example: `  mobium source > screen.xml
+  mobium source -o page.html
   mobium source --json | jq -r .units`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runTool("app_source", map[string]interface{}{})
+			a := map[string]interface{}{}
+			if output != "" {
+				a["path"] = output
+			}
+			return runTool("app_source", a)
 		},
 	}
+	cmd.Flags().StringVarP(&output, "output", "o", "", "Save the source to this file, whatever its size")
+	return cmd
 }

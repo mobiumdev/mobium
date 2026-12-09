@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-489 defects, 374 were found only by running against a real device. Forty
+491 defects, 374 were found only by running against a real device. Forty
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483 and 485 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10341,6 +10341,41 @@ lines: 8.6MB of JSON, about two million tokens, in one tool result.
 measured; `limit` at most 100. Past either the call is refused, before any
 device is read, and the remedy narrows it: by app or level, or one crash
 report by its id. The schema carries both maximums.
+
+### 490. One page source could fill an agent's context
+
+**Found by:** measuring `app_source` for LLM10 after CHALLENGES 489.
+Nothing bounded it.
+
+**What it broke:** on the Android 17 emulator, 2026-12-08, native screens
+measured 23KB (MobiumApp's home) to 85KB (Chrome's tree over a long
+article), and iOS Settings 41KB. A news front page in Chrome was 352KB,
+and the United States article's page in the Wikipedia app 1.48MB, about
+370,000 tokens, all answered inline.
+
+**Fixed:** a source over 256KB is refused, not cut, since cut markup may
+not parse. The remedy saves it whole: `path`, or `mobium source -o FILE`,
+and each client's save form. The CLI and pipe ask for a big source back
+with `return_data` when the daemon's disk is not theirs; `mobium mcp`
+drops it from an agent's call, a batch's steps included, so an agent
+cannot lift the cap. Measured on the emulator: the article was refused
+from the CLI and from an agent sending `return_data`, `path` saved all
+1,476,046 bytes, and Settings still answered inline.
+
+### 491. Nothing bounded how many calls a run made, or for how long
+
+**Found by:** the threat model's LLM10 row, which left a per-session budget
+open.
+
+**What it broke:** every call had a timeout, but an agent stuck in a loop
+could call for as long as its host let it. `--read-only` and `--apps`
+limit what a run may do; nothing limited how much.
+
+**Fixed:** `mobium mcp --max-calls N` and `--max-duration D`, set where
+Mobium starts and never by a call. Each step of a batch counts as a call.
+Past either, every call is refused as `not_permitted`. Measured over MCP on
+the Android 17 emulator: under `--max-calls 3` the fourth call was refused,
+and under `--max-duration 15s` a call 16 seconds in.
 
 ## Findings that were not defects
 

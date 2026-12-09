@@ -2294,6 +2294,19 @@
       "global": true
     },
     {
+      "tool": "app_source",
+      "arg": "path",
+      "type": "string",
+      "setBy": [
+        "source"
+      ]
+    },
+    {
+      "tool": "app_source",
+      "arg": "return_data",
+      "type": "boolean"
+    },
+    {
       "tool": "app_speech",
       "arg": "device",
       "type": "string",
@@ -3549,6 +3562,8 @@
       "flags": [
         "--apps",
         "--mark-device-text",
+        "--max-calls",
+        "--max-duration",
         "--read-only"
       ]
     },
@@ -3847,6 +3862,12 @@
       "command": "source",
       "tools": [
         "app_source"
+      ],
+      "flags": [
+        "--output"
+      ],
+      "sends": [
+        "path"
       ]
     },
     {

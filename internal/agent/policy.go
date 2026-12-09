@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
@@ -28,6 +29,11 @@ type Policy struct {
 	// Device, when set, is the only device a call may name; a call that names
 	// none goes to it. mobium mcp --device sets it.
 	Device string
+	// MaxCalls, when above zero, is how many tool calls this Mobium makes,
+	// each step of a batch counted; MaxDuration how long after it started
+	// it takes them. Past either, every call is refused. CHALLENGES 491.
+	MaxCalls    int
+	MaxDuration time.Duration
 }
 
 // PolicyEnvReadOnly and PolicyEnvApps set a Policy from the environment.
@@ -62,7 +68,8 @@ func SplitApps(s string) []string {
 // Merge is p with q's restrictions added: either read-only makes it
 // read-only, and both app lists must allow an app.
 func (p Policy) Merge(q Policy) Policy {
-	out := Policy{ReadOnly: p.ReadOnly || q.ReadOnly, Device: p.Device}
+	out := Policy{ReadOnly: p.ReadOnly || q.ReadOnly, Device: p.Device,
+		MaxCalls: lowest(p.MaxCalls, q.MaxCalls), MaxDuration: lowest(p.MaxDuration, q.MaxDuration)}
 	if q.Device != "" {
 		if out.Device != "" && out.Device != q.Device {
 			// Two different devices allow neither.
@@ -88,6 +95,35 @@ func (p Policy) Merge(q Policy) Policy {
 		}
 	}
 	return out
+}
+
+// lowest is the smaller of two limits, where zero is none.
+func lowest[T int | time.Duration](a, b T) T {
+	if a == 0 || (b != 0 && b < a) {
+		return b
+	}
+	return a
+}
+
+// spend counts a call against the policy's budget, or refuses it once the
+// budget is used. A batch is not counted: each of its steps is.
+func (h *Handlers) spend(name string) error {
+	p := h.policy
+	if p.MaxDuration > 0 && time.Since(h.started) >= p.MaxDuration {
+		return mobiumerr.New(mobiumerr.NotPermitted, "this Mobium may take calls for %s after it starts (mobium mcp --max-duration), and that time is up",
+			p.MaxDuration).
+			WithRemedy("stop here and report what was done; only whoever starts Mobium can allow more time")
+	}
+	if name == "app_batch" || p.MaxCalls == 0 {
+		return nil
+	}
+	if h.calls >= p.MaxCalls {
+		return mobiumerr.New(mobiumerr.NotPermitted, "this Mobium may make %d calls (mobium mcp --max-calls), and they are used",
+			p.MaxCalls).
+			WithRemedy("stop here and report what was done; only whoever starts Mobium can allow more calls")
+	}
+	h.calls++
+	return nil
 }
 
 // Active says whether p restricts anything.

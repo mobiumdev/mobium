@@ -304,13 +304,14 @@ disconnects.
 
 ## 7. Limiting what an agent can do
 
-Three limits, set by whoever starts Mobium and never by a call, so the
+Five limits, set by whoever starts Mobium and never by a call, so the
 agent cannot lift them:
 
 ```sh
 claude mcp add mobium -- mobium mcp --read-only              # look, never act
 claude mcp add mobium -- mobium mcp --apps dev.mobium.shop    # act only in this app
 claude mcp add mobium -- mobium mcp --device emulator-5554    # use only this device
+claude mcp add mobium -- mobium mcp --max-calls 200 --max-duration 30m  # bound the run
 ```
 
 **`--read-only`** refuses every call that acts, and `tools/list` offers only
@@ -344,6 +345,16 @@ machine, a phone plugged in included:
 ```
 app_launch names emulator-5554, and this Mobium may use only B2580DC0-1C76-4B2E-ADD3-802A58033078
 next: leave device out: every call goes to B2580DC0-1C76-4B2E-ADD3-802A58033078; the device is set where Mobium is started (mobium mcp --device)
+```
+
+**`--max-calls`** is how many tool calls the agent may make, each step of
+an `app_batch` counted, and **`--max-duration`** how long after the server
+starts it may make them. Past either, every call is refused, so an agent
+stuck in a loop stops spending:
+
+```
+this Mobium may make 3 calls (mobium mcp --max-calls), and they are used
+next: stop here and report what was done; only whoever starts Mobium can allow more calls
 ```
 
 A refusal is `not_permitted` (exit status 8 on the command line), checked
