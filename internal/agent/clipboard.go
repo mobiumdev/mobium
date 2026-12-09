@@ -93,7 +93,13 @@ func (h *Handlers) clipboardOn(ctx context.Context, s *session, args map[string]
 			return nil, mobiumerr.New(mobiumerr.NotConfirmed, "wrote %q to the iPhone's clipboard and it reads "+
 				"back as something else", text)
 		}
-		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "wrote %q to the clipboard and it reads back as %q", text, got)
+		// What it holds instead is not printed either: on a simulator it can
+		// be this Mac's clipboard (CHALLENGES 487).
+		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "wrote %q to the clipboard and it dropped the "+
+			"write: it reads back as other text, %d characters, not printed. An iOS 26.5 simulator under "+
+			"Xcode 27.1 was measured doing this every time — it takes this Mac's clipboard when it boots "+
+			"and keeps it — while an iOS 27 simulator kept the write", text, len([]rune(got))).
+			WithRemedy("use a simulator on iOS 27 or later")
 	}
 	view.Known = true
 	if s.onPhone() {

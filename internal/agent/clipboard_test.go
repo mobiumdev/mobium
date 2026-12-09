@@ -103,15 +103,19 @@ func TestClipboardWriteIsConfirmedWhenItCanBe(t *testing.T) {
 }
 
 // A write that succeeds while doing nothing is the shape defect 26 is about,
-// and reading back is the only thing that catches it.
+// and reading back is the only thing that catches it. What the clipboard held
+// instead is not printed: on a simulator it can be the Mac's (CHALLENGES 487).
 func TestClipboardCatchesAWriteThatDidNothing(t *testing.T) {
-	_, err := clipboardOn(t, &readWriteClipboard{text: "old", stuck: true},
+	_, err := clipboardOn(t, &readWriteClipboard{text: "the Mac's own words", stuck: true},
 		map[string]interface{}{"text": "new"})
 	if err == nil {
 		t.Fatal("a clipboard write that changed nothing was reported as success")
 	}
-	if !strings.Contains(err.Error(), "reads back as") {
+	if !strings.Contains(err.Error(), "dropped the write") || !strings.Contains(err.Error(), "19 characters") {
 		t.Errorf("the error does not say what it found: %v", err)
+	}
+	if strings.Contains(err.Error(), "the Mac's own words") {
+		t.Errorf("the error prints what the clipboard held: %v", err)
 	}
 }
 

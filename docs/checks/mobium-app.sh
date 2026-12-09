@@ -476,9 +476,12 @@ if [ -n "$PHONE" ]; then
   # cannot be put back (CHALLENGES 455). Neither is done here.
   echo "    clipboard      SKIPPED on a real iPhone -- its clipboard is its owner's"
 elif [ "$PLATFORM" = "ios" ]; then
-  $M clipboard "$CLIP" >/dev/null
-  $M clipboard | grep -q "$CLIP" || fail "the clipboard did not read back"
-  echo "    clipboard      written and read back                          ok"
+  if seed_clipboard "$CLIP"; then
+    $M clipboard | grep -q "$CLIP" || fail "the clipboard did not read back"
+    echo "    clipboard      written and read back                          ok"
+  else
+    echo "    clipboard      NOT CHECKED -- this simulator drops clipboard writes (CHALLENGES 487)"
+  fi
 else
   $M clipboard "$CLIP" >/dev/null
   $M clipboard 2>&1 | grep -q "cannot read the clipboard" \
