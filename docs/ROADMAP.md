@@ -652,6 +652,17 @@ this is what is not.
   it goes. A real iPhone is not measured: the entitlement needs a paid
   team.
 
+  Android has no such difference (measured 2026-12-09, Android 15
+  emulator and a Pixel 8 Pro on Android 17, a probe claiming `/app/*`
+  with `autoVerify`, approved by `pm set-app-links`). With `-p` the
+  probe got the same intent, approved or not, as a plain open of the
+  approved link: same data, no category, same flags and referrer. Only
+  the routing differs: unapproved, a plain open went to Chrome; approved,
+  to the probe. With `-p` a path the probe does not claim was refused.
+  Asked first, as 494 asks, the device named Chrome for the unapproved
+  link and the probe for the approved one; without the DEFAULT category
+  it named neither, so an approved link was refused under an app limit.
+
 - **Approved web links on an iOS simulator, under `--apps`** (written down
   2026-12-09). Android resolves an app link before it opens, approved or
   not (CHALLENGES 434, 494). An iOS simulator resolves custom schemes
