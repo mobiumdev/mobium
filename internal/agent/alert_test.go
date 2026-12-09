@@ -395,3 +395,18 @@ func TestAWearDialogIsAnsweredByItsMarkedButtons(t *testing.T) {
 		}
 	}
 }
+
+// The alert endpoint finds none and the screen cannot be read: that is a
+// failure, not "no dialog is on screen" (CHALLENGES 495).
+func TestAlertDoesNotReadAFailedSnapshotAsCalm(t *testing.T) {
+	d := &alertDriver{}
+	d.err = mobiumerr.New(mobiumerr.DeviceServer, "stale element reference: Application 'x' is not running")
+	res, err := alertOn(t, d, map[string]interface{}{})
+	if err == nil {
+		t.Fatalf("a failed read was reported as %q", textOf(res))
+	}
+	d.err = nil
+	if _, err := alertOn(t, d, map[string]interface{}{}); err != nil {
+		t.Fatalf("a readable calm screen failed: %v", err)
+	}
+}

@@ -620,6 +620,14 @@ func (c *w3cClient) clearElement(ctx context.Context, elementID string) error {
 
 // staleSession reports whether an error means the server has forgotten our
 // session, as opposed to the command itself failing.
+// staleApp is a page source refused because the app it holds has gone:
+// "stale element reference ... Application 'x' is not running", read once
+// after the app is restarted by anything but WebDriverAgent.
+func staleApp(err error) bool {
+	e, ok := mobiumerr.As(err)
+	return ok && e.Details["w3c"] == "stale element reference"
+}
+
 func staleSession(err error) bool {
 	if err == nil {
 		return false
