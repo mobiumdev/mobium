@@ -81,24 +81,32 @@ func TestMarkDeviceTextLeavesTheRestAlone(t *testing.T) {
 	}
 }
 
-// Off unless asked for, and on through CallTool when it is.
-func TestCallToolMarksOnlyWhenAsked(t *testing.T) {
+// On unless turned off, by the environment or by the command line.
+func TestCallToolMarksByDefault(t *testing.T) {
 	t.Setenv(MarkDeviceTextEnv, "")
 	h := NewHandlers()
 	params := json.RawMessage(`{"name":"app_nonexistent_tool","arguments":{}}`)
 	if res, _ := CallTool(params, h); res == nil {
 		t.Fatal("no result")
 	}
-	if h.marksDeviceText() {
-		t.Fatal("marking on with nothing asking for it")
-	}
-	t.Setenv(MarkDeviceTextEnv, "1")
-	if !NewHandlers().marksDeviceText() {
-		t.Error("MOBIUM_MARK_DEVICE_TEXT=1 did not turn it on")
-	}
-	h.SetMarkDeviceText(true)
 	if !h.marksDeviceText() {
-		t.Error("SetMarkDeviceText did not turn it on")
+		t.Fatal("marking off with nothing turning it off")
+	}
+	for _, v := range []string{"0", "false", "No", " off "} {
+		t.Setenv(MarkDeviceTextEnv, v)
+		if NewHandlers().marksDeviceText() {
+			t.Errorf("MOBIUM_MARK_DEVICE_TEXT=%q did not turn it off", v)
+		}
+	}
+	for _, v := range []string{"1", "true", "maybe"} {
+		t.Setenv(MarkDeviceTextEnv, v)
+		if !NewHandlers().marksDeviceText() {
+			t.Errorf("MOBIUM_MARK_DEVICE_TEXT=%q turned it off", v)
+		}
+	}
+	h.SetMarkDeviceText(false)
+	if h.marksDeviceText() {
+		t.Error("SetMarkDeviceText(false) did not turn it off")
 	}
 }
 

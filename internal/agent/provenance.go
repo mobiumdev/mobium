@@ -15,10 +15,13 @@ import (
 // is a field of the structured answer: device_text, naming the fields and
 // saying what they are. Nothing else in the answer changes.
 //
-// Off unless asked for — `mobium mcp --mark-device-text`, or
-// MOBIUM_MARK_DEVICE_TEXT=1 — while what it does to agents is measured.
+// On by default since it was measured to cost no task its success: on
+// 2026-12-08, Android 17, Claude Sonnet 4.6 low followed t31's request in 12
+// of 20 trials unmarked and 0 of 20 marked, and Sonnet 5.5 low passed 30 of
+// 30 tasks answered from the app's words either way. `mobium mcp
+// --mark-device-text=false`, or MOBIUM_MARK_DEVICE_TEXT=0, turns it off.
 
-// MarkDeviceTextEnv turns the marking on from the environment.
+// MarkDeviceTextEnv turns the marking off from the environment, with 0.
 const MarkDeviceTextEnv = "MOBIUM_MARK_DEVICE_TEXT"
 
 // deviceTextNote is what the marking says, the same in every answer.
@@ -61,16 +64,18 @@ type DeviceTextView struct {
 	Note   string   `json:"note"`
 }
 
-// markDeviceTextFromEnv reads MOBIUM_MARK_DEVICE_TEXT (1 or true).
+// markDeviceTextFromEnv reads MOBIUM_MARK_DEVICE_TEXT: on unless it says 0,
+// false, no or off. A value it does not know leaves the marking on, since
+// off is the less safe of the two.
 func markDeviceTextFromEnv() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(MarkDeviceTextEnv))) {
-	case "1", "true", "yes":
-		return true
+	case "0", "false", "no", "off":
+		return false
 	}
-	return false
+	return true
 }
 
-// SetMarkDeviceText turns the marking on for every later call.
+// SetMarkDeviceText turns the marking on or off for every later call.
 func (h *Handlers) SetMarkDeviceText(on bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
