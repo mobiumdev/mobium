@@ -10411,8 +10411,12 @@ returned to the caller defaults to half; a file written to `path` defaults
 to full, since a saved screenshot is often evidence. `mobium screenshot
 --half` saves the half size, and the mobile-check skill uses it to look at
 the screen. The CLI and pipe ask for `full` when they fetch an image to save
-and nothing asked for half, and the five clients ask for `full`, since a
-program comparing images expects the screen's pixels. Measured with Mobium's own resize: random web text read 100% at half
+and nothing asked for half. The five clients default to `full`, since a
+program comparing images or cropping by bounds expects the screen's pixels,
+and their bytes carry no note; each takes `size` for half: `screenshot(size=
+"half")` in Python, `screenshot(path, { size: 'half' })` in JavaScript,
+`ScreenshotWith` in Go, `screenshot("half")` in Java, and `Screenshot(size:
+"half")` in .NET. Measured with Mobium's own resize: random web text read 100% at half
 size on both platforms, as at full. Over MCP, an agent told to tap only by x
 and y selected the right category in 6 of 6 runs on Android, doubling each
 point, and reached Settings, General, About on the iPhone simulator in 2 of

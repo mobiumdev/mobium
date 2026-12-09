@@ -817,13 +817,18 @@ export class Device {
     await this.#text('app_long_press', args)
   }
 
-  /** Capture the screen as PNG, optionally also writing it to a path. */
-  async screenshot(path) {
+  /**
+   * Capture the screen as PNG, optionally also writing it to a path.
+   * `{ size: 'half' }` is half the width and height: a model reads it as
+   * well, for a quarter of the image tokens. A point read off it is half the
+   * device pixels `tap` takes.
+   */
+  async screenshot(path, { size = 'full' } = {}) {
     if (path) {
-      await this.#text('app_screenshot', { path })
+      await this.#text('app_screenshot', { path: String(path), size })
       return readFileSync(path)
     }
-    const result = await this.conn.callTool('app_screenshot', { size: 'full' })
+    const result = await this.conn.callTool('app_screenshot', { size })
     for (const block of result.content || []) {
       if (block.type === 'image') return Buffer.from(block.data, 'base64')
     }

@@ -161,10 +161,27 @@ namespace Mobium
         /// </summary>
         public string Current() => Json.Str(Data("app_current", null), "app");
 
-        /// <summary>Captures the screen as PNG.</summary>
-        public byte[] Screenshot()
+        /// <summary>
+        /// Captures the screen as PNG, and writes it to <paramref name="path"/> when one is given.
+        /// <paramref name="size"/> is "full", or "half": half the width and height, which a model
+        /// reads as well for a quarter of the image tokens. A point read off a half-size image is
+        /// half the device pixels <see cref="Tap(int, int)"/> takes.
+        /// </summary>
+        public byte[] Screenshot(string? path = null, string size = "full")
         {
-            var result = _conn.Call("app_screenshot", Args("size", "full"));
+            if (path != null)
+            {
+                Act("app_screenshot", Args("path", path, "size", size));
+                try
+                {
+                    return File.ReadAllBytes(path);
+                }
+                catch (IOException e)
+                {
+                    throw new MobiumException("could not read back " + path, e);
+                }
+            }
+            var result = _conn.Call("app_screenshot", Args("size", size));
             result.TryGetValue("content", out var content);
             foreach (var block in Json.AsArray(content))
             {
@@ -180,20 +197,6 @@ namespace Mobium
                 }
             }
             throw new MobiumException("mobium returned no image");
-        }
-
-        /// <summary>Captures the screen as PNG and writes it to a file.</summary>
-        public byte[] Screenshot(string path)
-        {
-            Act("app_screenshot", Args("path", path));
-            try
-            {
-                return File.ReadAllBytes(path);
-            }
-            catch (IOException e)
-            {
-                throw new MobiumException("could not read back " + path, e);
-            }
         }
 
         // -- waiting and scrolling ------------------------------------------

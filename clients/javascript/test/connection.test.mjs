@@ -370,6 +370,12 @@ const within = (p, ms) => Promise.race([settle(p), new Promise((r) => setTimeout
   check((await d.notifications())[0].package === '{}', 'notifications() sent an app unasked')
   check((await d.notifications({ app: 'com.example' }))[0].package === '{"app":"com.example"}',
     'notifications({ app }) did not send the app')
+  const shot = join(dir, 's.png')
+  const shotSent = async (...a) => Buffer.from(await d.screenshot(...a)).toString()
+  check(await shotSent() === '{"size":"full"}', 'screenshot() did not ask for the screen\'s pixels')
+  check(await shotSent(undefined, { size: 'half' }) === '{"size":"half"}', "screenshot(undefined, { size: 'half' }) did not ask for half")
+  check(await shotSent(shot) === `{"path":${JSON.stringify(shot)},"size":"full"}`, 'screenshot(path) did not save the whole size')
+  check(await shotSent(shot, { size: 'half' }) === `{"path":${JSON.stringify(shot)},"size":"half"}`, "screenshot(path, { size: 'half' }) sent otherwise")
   await d.close()
 }
 

@@ -314,6 +314,11 @@ check(sent(d.install("/tmp/a.apk", grant=False)) == {"path": "/tmp/a.apk", "gran
 check(sent(d.notifications()[0]["package"]) == {}, "notifications() sent an app unasked")
 check(sent(d.notifications(app="com.example")[0]["package"]) == {"app": "com.example"},
       "notifications(app=) did not send the app")
+shot = os.path.join(tempfile.mkdtemp(), "s.png")
+check(sent(d.screenshot()) == {"size": "full"}, "screenshot() did not ask for the screen's pixels")
+check(sent(d.screenshot(size="half")) == {"size": "half"}, "screenshot(size='half') did not ask for half")
+check(sent(d.screenshot(shot)) == {"path": shot, "size": "full"}, "screenshot(path) did not save the whole size")
+check(sent(d.screenshot(shot, size="half")) == {"path": shot, "size": "half"}, "screenshot(path, size='half') sent otherwise")
 d.close()
 
 os.remove(FAKE)

@@ -793,6 +793,14 @@ namespace Mobium.Tests
             Yes("a false screenshots is sent as false", sent["screenshots"] is bool s && !s);
             Yes("a true maps is sent as true", sent["maps"] is bool m && m);
 
+            var shot = Path.Combine(Directory.CreateTempSubdirectory("mobium-shot").FullName, "s.png");
+            var quoted = System.Text.Json.JsonSerializer.Serialize(shot);
+            string ShotSent(byte[] b) => System.Text.Encoding.UTF8.GetString(b);
+            Eq("Screenshot() asks for the screen's pixels", "{\"size\":\"full\"}", ShotSent(d.Screenshot()));
+            Eq("Screenshot(size: \"half\") asks for half", "{\"size\":\"half\"}", ShotSent(d.Screenshot(size: "half")));
+            Eq("Screenshot(path) saves the whole size", "{\"path\":" + quoted + ",\"size\":\"full\"}", ShotSent(d.Screenshot(shot)));
+            Eq("Screenshot(path, \"half\") saves half", "{\"path\":" + quoted + ",\"size\":\"half\"}", ShotSent(d.Screenshot(shot, "half")));
+
             sent = Json.AsObject(d.TraceStart(null, true, false)["echo"]);
             Eq("a null name leaves the trace untitled", "action,maps,screenshots", Keys(sent));
             Yes("a false maps is sent as false", sent["maps"] is bool m2 && !m2);

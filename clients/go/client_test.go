@@ -226,10 +226,8 @@ func fakeTool(name string, args map[string]any, scenario string) map[string]any 
 	case "app_text":
 		return text("Sign in\nForgot password", map[string]any{"text": "Sign in"})
 	case "app_screenshot":
+		logArgs(name, args)
 		if _, ok := args["path"]; !ok {
-			if args["size"] != "full" {
-				return map[string]any{"isError": true, "content": []map[string]any{{"type": "text", "text": "the client asked for a half-size screenshot"}}}
-			}
 			// "iVBORw0KGgo=" is the start of a PNG, which is all the client
 			// needs to prove it decoded the base64 rather than the JSON.
 			return map[string]any{"content": []map[string]any{
@@ -545,6 +543,29 @@ func TestScreenshotDecodesTheImage(t *testing.T) {
 	}
 	if len(png) < 4 || png[0] != 0x89 || string(png[1:4]) != "PNG" {
 		t.Errorf("got %v, which is not the start of a PNG", png)
+	}
+}
+
+// A program gets the screen's pixels unless it asks for half (CHALLENGES 492).
+func TestScreenshotSizeIsFullUnlessAskedForHalf(t *testing.T) {
+	dev, sent := sentArgs(t, "")
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "s.png")
+	_, _ = dev.Screenshot(ctx, "")
+	_, _ = dev.Screenshot(ctx, path)
+	_, _ = dev.ScreenshotWith(ctx, ScreenshotOptions{Size: "half"})
+	_, _ = dev.ScreenshotWith(ctx, ScreenshotOptions{Path: path, Size: "half"})
+	calls := sent()
+	if len(calls) != 4 {
+		t.Fatalf("calls %v", calls)
+	}
+	for i, want := range []string{"full", "full", "half", "half"} {
+		if calls[i]["size"] != want {
+			t.Errorf("call %d sent %v, want size %s", i+1, calls[i], want)
+		}
+	}
+	if calls[1]["path"] != path || calls[3]["path"] != path {
+		t.Errorf("paths %v", calls)
 	}
 }
 

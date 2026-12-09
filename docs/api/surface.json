@@ -654,7 +654,7 @@
       "cli": "screenshot",
       "clients": {
         "dotnet": "Screenshot",
-        "go": "Screenshot",
+        "go": "ScreenshotWith",
         "java": "screenshot",
         "javascript": "screenshot",
         "python": "screenshot"

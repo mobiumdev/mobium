@@ -60,6 +60,18 @@ async function handle(msg) {
     send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: args.action || 'status' }], structuredContent: view } })
     return
   }
+  if (name === 'app_screenshot') {
+    // The image is the arguments sent, so a test reads back the size it
+    // asked for; with a path, the file holds them too.
+    const sent = JSON.stringify(Object.fromEntries(Object.entries(args).sort()))
+    if (args.path) {
+      writeFileSync(args.path, sent)
+      send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'saved' }] } })
+    } else {
+      send({ jsonrpc: '2.0', id, result: { content: [{ type: 'image', data: Buffer.from(sent).toString('base64'), mimeType: 'image/png' }] } })
+    }
+    return
+  }
   if (['app_install', 'app_notifications', 'app_launch'].includes(name)) {
     // The arguments sent, where the method reads its answer: the path, the
     // one notification's package, and the launch state.

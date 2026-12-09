@@ -250,7 +250,7 @@ export class Device {
   source(): Promise<Data>
   current(): Promise<string>
   /** The PNG's bytes (a Node Buffer, which is a Uint8Array). With a path, also written there. */
-  screenshot(path?: string): Promise<Uint8Array>
+  screenshot(path?: string, options?: { size?: 'full' | 'half' }): Promise<Uint8Array>
   addDialogRule(when: string, press: string): Promise<void>
   dialogRules(): Promise<Data[]>
   clearDialogRules(): Promise<void>
