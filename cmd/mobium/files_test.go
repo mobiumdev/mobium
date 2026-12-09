@@ -72,8 +72,8 @@ func TestFilesTravelAsContent(t *testing.T) {
 	shot := filepath.Join(dir, "out", "s.png")
 	args = map[string]interface{}{"path": shot}
 	finish, _ = sendFilesAsContent("app_screenshot", args)
-	if args["path"] != nil {
-		t.Error("the screenshot's path went to the daemon")
+	if args["path"] != nil || args["size"] != "full" {
+		t.Errorf("the screenshot to save went to the daemon as %v, want no path and the whole size (CHALLENGES 492)", args)
 	}
 	res := &agent.ToolsCallResult{Content: []agent.Content{{Type: "image", Data: base64.StdEncoding.EncodeToString([]byte("png")), MimeType: "image/png"}}}
 	if r, err := finish(res); err != nil || !strings.Contains(r.Content[0].Text, shot) {
@@ -81,6 +81,18 @@ func TestFilesTravelAsContent(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(shot); string(b) != "png" {
 		t.Errorf("the screenshot was saved as %q", b)
+	}
+
+	// A half-size screenshot stays half, and its note survives the save.
+	args = map[string]interface{}{"path": shot, "size": "half"}
+	finish, _ = sendFilesAsContent("app_screenshot", args)
+	if args["size"] != "half" {
+		t.Errorf("--half went to the daemon as %v", args)
+	}
+	res = &agent.ToolsCallResult{Content: []agent.Content{{Type: "image", Data: base64.StdEncoding.EncodeToString([]byte("png")), MimeType: "image/png"},
+		{Type: "text", Text: "half size: this image is 3x2 of the screen's 5x3 pixels."}}}
+	if r, err := finish(res); err != nil || !strings.Contains(r.Content[0].Text, "half size: this image is 3x2") {
+		t.Errorf("a half-size save lost its note: %v, %v", r, err)
 	}
 
 	// A recording comes back as data on stop, saved where the caller said;
@@ -130,8 +142,8 @@ func TestBatchStepsFilesAreEachReadied(t *testing.T) {
 	if route["gpx"] != nil || route["gpx_data"] != "<gpx/>" {
 		t.Errorf("step 1 was not readied: %v", route)
 	}
-	if saved["path"] != nil {
-		t.Errorf("step 2's path went to the daemon: %v", saved)
+	if saved["path"] != nil || saved["size"] != "full" {
+		t.Errorf("step 2 went to the daemon as %v, want no path and the whole size", saved)
 	}
 
 	png := func(s string) agent.Content {

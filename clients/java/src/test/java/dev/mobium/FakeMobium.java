@@ -126,6 +126,21 @@ final class FakeMobium {
             out.println("progress: this line is not JSON");
             out.println("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/message\",\"params\":{\"text\":\"\\uzzzz\"}}");
             reply(out, ((Long) id) + 1000, Map.of("wrong", true));
+            if (name.equals("app_screenshot")) {
+                // The image is the arguments sent, so a test reads back the
+                // size it asked for; with a path, the file holds them too.
+                Map<String, Object> shotArgs = new java.util.TreeMap<>(Json.asObject(arguments));
+                byte[] sent = Json.write(shotArgs).getBytes(StandardCharsets.UTF_8);
+                Object path = shotArgs.get("path");
+                if (path != null) {
+                    Files.write(Path.of(path.toString()), sent);
+                    reply(out, id, Map.of("content", List.of(Map.of("type", "text", "text", "saved"))));
+                } else {
+                    reply(out, id, Map.of("content", List.of(Map.of("type", "image", "mimeType", "image/png",
+                            "data", java.util.Base64.getEncoder().encodeToString(sent)))));
+                }
+                continue;
+            }
             Map<String, Object> structured = new LinkedHashMap<>();
             structured.put("tool", name);
             structured.put("echo", arguments);

@@ -423,20 +423,38 @@ func (d *Device) Current(ctx context.Context) (string, error) {
 	return out.App, nil
 }
 
-// Screenshot captures the screen as PNG. With a path it also writes the file;
-// without one the bytes come back over the wire.
+// Screenshot captures the screen as PNG, at the screen's size. With a path it
+// also writes the file; without one the bytes come back over the wire.
 func (d *Device) Screenshot(ctx context.Context, path string) ([]byte, error) {
-	if path == "" {
-		res, err := d.conn.call(ctx, "app_screenshot", nil)
+	return d.ScreenshotWith(ctx, ScreenshotOptions{Path: path})
+}
+
+// ScreenshotOptions are a screenshot's file and size. Size is "full", the
+// default, or "half": half the width and height, which a model reads as
+// well for a quarter of the image tokens. A point read off a half-size
+// image is half the device pixels TapPoint takes.
+type ScreenshotOptions struct {
+	Path string
+	Size string
+}
+
+// ScreenshotWith captures the screen as PNG with options.
+func (d *Device) ScreenshotWith(ctx context.Context, o ScreenshotOptions) ([]byte, error) {
+	size := o.Size
+	if size == "" {
+		size = "full"
+	}
+	if o.Path == "" {
+		res, err := d.conn.call(ctx, "app_screenshot", map[string]any{"size": size})
 		if err != nil {
 			return nil, err
 		}
 		return res.image()
 	}
-	if _, err := d.conn.call(ctx, "app_screenshot", map[string]any{"path": path}); err != nil {
+	if _, err := d.conn.call(ctx, "app_screenshot", map[string]any{"path": o.Path, "size": size}); err != nil {
 		return nil, err
 	}
-	return os.ReadFile(path)
+	return os.ReadFile(o.Path)
 }
 
 // -- waiting and scrolling -------------------------------------------------

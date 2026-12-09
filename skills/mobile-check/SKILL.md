@@ -308,7 +308,11 @@ passed to `type`.
 - `mobium keyboard` — is it up, and which field has focus. `--text` types at
   the cursor of a field nothing names, `--key enter` presses a key, `--hide`
   hides it
-- `mobium screenshot -o shot.png` — capture the screen
+- `mobium screenshot --half -o look.png` — capture the screen to look at:
+  half the width and height, a quarter of the image tokens, read as well as
+  the whole size. A point read off it is half the device pixels `tap` takes:
+  double it, as the note printed with the file says
+- `mobium screenshot -o shot.png` — the whole size, for evidence or a report
 
 ### Several steps in one call
 
@@ -611,5 +615,5 @@ action that should change the screen, confirm it:
 
 ```sh
 mobium tap @e5 && mobium map        # did the screen change as expected?
-mobium screenshot -o after.png      # look at it when the map is ambiguous
+mobium screenshot --half -o after.png   # look at it when the map is ambiguous
 ```

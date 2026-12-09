@@ -2104,6 +2104,14 @@
       ]
     },
     {
+      "tool": "app_screenshot",
+      "arg": "size",
+      "type": "string",
+      "setBy": [
+        "screenshot"
+      ]
+    },
+    {
       "tool": "app_scroll_to",
       "arg": "device",
       "type": "string",
@@ -3773,10 +3781,12 @@
         "app_screenshot"
       ],
       "flags": [
+        "--half",
         "--output"
       ],
       "sends": [
-        "path"
+        "path",
+        "size"
       ]
     },
     {

@@ -276,6 +276,7 @@ command mentions them.
 | `app_screenshot` | `device` | string | _global_ --device |
 | `app_screenshot` | `driver` | string | _global_ --driver |
 | `app_screenshot` | `path` | string | screenshot |
+| `app_screenshot` | `size` | string | screenshot |
 | `app_scroll_to` | `device` | string | _global_ --device |
 | `app_scroll_to` | `direction` | string | scroll-to |
 | `app_scroll_to` | `driver` | string | _global_ --driver |
@@ -452,7 +453,7 @@ arguments and the two global flags.
 | `revoke` | app_revoke | — | app, permissions |
 | `rotate` | app_rotate | --degrees --radius --target | degrees, radius, target |
 | `screen` | app_screen | --inspect | inspect, profile |
-| `screenshot` | app_screenshot | --output | path |
+| `screenshot` | app_screenshot | --half --output | path, size |
 | `scroll-to` | app_scroll_to | --direction | direction, target |
 | `session` | app_session | --app --platform | action, app, platform |
 | `set` | app_set | — | target, value |

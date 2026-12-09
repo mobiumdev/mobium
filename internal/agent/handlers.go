@@ -1233,15 +1233,38 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 	}
 
 	path := stringArg(args, "path")
+	size := stringArg(args, "size")
+	switch size {
+	case "":
+		// Inline, the image goes to a model, which reads half as well as
+		// whole for a quarter of the tokens; a file keeps every pixel.
+		size = "half"
+		if path != "" {
+			size = "full"
+		}
+	case "half", "full":
+	default:
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "size is %q; it is half or full", size)
+	}
+	note := ""
+	if size == "half" {
+		half, w, ht, fw, fh, err := halfScreenshot(png)
+		if err != nil {
+			return nil, err
+		}
+		png, note = half, HalfScreenshotNote(w, ht, fw, fh)
+	}
+
 	if path == "" {
 		// No path: hand the image back inline, which is what an MCP client
 		// wants. The CLI always passes a path, so a 1.4MB screenshot is not
 		// base64'd through the socket for every terminal capture.
-		return &ToolsCallResult{Content: []Content{{
-			Type:     "image",
-			Data:     base64.StdEncoding.EncodeToString(png),
-			MimeType: "image/png",
-		}}}, nil
+		res := &ToolsCallResult{Content: []Content{{Type: "image", MimeType: "image/png",
+			Data: base64.StdEncoding.EncodeToString(png)}}}
+		if note != "" {
+			res.Content = append(res.Content, Content{Type: "text", Text: note})
+		}
+		return res, nil
 	}
 
 	if dir := filepath.Dir(path); dir != "." {
@@ -1256,7 +1279,7 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 	if err != nil {
 		abs = path
 	}
-	return Result(ScreenshotSavedMessage(abs, len(png)),
+	return Result(ScreenshotSavedMessage(abs, len(png), note),
 		ScreenshotView{Path: abs, Bytes: len(png)}), nil
 }
 

@@ -137,7 +137,10 @@ type ScreenshotView struct {
 // ScreenshotSavedMessage is what a screenshot says once it is on disk — the
 // daemon's when it saved it, and the CLI's or pipe's when the image came back
 // and they saved it where the caller asked.
-func ScreenshotSavedMessage(path string, n int) string {
+func ScreenshotSavedMessage(path string, n int, note string) string {
+	if note != "" {
+		return fmt.Sprintf("saved %s (%d bytes)\n%s", path, n, note)
+	}
 	return fmt.Sprintf("saved %s (%d bytes)", path, n)
 }
 

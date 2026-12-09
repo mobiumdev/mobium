@@ -399,14 +399,19 @@ class Device:
         found = data.get("element")
         return _element(found) if found else None
 
-    def screenshot(self, path: str | None = None) -> bytes:
-        """Capture the screen as PNG, optionally also writing it to path."""
+    def screenshot(self, path: str | None = None, size: str = "full") -> bytes:
+        """Capture the screen as PNG, optionally also writing it to path.
+
+        ``size="half"`` is half the width and height: a model reads it as well,
+        for a quarter of the image tokens. A point read off it is half the
+        device pixels ``tap`` takes.
+        """
         if path:
-            self._call("app_screenshot", {"path": path})
+            self._call("app_screenshot", {"path": path, "size": size})
             with open(path, "rb") as handle:
                 return handle.read()
 
-        result = self._conn.call_tool("app_screenshot", {})
+        result = self._conn.call_tool("app_screenshot", {"size": size})
         for block in result.get("content", []):
             if block.get("type") == "image":
                 return base64.b64decode(block["data"])

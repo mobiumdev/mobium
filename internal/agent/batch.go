@@ -99,6 +99,8 @@ func BatchResult(view BatchView, images []Content) *ToolsCallResult {
 			n++
 			if text == "" {
 				text = fmt.Sprintf("image %d below", n)
+			} else {
+				text = fmt.Sprintf("image %d below; %s", n, text)
 			}
 		}
 		// A step's text can be the device's own, lines and all — app_text's

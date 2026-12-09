@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-491 defects, 374 were found only by running against a real device. Forty
+492 defects, 374 were found only by running against a real device. Forty
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483 and 485 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10376,6 +10376,52 @@ Mobium starts and never by a call. Each step of a batch counts as a call.
 Past either, every call is refused as `not_permitted`. Measured over MCP on
 the Android 17 emulator: under `--max-calls 3` the fourth call was refused,
 and under `--max-duration 15s` a call 16 seconds in.
+
+### 492. Every screenshot sent an agent the whole screen
+
+**Found by:** the threat model's LLM10 row, which named screenshots as the
+largest answer an agent pays for.
+
+**What it broke:** an image costs about one token per 28x28 pixels. A full
+screenshot of the Android 17 emulator was about 3,350 tokens, of the iPhone
+17 Pro simulator about 3,960, and an agent that looked after every step paid
+that each time. The billed tokens matched the formula to within 2.
+
+**Measured first, 2026-12-08, Claude Opus 5.5:** each screen transcribed or
+located three times per width, graded against the device's own text and
+element bounds, never the model's word.
+
+- Native text on ten screens (Morpho Market, Settings, About on both
+  platforms): every item read at full size was read at every width down to
+  15%; 94% at 10%, 62% at 7%.
+- Web text: a Wikipedia article was read at 96% even at 10% width, which is
+  memory of a known article, not reading. Random words at 10 to 16 CSS px
+  were the honest test: 99.9% down to 30%, 97.6% at 20%.
+- Tap points on 63 targets, the 126px size buttons and the back arrow
+  among them, scaled back to device pixels: 98.6% inside the element at
+  every width to 20%, the same at full size; 60.6% at 7%.
+
+An agent driving the CLI paid the same: Claude Code's Read did not shrink a
+saved 1080x2400 screenshot, which cost 2,494 tokens more than its half.
+
+**Fixed:** `app_screenshot` takes `size`, `half` or `full`. Half is half the
+width and height, each pixel the average of a 2x2 block, with a note giving
+both sizes and that `app_tap`'s x and y are twice the image's. An image
+returned to the caller defaults to half; a file written to `path` defaults
+to full, since a saved screenshot is often evidence. `mobium screenshot
+--half` saves the half size, and the mobile-check skill uses it to look at
+the screen. The CLI and pipe ask for `full` when they fetch an image to save
+and nothing asked for half. The five clients default to `full`, since a
+program comparing images or cropping by bounds expects the screen's pixels,
+and their bytes carry no note; each takes `size` for half: `screenshot(size=
+"half")` in Python, `screenshot(path, { size: 'half' })` in JavaScript,
+`ScreenshotWith` in Go, `screenshot("half")` in Java, and `Screenshot(size:
+"half")` in .NET. Measured with Mobium's own resize: random web text read 100% at half
+size on both platforms, as at full. Over MCP, an agent told to tap only by x
+and y selected the right category in 6 of 6 runs on Android, doubling each
+point, and reached Settings, General, About on the iPhone simulator in 2 of
+2 runs checked by a screenshot taken outside Mobium. Halving adds about
+0.07s on Android and 0.12s on iOS.
 
 ## Findings that were not defects
 

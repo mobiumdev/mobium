@@ -371,8 +371,19 @@ public final class Mobium implements AutoCloseable {
      *
      * @return the PNG's bytes
      */
-    public byte[] screenshot() {
-        Map<String, Object> result = conn.call("app_screenshot", args());
+    public byte[] screenshot() { return screenshot("full"); }
+
+    /**
+     * Captures the screen as PNG at a size: {@code "full"}, or {@code "half"},
+     * half the width and height, which a model reads as well for a quarter of
+     * the image tokens. A point read off a half-size image is half the device
+     * pixels {@link #tap(int, int)} takes.
+     *
+     * @param size {@code "full"} or {@code "half"}
+     * @return the PNG's bytes
+     */
+    public byte[] screenshot(String size) {
+        Map<String, Object> result = conn.call("app_screenshot", args("size", size));
         for (Object block : Json.asArray(result.get("content"))) {
             Map<String, Object> c = Json.asObject(block);
             if ("image".equals(Json.str(c, "type"))) {
@@ -392,8 +403,17 @@ public final class Mobium implements AutoCloseable {
      * @param path where to write the PNG
      * @return the PNG's bytes
      */
-    public byte[] screenshot(Path path) {
-        act("app_screenshot", args("path", path.toString()));
+    public byte[] screenshot(Path path) { return screenshot(path, "full"); }
+
+    /**
+     * Captures the screen as PNG at a size and writes it to a file.
+     *
+     * @param path where to write the PNG
+     * @param size {@code "full"} or {@code "half"}, as {@link #screenshot(String)}
+     * @return the PNG's bytes
+     */
+    public byte[] screenshot(Path path, String size) {
+        act("app_screenshot", args("path", path.toString(), "size", size));
         try {
             return Files.readAllBytes(path);
         } catch (IOException e) {

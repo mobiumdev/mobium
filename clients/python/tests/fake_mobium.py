@@ -102,6 +102,17 @@ for line in sys.stdin:
         send({"jsonrpc": "2.0", "id": i, "result": {"content": [{"type": "text", "text": name}],
                                                     "structuredContent": view}})
         continue
+    if name == "app_screenshot":
+        # The image is the arguments sent, so a test reads back the size it
+        # asked for; with a path, the file holds them too.
+        sent = json.dumps(args, sort_keys=True).encode()
+        if args.get("path"):
+            open(args["path"], "wb").write(sent)
+            content = [{"type": "text", "text": "saved"}]
+        else:
+            content = [{"type": "image", "data": base64.b64encode(sent).decode(), "mimeType": "image/png"}]
+        send({"jsonrpc": "2.0", "id": i, "result": {"content": content}})
+        continue
     if name in ("app_install", "app_notifications", "app_launch"):
         # The arguments sent, where the method reads its answer: the path,
         # the one notification's package, and the launch state.

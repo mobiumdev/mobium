@@ -139,6 +139,25 @@ namespace Mobium.Tests
                     structured["path"] = sent;
                     structured["notifications"] = new JsonArray(new JsonObject { ["package"] = sent, ["key"] = "k" });
                 }
+                if (name == "app_screenshot")
+                {
+                    // The image is the arguments sent, so a test reads back the
+                    // size it asked for; with a path, the file holds them too.
+                    var given = args?.AsObject() ?? new JsonObject();
+                    var sorted = new JsonObject();
+                    foreach (var k in given.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).ToList())
+                        sorted[k] = given[k]?.DeepClone();
+                    var bytes = Encoding.UTF8.GetBytes(sorted.ToJsonString());
+                    var path = given["path"]?.GetValue<string>();
+                    if (path != null) File.WriteAllBytes(path, bytes);
+                    Reply(stdout, id, new JsonObject
+                    {
+                        ["content"] = path != null
+                            ? new JsonArray(new JsonObject { ["type"] = "text", ["text"] = "saved" })
+                            : new JsonArray(new JsonObject { ["type"] = "image", ["data"] = Convert.ToBase64String(bytes), ["mimeType"] = "image/png" }),
+                    });
+                    continue;
+                }
                 if (name == "app_download") Download(structured, args);
                 if (name == "app_map") MapDiff(structured, args, ref maps);
                 if (name == "app_trace") Trace(structured, args);

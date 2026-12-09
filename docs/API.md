@@ -88,7 +88,7 @@ been wrong twice.
 | 52 | `app_revoke` | `revoke` | `Revoke` | `revoke` | `revoke` | `revoke` |
 | 53 | `app_rotate` | `rotate` | `Rotate` | `rotate` | `rotate` | `rotate` |
 | 54 | `app_screen` | `screen` | `Screen` | `screen` | `screen` | `screen` |
-| 55 | `app_screenshot` | `screenshot` | `Screenshot` | `screenshot` | `screenshot` | `screenshot` |
+| 55 | `app_screenshot` | `screenshot` | `ScreenshotWith` | `screenshot` | `screenshot` | `screenshot` |
 | 56 | `app_scroll_to` | `scroll-to` | `ScrollTo` | `scroll_to` | `scrollTo` | `scrollTo` |
 | 57 | `app_session` | `session` | `Start` | `start` | `start` | `start` |
 | 58 | `app_set` | `set, unset` | `Set` | `set` | `set` | `set` |

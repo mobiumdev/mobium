@@ -594,6 +594,14 @@ public final class Tests {
                     d.traceStart(null, true, false).get("echo"));
             eq("traceStop sends the path", Map.of("action", "stop", "path", "/tmp/t.zip"),
                     d.traceStop("/tmp/t.zip").get("echo"));
+
+            java.util.function.Function<byte[], String> shotSent = b -> new String(b, java.nio.charset.StandardCharsets.UTF_8);
+            Path shot = Path.of(System.getProperty("java.io.tmpdir"), "mobium-shot-" + ProcessHandle.current().pid() + ".png");
+            String quoted = Json.write(shot.toString());
+            eq("screenshot() asks for the screen's pixels", "{\"size\":\"full\"}", shotSent.apply(d.screenshot()));
+            eq("screenshot(\"half\") asks for half", "{\"size\":\"half\"}", shotSent.apply(d.screenshot("half")));
+            eq("screenshot(path) saves the whole size", "{\"path\":" + quoted + ",\"size\":\"full\"}", shotSent.apply(d.screenshot(shot)));
+            eq("screenshot(path, \"half\") saves half", "{\"path\":" + quoted + ",\"size\":\"half\"}", shotSent.apply(d.screenshot(shot, "half")));
             yes("traceStop refuses a null path",
                     throwsA(InvalidArgumentException.class, () -> d.traceStop(null)) != null);
         }
