@@ -64,17 +64,18 @@ fi
 $M tap testid=product_mug >/dev/null
 $M tap testid=addToCart >/dev/null
 $M text | grep -q "Cart, 0 items" && fail "the mug was not added, so the reset tests nothing"
-if [ "$KIND" = android ]; then
-  $L open "mobiumshop://reset" >/dev/null || fail "the store's own link was refused"
-  for _ in 1 2 3 4 5; do
-    $M text | grep -q "Cart, 0 items" && break
-    sleep 1
-  done
-  $M text | grep -q "Cart, 0 items" || fail "mobiumshop://reset was allowed but the cart was not emptied"
-  row "own link" "mobiumshop://reset opened in the store; the cart emptied"
-else
-  refused open "mobiumshop://reset"
-  row "own link" "refused: iOS cannot say which app before it opens"
-  $M open "mobiumshop://reset" >/dev/null
+$L open "mobiumshop://reset" >/dev/null || fail "the store's own link was refused"
+for _ in 1 2 3 4 5; do
+  $M text | grep -q "Cart, 0 items" && break
+  sleep 1
+done
+$M text | grep -q "Cart, 0 items" || fail "mobiumshop://reset was allowed but the cart was not emptied"
+row "own link" "mobiumshop://reset opened in the store; the cart emptied"
+
+if [ "$KIND" = ios ]; then
+  # A scheme Maps declares resolves to Maps, and is refused by name.
+  refused open "maps://?q=coffee"
+  echo "$out" | grep -q "would open in com.apple.Maps" || fail "maps link: not refused as opening in Maps: $out"
+  row "other link" "maps:// refused: it would open in Maps"
 fi
 echo "--- passed"

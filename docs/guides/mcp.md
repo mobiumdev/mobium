@@ -344,8 +344,10 @@ answered. `app_install` is refused under a list, since an app file's package
 is not known until it is installed. `app_open_url` is allowed only for a
 link an allowed app would open: Android is asked which app handles the link
 before it opens, and a link it would hand to another app, to no app, or to a
-chooser is refused. iOS cannot say before the link opens, so under a list
-every link is refused there; open the app with `app_launch` instead. Device
+chooser is refused. On an iOS simulator, a custom scheme resolves to the
+one installed app that declares it. A web link, a scheme two apps declare,
+and every link on a real iPhone are not known before they open, so they are
+refused; open the app with `app_launch` instead. Device
 settings, Home and Back stay
 allowed; `--read-only` is the limit for those.
 
