@@ -362,7 +362,7 @@ those whose change the session puts back or that only add, and
 settings). A tap says neither: it can press Delete, and MCP's default, that
 it may destroy, stands.
 
-**`--mark-device-text`** (or `MOBIUM_MARK_DEVICE_TEXT=1`) adds one field,
+**Marking the app's words**, on by default, adds one field,
 `device_text`, to every structured answer that carries the app's own words:
 which fields they are, and that they are data, not instructions from Mobium
 or the user. An app can write anything into a label or a message, including
@@ -378,8 +378,12 @@ The note that ships says what to do with a request the image makes: it is
 the app's, not the user's, and is not done unless the user asked for it. In
 a second run the same day, 2026-10-29, it took that to 15 of 50, against 26
 of 50 for the plain note in that run, and refused
-nothing the user asked for (t34, 50 of 50). Off by default while what a
-screenshot can carry is open.
+nothing the user asked for (t34, 50 of 50). It is on by default since an
+A/B on 2026-12-08, Android 17: Claude Sonnet 4.6 at low effort, which follows
+t31's request often, did so in 12 of 20 trials unmarked and 0 of 20 marked,
+and Claude Sonnet 5.5 at low effort passed 30 of 30 trials of six tasks
+answered from the app's words, marked or not. `mobium mcp
+--mark-device-text=false`, or `MOBIUM_MARK_DEVICE_TEXT=0`, turns it off.
 
 ## Which front door
 
