@@ -39,7 +39,7 @@ func (f *fakeDriver) Snapshot(ctx context.Context) (*uitree.Tree, error) {
 	return f.screens[n], nil
 }
 
-func (f *fakeDriver) Screenshot(ctx context.Context) ([]byte, error) { return nil, nil }
+func (f *fakeDriver) Screenshot(ctx context.Context) ([]byte, error) { return testPNG(5, 3), nil }
 func (f *fakeDriver) Tap(ctx context.Context, x, y int) error {
 	f.tapped = append(f.tapped, fmt.Sprintf("%d,%d", x, y))
 	return nil

@@ -239,6 +239,7 @@ func sendFilesAsContent(tool string, args map[string]interface{}) (func(*agent.T
 			return same, nil
 		}
 		delete(args, "path")
+		args["full"] = true
 		return func(r *agent.ToolsCallResult) (*agent.ToolsCallResult, error) {
 			if r.IsError {
 				return r, nil

@@ -227,6 +227,9 @@ func fakeTool(name string, args map[string]any, scenario string) map[string]any 
 		return text("Sign in\nForgot password", map[string]any{"text": "Sign in"})
 	case "app_screenshot":
 		if _, ok := args["path"]; !ok {
+			if args["full"] != true {
+				return map[string]any{"isError": true, "content": []map[string]any{{"type": "text", "text": "the client asked for a half-size screenshot"}}}
+			}
 			// "iVBORw0KGgo=" is the start of a PNG, which is all the client
 			// needs to prove it decoded the base64 rather than the JSON.
 			return map[string]any{"content": []map[string]any{

@@ -115,6 +115,7 @@ var argExemptions = []ArgExemption{
 	{"app_trace", "return_data", "set by the CLI and pipe on stop when the daemon is on another machine, which then save the trace at the path given"},
 	{"app_record", "return_data", "set by the CLI and pipe on stop when the daemon is on another machine, which then save the video at the path given"},
 	{"app_source", "return_data", "set by the CLI and pipe when the daemon is on another machine, which then save the source at the path given; dropped from an agent's call over MCP"},
+	{"app_screenshot", "full", "the CLI always saves a file, at the whole size; full asks for the whole size inline, which only an agent reads"},
 	{"app_audio", "return_data", "set by the CLI and pipe on stop when the daemon is on another machine, which then save the WAV at the path given"},
 }
 

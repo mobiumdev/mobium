@@ -427,7 +427,7 @@ func (d *Device) Current(ctx context.Context) (string, error) {
 // without one the bytes come back over the wire.
 func (d *Device) Screenshot(ctx context.Context, path string) ([]byte, error) {
 	if path == "" {
-		res, err := d.conn.call(ctx, "app_screenshot", nil)
+		res, err := d.conn.call(ctx, "app_screenshot", map[string]any{"full": true})
 		if err != nil {
 			return nil, err
 		}

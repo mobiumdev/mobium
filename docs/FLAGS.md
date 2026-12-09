@@ -275,6 +275,7 @@ command mentions them.
 | `app_screen` | `profile` | string | screen |
 | `app_screenshot` | `device` | string | _global_ --device |
 | `app_screenshot` | `driver` | string | _global_ --driver |
+| `app_screenshot` | `full` | boolean | — |
 | `app_screenshot` | `path` | string | screenshot |
 | `app_scroll_to` | `device` | string | _global_ --device |
 | `app_scroll_to` | `direction` | string | scroll-to |

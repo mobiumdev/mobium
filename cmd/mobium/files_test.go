@@ -72,8 +72,8 @@ func TestFilesTravelAsContent(t *testing.T) {
 	shot := filepath.Join(dir, "out", "s.png")
 	args = map[string]interface{}{"path": shot}
 	finish, _ = sendFilesAsContent("app_screenshot", args)
-	if args["path"] != nil {
-		t.Error("the screenshot's path went to the daemon")
+	if args["path"] != nil || args["full"] != true {
+		t.Errorf("the screenshot to save went to the daemon as %v, want no path and the whole size (CHALLENGES 492)", args)
 	}
 	res := &agent.ToolsCallResult{Content: []agent.Content{{Type: "image", Data: base64.StdEncoding.EncodeToString([]byte("png")), MimeType: "image/png"}}}
 	if r, err := finish(res); err != nil || !strings.Contains(r.Content[0].Text, shot) {
@@ -130,8 +130,8 @@ func TestBatchStepsFilesAreEachReadied(t *testing.T) {
 	if route["gpx"] != nil || route["gpx_data"] != "<gpx/>" {
 		t.Errorf("step 1 was not readied: %v", route)
 	}
-	if saved["path"] != nil {
-		t.Errorf("step 2's path went to the daemon: %v", saved)
+	if saved["path"] != nil || saved["full"] != true {
+		t.Errorf("step 2 went to the daemon as %v, want no path and the whole size", saved)
 	}
 
 	png := func(s string) agent.Content {

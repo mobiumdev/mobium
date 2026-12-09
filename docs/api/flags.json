@@ -2097,6 +2097,11 @@
     },
     {
       "tool": "app_screenshot",
+      "arg": "full",
+      "type": "boolean"
+    },
+    {
+      "tool": "app_screenshot",
       "arg": "path",
       "type": "string",
       "setBy": [

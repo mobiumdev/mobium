@@ -232,15 +232,21 @@ func GetToolSchemas() []Tool {
 		},
 		{
 			Name: "app_screenshot",
-			Description: "Capture the device screen as a PNG. Returns the image to the caller, " +
-				"and also writes it to disk when path is given. On a real phone its notifications " +
-				"and system UI are painted black: they are its owner's.",
+			Description: "Capture the device screen as a PNG. Returns the image at half size, " +
+				"a quarter of the tokens, unless full is true; with path, writes the whole size " +
+				"to disk instead. A point read off a half-size image is doubled for app_tap. " +
+				"On a real phone its notifications and system UI are painted black: they are its owner's.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
 					"path": map[string]interface{}{
 						"type":        "string",
-						"description": "Optional file path to save the PNG to.",
+						"description": "Optional file path to save the PNG to, at the whole size.",
+					},
+					"full": map[string]interface{}{
+						"type":        "boolean",
+						"description": "Return the image at the screen's whole size, four times the tokens.",
+						"default":     false,
 					},
 				}),
 				"additionalProperties": false,

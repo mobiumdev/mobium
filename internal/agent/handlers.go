@@ -1237,11 +1237,17 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 		// No path: hand the image back inline, which is what an MCP client
 		// wants. The CLI always passes a path, so a 1.4MB screenshot is not
 		// base64'd through the socket for every terminal capture.
-		return &ToolsCallResult{Content: []Content{{
-			Type:     "image",
-			Data:     base64.StdEncoding.EncodeToString(png),
-			MimeType: "image/png",
-		}}}, nil
+		img := Content{Type: "image", MimeType: "image/png"}
+		if boolArg(args, "full") {
+			img.Data = base64.StdEncoding.EncodeToString(png)
+			return &ToolsCallResult{Content: []Content{img}}, nil
+		}
+		half, w, ht, fw, fh, err := halfScreenshot(png)
+		if err != nil {
+			return nil, err
+		}
+		img.Data = base64.StdEncoding.EncodeToString(half)
+		return &ToolsCallResult{Content: []Content{img, {Type: "text", Text: HalfScreenshotNote(w, ht, fw, fh)}}}, nil
 	}
 
 	if dir := filepath.Dir(path); dir != "." {
