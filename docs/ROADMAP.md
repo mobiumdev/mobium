@@ -617,6 +617,21 @@ this is what is not.
 
 ## Under consideration
 
+- **Send a link to a named app, under `--apps`** (measured 2026-12-09).
+  Today a link opens only when Mobium can tell in advance which app takes
+  it. Sending it to an allowed app needs no such guess. On a real iPhone,
+  `devicectl device process launch --payload-url <url> <bundle>` handed
+  the link to that app, cold and running: `mobiumshop://`, `https://`,
+  `maps://` and `tel:` all reached Morpho Market's `onOpenURL`, both query
+  parameters intact, and no other app came forward. `devicectl` reports
+  success whether or not the app acts on the link, so the screen must
+  confirm it. On Android, `am start -p <package>` opened a link the app
+  declares and refused the rest ("unable to resolve Intent"), leaving the
+  app in front. `app_open_url` already takes `app`: under an app limit it
+  would send there, on a phone and on Android. A simulator has no such
+  route, so 493 stays its answer. Not measured: a universal link the app
+  handles through `onContinueUserActivity`, and an app not installed.
+
 - **Approved web links on an iOS simulator, under `--apps`** (written down
   2026-12-09). Android resolves an app link before it opens, approved or
   not (CHALLENGES 434, 494). An iOS simulator resolves custom schemes
