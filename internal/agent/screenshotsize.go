@@ -58,6 +58,6 @@ func halfScreenshot(full []byte) (half []byte, w, h, fullW, fullH int, err error
 // the image is half the device pixels app_tap takes.
 func HalfScreenshotNote(w, h, fullW, fullH int) string {
 	return fmt.Sprintf("half size: this image is %dx%d of the screen's %dx%d pixels. "+
-		"x and y for app_tap and the other gestures are screen pixels, twice this image's; "+
-		"full: true sends the whole size", w, h, fullW, fullH)
+		"A tap's or another gesture's x and y are screen pixels, twice this image's. "+
+		"The whole size is size full, or a CLI screenshot without --half", w, h, fullW, fullH)
 }

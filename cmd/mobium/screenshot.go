@@ -14,7 +14,10 @@ func newScreenshotCmd() *cobra.Command {
 		Example: `  mobium screenshot
   # saves ./screenshot-20260911-231500.png
 
-  mobium screenshot -o login.png`,
+  mobium screenshot -o login.png
+
+  mobium screenshot --half -o look.png
+  # half the width and height, for a model to read: a quarter of the tokens`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out, _ := cmd.Flags().GetString("output")
@@ -26,9 +29,14 @@ func newScreenshotCmd() *cobra.Command {
 			// Always pass a path from the CLI: the tool then writes the file
 			// and returns a line of text, instead of base64-ing a megabyte
 			// of PNG back through the socket for the terminal to discard.
-			return runTool("app_screenshot", map[string]interface{}{"path": out})
+			call := map[string]interface{}{"path": out}
+			if half, _ := cmd.Flags().GetBool("half"); half {
+				call["size"] = "half"
+			}
+			return runTool("app_screenshot", call)
 		},
 	}
 	cmd.Flags().StringP("output", "o", "", "Where to write the PNG (default: ./screenshot-<timestamp>.png)")
+	cmd.Flags().Bool("half", false, "Save half the width and height: a model reads it as well, for a quarter of the tokens. Double a point read off it before tapping")
 	return cmd
 }

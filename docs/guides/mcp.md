@@ -234,8 +234,9 @@ Every answer has two halves: `content`, text for the model to read, and
 back as an image the model can look at, at half the screen's width and
 height: a quarter of the image tokens, about 930 instead of 3,600 on a
 1080x2400 screen. A note beside it gives both sizes, since a point read off
-the image is doubled for `app_tap`. `full: true` sends the whole size, and a
-screenshot saved with `path` is always the whole size:
+the image is doubled for `app_tap`. `size: "full"` sends the whole size. A
+screenshot saved with `path` is the whole size unless `size` is `"half"`;
+`mobium screenshot --half` asks for that from the command line:
 
 ```
 >>> {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "app_screenshot", "arguments": {}}}
@@ -246,7 +247,7 @@ screenshot saved with `path` is always the whole size:
     "content": [
       {
         "type": "image",
-        "data": "iVBORw0KGgoAAAANSUhEUgAA… (77360 base64 characters)",
+        "data": "iVBORw0KGgoAAAANSUhEUgAA… (76620 base64 characters)",
         "mimeType": "image/png"
       },
       {
@@ -255,7 +256,7 @@ screenshot saved with `path` is always the whole size:
       },
       {
         "type": "text",
-        "text": "half size: this image is 540x1200 of the screen's 1080x2400 pixels. x and y for app_tap and the other gestures are screen pixels, twice this image's; full: true sends the whole size"
+        "text": "half size: this image is 540x1200 of the screen's 1080x2400 pixels. A tap's or another gesture's x and y are screen pixels, twice this image's. The whole size is size full, or a CLI screenshot without --half"
       }
     ]
   }

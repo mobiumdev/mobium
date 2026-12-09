@@ -10401,13 +10401,18 @@ element bounds, never the model's word.
   among them, scaled back to device pixels: 98.6% inside the element at
   every width to 20%, the same at full size; 60.6% at 7%.
 
-**Fixed:** `app_screenshot` with no `path` returns half the width and height,
-each pixel the average of a 2x2 block, with a note giving both sizes and
-that `app_tap`'s x and y are twice the image's. `full: true` sends the whole
-size. A saved file stays the whole size, so the CLI is unchanged; the CLI
-and pipe ask for `full` when they fetch an image to save, and the five
-clients ask for it, since a program comparing images expects the screen's
-pixels. Measured with Mobium's own resize: random web text read 100% at half
+An agent driving the CLI paid the same: Claude Code's Read did not shrink a
+saved 1080x2400 screenshot, which cost 2,494 tokens more than its half.
+
+**Fixed:** `app_screenshot` takes `size`, `half` or `full`. Half is half the
+width and height, each pixel the average of a 2x2 block, with a note giving
+both sizes and that `app_tap`'s x and y are twice the image's. An image
+returned to the caller defaults to half; a file written to `path` defaults
+to full, since a saved screenshot is often evidence. `mobium screenshot
+--half` saves the half size, and the mobile-check skill uses it to look at
+the screen. The CLI and pipe ask for `full` when they fetch an image to save
+and nothing asked for half, and the five clients ask for `full`, since a
+program comparing images expects the screen's pixels. Measured with Mobium's own resize: random web text read 100% at half
 size on both platforms, as at full. Over MCP, an agent told to tap only by x
 and y selected the right category in 6 of 6 runs on Android, doubling each
 point, and reached Settings, General, About on the iPhone simulator in 2 of

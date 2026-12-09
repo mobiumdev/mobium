@@ -6,8 +6,12 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
 // testPNG is a w x h PNG whose pixel (x, y) has red 40*x and green 40*y.
@@ -71,11 +75,40 @@ func TestAnAgentGetsAHalfSizeScreenshotUnlessItAsksForFull(t *testing.T) {
 	if w, ht, text := size(res); w != 3 || ht != 2 || !strings.Contains(text, "3x2 of the screen's 5x3") || !strings.Contains(text, "twice") {
 		t.Errorf("default: %dx%d, %q", w, ht, text)
 	}
-	res, err = h.Call("app_screenshot", map[string]interface{}{"full": true})
+	res, err = h.Call("app_screenshot", map[string]interface{}{"size": "full"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if w, ht, text := size(res); w != 5 || ht != 3 || text != "" {
 		t.Errorf("full: %dx%d, %q", w, ht, text)
+	}
+	if _, err := h.Call("app_screenshot", map[string]interface{}{"size": "quarter"}); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+		t.Errorf("size quarter: %v", err)
+	}
+}
+
+func TestASavedScreenshotIsWholeUnlessAskedForHalf(t *testing.T) {
+	h, _ := withBox(t)
+	dir := t.TempDir()
+	for _, c := range []struct {
+		size     string
+		w, ht    int
+		withNote bool
+	}{{"", 5, 3, false}, {"half", 3, 2, true}, {"full", 5, 3, false}} {
+		path := filepath.Join(dir, "shot-"+c.size+".png")
+		args := map[string]interface{}{"path": path}
+		if c.size != "" {
+			args["size"] = c.size
+		}
+		res, err := h.Call("app_screenshot", args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, _ := os.Open(path)
+		cfg, _ := png.DecodeConfig(f)
+		f.Close()
+		if cfg.Width != c.w || cfg.Height != c.ht || strings.Contains(resultText(res), "half size:") != c.withNote {
+			t.Errorf("size %q saved %dx%d: %q", c.size, cfg.Width, cfg.Height, resultText(res))
+		}
 	}
 }

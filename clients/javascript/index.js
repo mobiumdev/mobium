@@ -823,7 +823,7 @@ export class Device {
       await this.#text('app_screenshot', { path })
       return readFileSync(path)
     }
-    const result = await this.conn.callTool('app_screenshot', { full: true })
+    const result = await this.conn.callTool('app_screenshot', { size: 'full' })
     for (const block of result.content || []) {
       if (block.type === 'image') return Buffer.from(block.data, 'base64')
     }

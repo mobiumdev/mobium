@@ -164,7 +164,7 @@ namespace Mobium
         /// <summary>Captures the screen as PNG.</summary>
         public byte[] Screenshot()
         {
-            var result = _conn.Call("app_screenshot", Args("full", true));
+            var result = _conn.Call("app_screenshot", Args("size", "full"));
             result.TryGetValue("content", out var content);
             foreach (var block in Json.AsArray(content))
             {

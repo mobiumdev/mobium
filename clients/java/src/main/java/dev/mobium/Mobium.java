@@ -372,7 +372,7 @@ public final class Mobium implements AutoCloseable {
      * @return the PNG's bytes
      */
     public byte[] screenshot() {
-        Map<String, Object> result = conn.call("app_screenshot", args("full", true));
+        Map<String, Object> result = conn.call("app_screenshot", args("size", "full"));
         for (Object block : Json.asArray(result.get("content"))) {
             Map<String, Object> c = Json.asObject(block);
             if ("image".equals(Json.str(c, "type"))) {

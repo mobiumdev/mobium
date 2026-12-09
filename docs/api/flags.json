@@ -2097,12 +2097,15 @@
     },
     {
       "tool": "app_screenshot",
-      "arg": "full",
-      "type": "boolean"
+      "arg": "path",
+      "type": "string",
+      "setBy": [
+        "screenshot"
+      ]
     },
     {
       "tool": "app_screenshot",
-      "arg": "path",
+      "arg": "size",
       "type": "string",
       "setBy": [
         "screenshot"
@@ -3778,10 +3781,12 @@
         "app_screenshot"
       ],
       "flags": [
+        "--half",
         "--output"
       ],
       "sends": [
-        "path"
+        "path",
+        "size"
       ]
     },
     {

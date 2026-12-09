@@ -406,7 +406,7 @@ class Device:
             with open(path, "rb") as handle:
                 return handle.read()
 
-        result = self._conn.call_tool("app_screenshot", {"full": True})
+        result = self._conn.call_tool("app_screenshot", {"size": "full"})
         for block in result.get("content", []):
             if block.get("type") == "image":
                 return base64.b64decode(block["data"])

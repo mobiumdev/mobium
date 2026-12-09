@@ -239,7 +239,9 @@ func sendFilesAsContent(tool string, args map[string]interface{}) (func(*agent.T
 			return same, nil
 		}
 		delete(args, "path")
-		args["full"] = true
+		if args["size"] == nil {
+			args["size"] = "full"
+		}
 		return func(r *agent.ToolsCallResult) (*agent.ToolsCallResult, error) {
 			if r.IsError {
 				return r, nil
@@ -255,7 +257,13 @@ func sendFilesAsContent(tool string, args map[string]interface{}) (func(*agent.T
 				if err := writeLocal(path, png); err != nil {
 					return nil, err
 				}
-				return agent.Result(agent.ScreenshotSavedMessage(path, len(png)),
+				note := ""
+				for _, t := range r.Content {
+					if t.Type == "text" && strings.HasPrefix(t.Text, "half size:") {
+						note = t.Text
+					}
+				}
+				return agent.Result(agent.ScreenshotSavedMessage(path, len(png), note),
 					agent.ScreenshotView{Path: path, Bytes: len(png)}), nil
 			}
 			return nil, mobiumerr.New(mobiumerr.DeviceServer, "the daemon returned no image to save at %s", path)
