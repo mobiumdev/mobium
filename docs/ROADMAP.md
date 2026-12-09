@@ -617,6 +617,23 @@ this is what is not.
 
 ## Under consideration
 
+- **Approved web links on an iOS simulator, under `--apps`** (written down
+  2026-12-09). Android resolves an app link before it opens, approved or
+  not (CHALLENGES 434, 494). An iOS simulator resolves custom schemes
+  (493), but every `https` link stays refused under an app limit, even one
+  approved for the allowed app. Two facts decide where iOS opens it: the
+  apps whose entitlements claim the domain (`applinks:`), readable from the
+  bundles on the Mac, and whether iOS approved the claim. Each simulator
+  keeps that in a `swc.db` under its SharedWebCredentials container; its
+  format is not measured, and the simulator has no `swcutil`. Measure it
+  first, then resolve a web link to an app only when exactly one app claims
+  the domain and the database approves it. Cases to measure against what
+  actually comes forward: approved, an association file missing or naming
+  another app, two apps claiming one domain, and the user's "Open in
+  Safari". Needs a test app with the entitlement and a domain serving
+  `/.well-known/apple-app-site-association` over HTTPS. A real iPhone's
+  bundles and database are not on the Mac: links there stay refused.
+
 - **Locators for when there is no ref** (written down 2026-10-12). A ref
   from `map` lasts one map, so an agent has one and a `mobium test` file
   does not: a hand-written test has the flat `kind=value` locators — text,
