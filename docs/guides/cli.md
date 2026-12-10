@@ -263,7 +263,7 @@ break every client that catches it, so they do not change:
 | `timeout` | a wait ran out |
 | `not_confirmed` | the command said it worked and reading the state back disagreed |
 | `invalid_argument` | the request itself is wrong, or the command line was refused |
-| `not_permitted` | the policy Mobium was started with refuses it: `MOBIUM_READ_ONLY`, `MOBIUM_APPS`, or `mobium mcp --read-only`/`--apps` |
+| `not_permitted` | the policy Mobium was started with refuses it: `MOBIUM_READ_ONLY`, `MOBIUM_APPS`, `MOBIUM_DENY_LINKS`, or `mobium mcp --read-only`/`--apps`/`--deny-link` ([links](links.md)) |
 | `device_server` | the device side failed — a device server, or adb, simctl, devicectl, lockdown — in a way no narrower code names; a server's own W3C code is in `details.w3c` |
 | `internal` | a bug in Mobium |
 | `error` | unclassified: a daemon too old to send a code, or a code a client does not know |

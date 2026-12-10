@@ -1490,6 +1490,19 @@ func (d *Device) OpenURL(ctx context.Context, url string) (string, error) {
 	return out.App, nil
 }
 
+// OpenURLIn gives a URL or deep link to app alone, so no other app can take
+// it, and returns the app in front. On iOS a web link arrives as a URL, not
+// as a universal link.
+func (d *Device) OpenURLIn(ctx context.Context, url, app string) (string, error) {
+	var out struct {
+		App string `json:"app"`
+	}
+	if err := d.data(ctx, "app_open_url", map[string]any{"url": url, "app": app}, &out); err != nil {
+		return "", err
+	}
+	return out.App, nil
+}
+
 // -- permissions -----------------------------------------------------------
 
 // Grant allows permissions up front, so no dialog blocks the flow.

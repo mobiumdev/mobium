@@ -1275,6 +1275,18 @@ public final class Mobium implements AutoCloseable {
     }
 
     /**
+     * Gives a URL or deep link to one app, so no other app can take it. On
+     * iOS a web link arrives as a URL, not as a universal link.
+     *
+     * @param url the URL or deep link
+     * @param app the package or bundle id to give it to
+     * @return the app that ended up in the foreground
+     */
+    public String openUrl(String url, String app) {
+        return Json.str(data("app_open_url", args("url", url, "app", app)), "app");
+    }
+
+    /**
      * Apps someone installed. A stock emulator ships about 240 system ones.
      *
      * @return the installed apps

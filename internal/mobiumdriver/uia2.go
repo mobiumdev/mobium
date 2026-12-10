@@ -679,6 +679,11 @@ func (u *UIA2) OpenURL(ctx context.Context, url string) error {
 	return u.adb.OpenURL(ctx, url)
 }
 
+// OpenURLIn gives a link to one app.
+func (u *UIA2) OpenURLIn(ctx context.Context, url, appID string) error {
+	return u.adb.OpenURLIn(ctx, url, appID)
+}
+
 // SetPermission grants or revokes one runtime permission.
 func (u *UIA2) SetPermission(ctx context.Context, appID, permission string, grant bool) error {
 	return u.adb.SetPermission(ctx, appID, permission, grant)

@@ -536,6 +536,12 @@ func GetToolSchemas() []Tool {
 						"type":        "string",
 						"description": "A URL or app deep link, e.g. \"myapp://cart\".",
 					},
+					"app": map[string]interface{}{
+						"type": "string",
+						"description": "The package or bundle id to give the link to. No other app can take " +
+							"it, and under an app limit no guess at the device's choice is needed. On iOS " +
+							"the app gets a web link as a URL, not as a universal link.",
+					},
 				}),
 				"required":             []string{"url"},
 				"additionalProperties": false,

@@ -335,7 +335,7 @@ export class Device {
   appState(app: string): Promise<Data>
   /** Sends the app in front away for seconds and brings it back. */
   background(seconds: number, app?: string): Promise<Data>
-  openUrl(url: string): Promise<void>
+  openUrl(url: string, options?: { app?: string }): Promise<void>
   apps(options?: { system?: boolean }): Promise<Data[]>
 
   // device state

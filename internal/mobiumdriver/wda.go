@@ -1179,6 +1179,18 @@ func (w *WDA) OpenURL(ctx context.Context, url string) error {
 	return w.sim.OpenURL(ctx, url)
 }
 
+// OpenURLIn gives a link to one app through XCTest, on a simulator and a
+// phone alike. The app gets it as a URL, never as a universal link, and
+// whether it claims the link is not asked.
+func (w *WDA) OpenURLIn(ctx context.Context, url, appID string) error {
+	err := w.w3c.do(ctx, http.MethodPost, w.w3c.sessionPath("/url"),
+		map[string]interface{}{"url": url, "bundleId": appID}, nil)
+	if err != nil && strings.Contains(err.Error(), "FBSOpenApplicationServiceErrorDomain") && strings.Contains(err.Error(), "Code=4") {
+		return device.NotInstalled(appID)
+	}
+	return err
+}
+
 // SetPermission grants or revokes one privacy service.
 func (w *WDA) SetPermission(ctx context.Context, appID, permission string, grant bool) error {
 	if err := w.simOnly(CapPermissions); err != nil {

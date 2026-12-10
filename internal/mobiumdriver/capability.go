@@ -114,6 +114,13 @@ func AsAppControl(d Driver) (AppControl, bool) {
 	return a, ok && has(d, CapApps)
 }
 
+// AsAppLinkOpener returns the driver's way to give a link to one app, if it
+// has one.
+func AsAppLinkOpener(d Driver) (AppLinkOpener, bool) {
+	o, ok := d.(AppLinkOpener)
+	return o, ok && has(d, CapApps)
+}
+
 // AsGrantingInstaller returns the driver's choice of granting on install, if
 // it has one.
 func AsGrantingInstaller(d Driver) (GrantingInstaller, bool) {

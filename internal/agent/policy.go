@@ -34,12 +34,30 @@ type Policy struct {
 	// it takes them. Past either, every call is refused. CHALLENGES 491.
 	MaxCalls    int
 	MaxDuration time.Duration
+	// AllowLinks give a link that matches one to its app, as app_open_url's
+	// app would, so no other app can take it. Under an app list the app must
+	// be on it.
+	AllowLinks []LinkRule
+	// DenyLinks are links app_open_url refuses, with or without an app list.
+	DenyLinks []string
 }
+
+// LinkRule gives the links that match Pattern to App. A pattern is a whole
+// link in which * stands for any run of characters, compared without case:
+// "mobiumshop://*", "https://shop.example.com/app/*".
+type LinkRule struct {
+	Pattern string
+	App     string
+}
+
+func (r LinkRule) String() string { return r.Pattern + "=" + r.App }
 
 // PolicyEnvReadOnly and PolicyEnvApps set a Policy from the environment.
 const (
-	PolicyEnvReadOnly = "MOBIUM_READ_ONLY"
-	PolicyEnvApps     = "MOBIUM_APPS"
+	PolicyEnvReadOnly   = "MOBIUM_READ_ONLY"
+	PolicyEnvApps       = "MOBIUM_APPS"
+	PolicyEnvAllowLinks = "MOBIUM_ALLOW_LINKS"
+	PolicyEnvDenyLinks  = "MOBIUM_DENY_LINKS"
 )
 
 // PolicyFromEnv is the policy MOBIUM_READ_ONLY (1 or true) and MOBIUM_APPS
@@ -51,7 +69,93 @@ func PolicyFromEnv() Policy {
 		p.ReadOnly = true
 	}
 	p.Apps = SplitApps(os.Getenv(PolicyEnvApps))
+	p.DenyLinks = strings.Fields(os.Getenv(PolicyEnvDenyLinks))
+	// A rule the environment cannot parse is dropped here and refused by
+	// CheckPolicyEnv where Mobium starts.
+	p.AllowLinks, _ = ParseLinkRules(strings.Fields(os.Getenv(PolicyEnvAllowLinks)))
 	return p
+}
+
+// CheckPolicyEnv refuses link rules in the environment that cannot be read,
+// or that give links to an app MOBIUM_APPS does not allow.
+func CheckPolicyEnv() error {
+	if _, err := ParseLinkRules(strings.Fields(os.Getenv(PolicyEnvAllowLinks))); err != nil {
+		return err
+	}
+	return PolicyFromEnv().CheckLinkRules()
+}
+
+// ParseLinkRules reads "pattern=app" entries. The app is after the last =,
+// since a link's query may hold one and an app id never does.
+func ParseLinkRules(entries []string) ([]LinkRule, error) {
+	var rules []LinkRule
+	for _, e := range entries {
+		i := strings.LastIndex(e, "=")
+		if i <= 0 || i == len(e)-1 {
+			return rules, mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a link rule: write pattern=app, e.g. \"mobiumshop://*=dev.mobium.shop\"", e)
+		}
+		rules = append(rules, LinkRule{Pattern: e[:i], App: e[i+1:]})
+	}
+	return rules, nil
+}
+
+// CheckLinkRules refuses rules that send links to an app the app list does
+// not allow, so a mistake shows where Mobium starts rather than at the
+// first link.
+func (p Policy) CheckLinkRules() error {
+	if len(p.Apps) == 0 {
+		return nil
+	}
+	for _, r := range p.AllowLinks {
+		if !p.allows(r.App) {
+			return mobiumerr.New(mobiumerr.InvalidArgument, "the link rule %s gives links to %s, which the app list (%s) does not allow",
+				r, r.App, strings.Join(p.Apps, ", "))
+		}
+	}
+	return nil
+}
+
+// linkMatches is a link against a pattern in which * is any run of
+// characters, compared without case.
+func linkMatches(pattern, link string) bool {
+	pattern, link = strings.ToLower(pattern), strings.ToLower(link)
+	parts := strings.Split(pattern, "*")
+	if len(parts) == 1 {
+		return pattern == link
+	}
+	if !strings.HasPrefix(link, parts[0]) {
+		return false
+	}
+	link = link[len(parts[0]):]
+	last := parts[len(parts)-1]
+	for _, part := range parts[1 : len(parts)-1] {
+		i := strings.Index(link, part)
+		if i < 0 {
+			return false
+		}
+		link = link[i+len(part):]
+	}
+	return strings.HasSuffix(link, last) && len(link) >= len(last)
+}
+
+// deniedBy is the deny pattern url matches, or "".
+func (p Policy) deniedBy(url string) string {
+	for _, d := range p.DenyLinks {
+		if linkMatches(d, url) {
+			return d
+		}
+	}
+	return ""
+}
+
+// linkRule is the first allow rule url matches.
+func (p Policy) linkRule(url string) (LinkRule, bool) {
+	for _, r := range p.AllowLinks {
+		if linkMatches(r.Pattern, url) {
+			return r, true
+		}
+	}
+	return LinkRule{}, false
 }
 
 // SplitApps is a comma-separated list of app ids, trimmed, empties dropped.
@@ -69,7 +173,11 @@ func SplitApps(s string) []string {
 // read-only, and both app lists must allow an app.
 func (p Policy) Merge(q Policy) Policy {
 	out := Policy{ReadOnly: p.ReadOnly || q.ReadOnly, Device: p.Device,
-		MaxCalls: lowest(p.MaxCalls, q.MaxCalls), MaxDuration: lowest(p.MaxDuration, q.MaxDuration)}
+		MaxCalls: lowest(p.MaxCalls, q.MaxCalls), MaxDuration: lowest(p.MaxDuration, q.MaxDuration),
+		// Every deny list holds. A rule only picks which app takes a link,
+		// and the app list still decides whether that app may.
+		DenyLinks:  append(slices.Clone(p.DenyLinks), q.DenyLinks...),
+		AllowLinks: append(slices.Clone(p.AllowLinks), q.AllowLinks...)}
 	if q.Device != "" {
 		if out.Device != "" && out.Device != q.Device {
 			// Two different devices allow neither.
@@ -127,7 +235,9 @@ func (h *Handlers) spend(name string) error {
 }
 
 // Active says whether p restricts anything.
-func (p Policy) Active() bool { return p.ReadOnly || len(p.Apps) > 0 || p.Device != "" }
+func (p Policy) Active() bool {
+	return p.ReadOnly || len(p.Apps) > 0 || p.Device != "" || len(p.AllowLinks) > 0 || len(p.DenyLinks) > 0
+}
 
 func (p Policy) allows(app string) bool { return slices.Contains(p.Apps, app) }
 
@@ -177,6 +287,13 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 			name, PolicyEnvReadOnly).
 			WithRemedy("read the screen with app_map, app_text or app_screenshot; acting needs Mobium started without the read-only setting, which only whoever starts it can change")
 	}
+	if name == "app_open_url" {
+		url, _ := args["url"].(string)
+		if d := p.deniedBy(url); d != "" {
+			return mobiumerr.New(mobiumerr.NotPermitted, "%s is on this Mobium's deny list (%s)", url, d).
+				WithRemedy("only whoever starts Mobium can change the deny list (" + PolicyEnvDenyLinks + ", or mobium mcp --deny-link)")
+		}
+	}
 	if len(p.Apps) == 0 || reads {
 		return nil
 	}
@@ -186,8 +303,25 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 			WithRemedy("install the app before starting Mobium with an app list, or add it to " + PolicyEnvApps)
 	}
 	if name == "app_open_url" {
-		// A link names no app: the device picks one (CHALLENGES 434, 493).
+		// A link given to a named app goes nowhere else.
+		if app, _ := args["app"].(string); app != "" {
+			if !p.allows(app) {
+				return mobiumerr.New(mobiumerr.NotPermitted, "app_open_url names %s, and this Mobium may act only on %s",
+					app, strings.Join(p.Apps, ", ")).
+					WithRemedy("give the link to one of the allowed apps with app")
+			}
+			return nil
+		}
 		url, _ := args["url"].(string)
+		if r, ok := p.linkRule(url); ok {
+			if !p.allows(r.App) {
+				return mobiumerr.New(mobiumerr.NotPermitted, "the link rule %s gives %s to %s, and this Mobium may act only on %s",
+					r, url, r.App, strings.Join(p.Apps, ", ")).
+					WithRemedy("only whoever starts Mobium can change the link rules or the app list")
+			}
+			return nil
+		}
+		// A link names no app: the device picks one (CHALLENGES 434, 493).
 		app := ""
 		if opens != nil && url != "" {
 			var err error
@@ -198,12 +332,12 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 		if app == "" {
 			return mobiumerr.New(mobiumerr.NotPermitted, "app_open_url cannot tell which app %s would open in before it opens, and this Mobium may act only on %s",
 				url, strings.Join(p.Apps, ", ")).
-				WithRemedy("open the allowed app with app_launch and reach the screen there; a link only an allowed app handles is opened, on Android and on a simulator, but not a web link on iOS or any link on a real iPhone")
+				WithRemedy("give the link to an allowed app with app, which opens it there and nowhere else")
 		}
 		if !p.allows(app) {
 			return mobiumerr.New(mobiumerr.NotPermitted, "%s would open in %s, and this Mobium may act only on %s",
 				url, app, strings.Join(p.Apps, ", ")).
-				WithRemedy("open a link an allowed app handles, or open the app with app_launch")
+				WithRemedy("give the link to an allowed app with app, or open a link an allowed app handles")
 		}
 		return nil
 	}
@@ -240,7 +374,22 @@ func PolicyMeta(p Policy) map[string]interface{} {
 	for i, a := range p.Apps {
 		apps[i] = a
 	}
-	return map[string]interface{}{"read_only": p.ReadOnly, "apps": apps}
+	out := map[string]interface{}{"read_only": p.ReadOnly, "apps": apps}
+	if len(p.AllowLinks) > 0 {
+		rules := make([]interface{}, len(p.AllowLinks))
+		for i, r := range p.AllowLinks {
+			rules[i] = r.String()
+		}
+		out["allow_links"] = rules
+	}
+	if len(p.DenyLinks) > 0 {
+		deny := make([]interface{}, len(p.DenyLinks))
+		for i, d := range p.DenyLinks {
+			deny[i] = d
+		}
+		out["deny_links"] = deny
+	}
+	return out
 }
 
 // policyOfMeta reads MetaPolicy back.
@@ -248,14 +397,21 @@ func policyOfMeta(meta map[string]interface{}) Policy {
 	m, _ := meta[MetaPolicy].(map[string]interface{})
 	var p Policy
 	p.ReadOnly, _ = m["read_only"].(bool)
-	if list, ok := m["apps"].([]interface{}); ok {
-		for _, a := range list {
-			if s, ok := a.(string); ok && s != "" {
-				p.Apps = append(p.Apps, s)
-			}
+	p.Apps = stringsOf(m["apps"])
+	p.DenyLinks = stringsOf(m["deny_links"])
+	p.AllowLinks, _ = ParseLinkRules(stringsOf(m["allow_links"]))
+	return p
+}
+
+func stringsOf(v interface{}) []string {
+	list, _ := v.([]interface{})
+	var out []string
+	for _, a := range list {
+		if s, ok := a.(string); ok && s != "" {
+			out = append(out, s)
 		}
 	}
-	return p
+	return out
 }
 
 // permitCall holds a call to the handlers' policy, narrowed by the call's own

@@ -213,6 +213,7 @@ command mentions them.
 | `app_notifications` | `tag` | string | notifications |
 | `app_notifications` | `text` | string | notifications |
 | `app_notifications` | `title` | string | notifications |
+| `app_open_url` | `app` | string | open |
 | `app_open_url` | `device` | string | _global_ --device |
 | `app_open_url` | `driver` | string | _global_ --driver |
 | `app_open_url` | `url` | string | open |
@@ -438,10 +439,10 @@ arguments and the two global flags.
 | `logs` | app_logs | --app --level --lines --source | app, level, lines, source |
 | `long-press` | app_long_press | --duration | duration_ms, target, x, y |
 | `map` | app_map | --diff | diff |
-| `mcp` | — | --apps --mark-device-text --max-calls --max-duration --read-only | — |
+| `mcp` | — | --allow-link --apps --deny-link --mark-device-text --max-calls --max-duration --read-only | — |
 | `network` | app_network | --download --latency --no-proxy --offline --online --proxy --reset --upload | download_kbps, latency_ms, offline, proxy, reset, upload_kbps |
 | `notifications` | app_notifications | --app --post --shade --tag --title | app, shade, tag, text, title |
-| `open` | app_open_url | — | url |
+| `open` | app_open_url | --app | app, url |
 | `orientation` | app_orientation | — | orientation |
 | `pipe` | — | — | — |
 | `press` | app_press | --gesture | button, gesture, keys |
