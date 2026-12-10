@@ -617,52 +617,6 @@ this is what is not.
 
 ## Under consideration
 
-- **Send a link to a named app, under `--apps`** (measured 2026-12-09).
-  Today a link opens only when Mobium can tell in advance which app takes
-  it. Sending it to an allowed app needs no such guess. On a real iPhone,
-  `devicectl device process launch --payload-url <url> <bundle>` handed
-  the link to that app, cold and running: `mobiumshop://`, `https://`,
-  `maps://` and `tel:` all reached Morpho Market's `onOpenURL`, both query
-  parameters intact, and no other app came forward. `devicectl` reports
-  success whether or not the app acts on the link, so the screen must
-  confirm it. On Android, `am start -p <package>` opened a link the app
-  declares and refused the rest ("unable to resolve Intent"), leaving the
-  app in front. WebDriverAgent's `POST /url` with `bundleId` (XCTest's
-  `openURL:usingApplication:`, iOS 16.4 and later) did the same on an iOS
-  27.1 simulator and on the iPhone: all four links reached the app, cold
-  and running, and nothing else came forward. An app not installed was
-  refused (`FBSOpenApplicationServiceErrorDomain` code 4). That is one
-  route for both iOS targets, through the runner Mobium already drives.
-  `app_open_url` already takes `app`: under an app limit it would send
-  there, through `/url` on iOS and `-p` on Android. 493 stays the answer
-  for a link with no app named.
-
-  Naming the app changes how a web link arrives. Measured on an iOS 26.5
-  simulator with a UIKit probe whose entitlements claimed `/app/*` on a
-  local HTTPS host (developer mode, fetched by `swcd` at install). Opened
-  by iOS, or by `/url` without `bundleId`, a claimed link arrived as an
-  `NSUserActivity` (`scene(_:continue:)`, or the launch options when
-  cold): a universal link. With `bundleId` it arrived as a URL
-  (`scene(_:openURLContexts:)`), and so did an unclaimed path: the
-  association is skipped. A UIKit app that takes web links only as an
-  activity would ignore it. A SwiftUI app cannot tell: `onOpenURL`
-  received both, and `onContinueUserActivity` neither. So `app` gives a
-  link to the app, not a universal link; a test of the universal link
-  itself needs iOS's own route, and the `swc.db` entry above to know where
-  it goes. A real iPhone is not measured: the entitlement needs a paid
-  team.
-
-  Android has no such difference (measured 2026-12-09, Android 15
-  emulator and a Pixel 8 Pro on Android 17, a probe claiming `/app/*`
-  with `autoVerify`, approved by `pm set-app-links`). With `-p` the
-  probe got the same intent, approved or not, as a plain open of the
-  approved link: same data, no category, same flags and referrer. Only
-  the routing differs: unapproved, a plain open went to Chrome; approved,
-  to the probe. With `-p` a path the probe does not claim was refused.
-  Asked first, as 494 asks, the device named Chrome for the unapproved
-  link and the probe for the approved one; without the DEFAULT category
-  it named neither, so an approved link was refused under an app limit.
-
 - **Approved web links on an iOS simulator, under `--apps`** (written down
   2026-12-09). Android resolves an app link before it opens, approved or
   not (CHALLENGES 434, 494). An iOS simulator resolves custom schemes
