@@ -10560,7 +10560,9 @@ raw source still held no toast.
 `dumpsys notification`, which lists each text toast's app and text while it
 is shown or queued. One read took 0.02s. Given text, it polls every 0.1s
 until a toast holds it: called straight after the hook, it found the toast
-8 times in 8 on Android 17, in about 45ms, and 5 in 5 on Android 15. Calls
+8 times in 8 on Android 17, in about 45ms, and 5 in 5 on Android 15. On a
+Pixel 8 Pro, Android 17, it found 5 in 5 in 0.18 to 0.24s, and a read
+naming no app was refused. Calls
 to one device run in order, so a wait cannot be started before the action.
 On a real phone it reads one named app's toasts. A toast with a view of its
 own has no text in the queue, and is not listed. iOS has no system toasts.
