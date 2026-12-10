@@ -70,6 +70,7 @@ const (
 	CapGrayBox          = "grayBox"
 	CapAudio            = "audio"
 	CapAssistant        = "assistant"
+	CapToasts           = "toasts"
 )
 
 // KnownCapabilities is every capability Mobium understands, for diagnostics
@@ -83,7 +84,7 @@ var KnownCapabilities = []string{
 	CapDoubleTap, CapDrag, CapMultiTouch, CapDeviceLogs, CapCrashes, CapKeyboard, CapRecording,
 	CapClearData, CapSource, CapAccessibility, CapAppState, CapBattery, CapDeviceClock, CapShake,
 	CapNetwork, CapFiles, CapBiometric, CapHitTest, CapAudit, CapSlider, CapGrayBox, CapAudio,
-	CapAssistant,
+	CapAssistant, CapToasts,
 }
 
 // has reports whether d claims the capability. A driver that does not report
@@ -289,6 +290,12 @@ func AsInterruptions(d Driver) (Interruptions, bool) {
 func AsClock(d Driver) (Clock, bool) {
 	c, ok := d.(Clock)
 	return c, ok && has(d, CapClock)
+}
+
+// AsToasts returns the driver's toast support, if it has any.
+func AsToasts(d Driver) (Toasts, bool) {
+	t, ok := d.(Toasts)
+	return t, ok && has(d, CapToasts)
 }
 
 // AsNotifications returns the driver's notification support, if it has any.

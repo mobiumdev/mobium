@@ -1835,6 +1835,43 @@ func (a *ADB) Notifications(ctx context.Context) ([]Notification, error) {
 	return list, nil
 }
 
+// Toast is a system toast the device is showing, or has queued to show next.
+type Toast struct {
+	Package string `json:"package"`
+	Text    string `json:"text"`
+}
+
+// toastRe reads a text toast from `dumpsys notification`'s toast queue:
+//
+//	TextToastRecord{90288e0 2811:dev.mobium.mobiumapp/u0a245 isSystemToast=false token=android.os.BinderProxy@908b799 text=Saved draft 77 duration=0}
+//
+// A toast's text may hold newlines, so a record runs to its closing
+// duration. A toast with a view of its own prints no text, and is not read.
+var toastRe = regexp.MustCompile(`(?s)TextToastRecord\{\S+ \d+:([^/\s]+)/\S+ .*? text=(.*?) duration=\d+\}`)
+
+// Toasts lists the system toasts in the queue, the one on screen first.
+//
+// A system toast is drawn in a window of its own that the accessibility tree
+// does not hold: neither UiAutomator2 nor `uiautomator dump` sees it, and
+// UiAutomator2's toast listener breaks every read while one is up
+// (CHALLENGES 254). The notification service keeps the queue, with each
+// toast's app and text, for as long as the toast is shown.
+func (a *ADB) Toasts(ctx context.Context) ([]Toast, error) {
+	out, err := a.Shell(ctx, "dumpsys", "notification", "--noredact")
+	if err != nil {
+		return nil, err
+	}
+	return parseToasts(string(out)), nil
+}
+
+func parseToasts(dump string) []Toast {
+	list := []Toast{}
+	for _, m := range toastRe.FindAllStringSubmatch(dump, -1) {
+		list = append(list, Toast{Package: m[1], Text: m[2]})
+	}
+	return list
+}
+
 // shellQuote wraps a value for `adb shell`, which runs its argument through a
 // shell on the device.
 //

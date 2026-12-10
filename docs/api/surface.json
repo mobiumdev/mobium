@@ -854,6 +854,18 @@
     },
     {
       "n": 72,
+      "tool": "app_toasts",
+      "cli": "toasts",
+      "clients": {
+        "dotnet": "Toasts",
+        "go": "Toasts",
+        "java": "toasts",
+        "javascript": "toasts",
+        "python": "toasts"
+      }
+    },
+    {
+      "n": 73,
       "tool": "app_trace",
       "cli": "trace",
       "clients": {
@@ -865,7 +877,7 @@
       }
     },
     {
-      "n": 73,
+      "n": 74,
       "tool": "app_type",
       "cli": "type",
       "clients": {
@@ -877,7 +889,7 @@
       }
     },
     {
-      "n": 74,
+      "n": 75,
       "tool": "app_uninstall",
       "cli": "uninstall",
       "clients": {
@@ -889,7 +901,7 @@
       }
     },
     {
-      "n": 75,
+      "n": 76,
       "tool": "app_upload",
       "cli": "upload",
       "clients": {
@@ -901,7 +913,7 @@
       }
     },
     {
-      "n": 76,
+      "n": 77,
       "tool": "app_verdict",
       "cli": "verdict",
       "clients": {
@@ -913,7 +925,7 @@
       }
     },
     {
-      "n": 77,
+      "n": 78,
       "tool": "app_wait_for",
       "cli": "wait",
       "clients": {
@@ -925,7 +937,7 @@
       }
     },
     {
-      "n": 78,
+      "n": 79,
       "tool": "app_zoom",
       "cli": "zoom",
       "clients": {
@@ -941,37 +953,37 @@
     {
       "language": "go",
       "file": "clients/go/mobium.go",
-      "covers": 78
+      "covers": 79
     },
     {
       "language": "python",
       "file": "clients/python/mobium/_device.py",
-      "covers": 78
+      "covers": 79
     },
     {
       "language": "javascript",
       "file": "clients/javascript/index.js",
-      "covers": 78
+      "covers": 79
     },
     {
       "language": "java",
       "file": "clients/java/src/main/java/dev/mobium/Mobium.java",
-      "covers": 78
+      "covers": 79
     },
     {
       "language": "dotnet",
       "file": "clients/dotnet/Mobium/Device.cs",
-      "covers": 78
+      "covers": 79
     }
   ],
   "counts": {
-    "tools": 78,
-    "cliRegistered": 88,
-    "cliVisible": 87,
+    "tools": 79,
+    "cliRegistered": 89,
+    "cliVisible": 88,
     "cliHidden": [
       "pipe"
     ],
-    "cliConstructors": 96,
+    "cliConstructors": 97,
     "clients": 5
   },
   "cliWithoutTool": [

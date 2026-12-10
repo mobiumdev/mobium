@@ -378,6 +378,8 @@ export class Device {
   sms(text: string, from?: string): Promise<void>
   timezone(tz?: string): Promise<string>
   notifications(): Promise<Data[]>
+  toasts(options?: { app?: string }): Promise<Data[]>
+  waitForToast(text: string, options?: { app?: string; timeoutMs?: number }): Promise<Data | null>
   postNotification(text: string, title?: string): Promise<Data[]>
   shade(open: boolean): Promise<Data[]>
 

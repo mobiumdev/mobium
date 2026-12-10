@@ -2188,6 +2188,53 @@ public final class Mobium implements AutoCloseable {
     }
 
     /**
+     * Android's system toasts up now, the one on screen first. A system toast
+     * is not in the screen's tree, so {@code text} and {@code waitFor} cannot
+     * see it.
+     *
+     * @return each toast, with its package and text
+     */
+    public List<Map<String, Object>> toasts() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object o : Json.asArray(data("app_toasts", null).get("toasts"))) {
+            out.add(Json.asObject(o));
+        }
+        return out;
+    }
+
+    /**
+     * Only one app's toasts. A real Android phone's toasts are its owner's,
+     * so there {@link #toasts()} is refused and this is the way to read them.
+     *
+     * @param app the package name
+     * @return each of its toasts, with package and text
+     */
+    public List<Map<String, Object>> toastsFrom(String app) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object o : Json.asArray(data("app_toasts", args("app", app)).get("toasts"))) {
+            out.add(Json.asObject(o));
+        }
+        return out;
+    }
+
+    /**
+     * Waits for a system toast whose text contains {@code text}. A toast is
+     * gone in 2 to 3.5 seconds: call this straight after the action that
+     * raises one.
+     *
+     * @param text what the toast's text must contain
+     * @param app the package whose toasts to watch, or null for every app's
+     * @param timeout how long to wait before failing
+     * @return the toast, with its package and text
+     */
+    public Map<String, Object> waitForToast(String text, String app, Duration timeout) {
+        Map<String, Object> a = args("text", text, "timeout_ms", timeout.toMillis());
+        if (app != null) a.put("app", app);
+        List<Object> found = Json.asArray(data("app_toasts", a).get("toasts"));
+        return found.isEmpty() ? new LinkedHashMap<>() : Json.asObject(found.get(0));
+    }
+
+    /**
      * Puts a notification in the shade as an interruption, confirmed by
      * reading the shade back.
      *

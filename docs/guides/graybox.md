@@ -196,6 +196,9 @@ gray box: waited 104 ms for the app to go idle
 $ mobium text testid=hookToast
 Toast raised by test script
 
+$ mobium toasts --text "Toast raised by test script"
+dev.mobium.mobiumapp — Toast raised by test script
+
 $ mobium hook signIn mobium
 hook signIn answered: "signed in as mobium"
 gray box: waited 102 ms for the app to go idle
@@ -203,6 +206,10 @@ gray box: waited 102 ms for the app to go idle
 $ mobium text testid=welcomeText
 Welcome, mobium!
 ```
+
+On Android `raiseToast` raises a system toast too. That one is drawn in a
+window the screen's tree does not hold, so `text` reads only the app's own;
+`mobium toasts` reads the system toast, with the app that raised it.
 
 From MCP it is `app_hook` with `hook`, `args` and an optional `timeout_ms`;
 from the clients, `hook(name, *args)` in Python, `hook(name, ...args)` in

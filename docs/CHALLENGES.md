@@ -10540,6 +10540,32 @@ keys take about half a second longer than before. Typing the first key,
 pausing and typing the rest at full speed was right too, but slower.
 Simulators keep the server's speed first.
 
+### 497. Android's system toasts could not be read at all
+
+**Found by:** checking a claim that Mobium has no command for toasts. On an
+Android 17 emulator, MobiumApp's `raiseToast` hook shows its message twice:
+in a toast the app draws, and in a system `Toast`.
+
+**What it broke:** the screenshot showed both. `find` and `text` found only
+the app's copy, 3 times in 3. `uiautomator dump`, with Mobium stopped and
+toasts still queued, held only the app's copy too. The window list showed
+why: the system toast is a `Toast` window of `com.android.systemui`, which
+the screen's tree does not hold. A test could not assert a system toast.
+
+**Not the fix:** UiAutomator2's toast listener, turned off in 254. Turned
+back on, each read was held about 3.2s, until the toast was gone, and the
+raw source still held no toast.
+
+**Fixed:** `app_toasts` (`mobium toasts`) reads the toast queue from
+`dumpsys notification`, which lists each text toast's app and text while it
+is shown or queued. One read took 0.02s. Given text, it polls every 0.1s
+until a toast holds it: called straight after the hook, it found the toast
+8 times in 8 on Android 17, in about 45ms, and 5 in 5 on Android 15. Calls
+to one device run in order, so a wait cannot be started before the action.
+On a real phone it reads one named app's toasts. A toast with a view of its
+own has no text in the queue, and is not listed. iOS has no system toasts.
+`graybox-hooks.sh` reads the hook's system toast on Android.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.

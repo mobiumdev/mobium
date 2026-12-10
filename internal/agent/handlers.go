@@ -507,6 +507,8 @@ func (h *Handlers) dispatch(ctx context.Context, name string, args map[string]in
 		return h.pressDrag(ctx, args)
 	case "app_notifications":
 		return h.notifications(ctx, args)
+	case "app_toasts":
+		return h.toasts(ctx, args)
 	case "app_logs":
 		return h.consoleLogs(ctx, args)
 	case "app_crashes":

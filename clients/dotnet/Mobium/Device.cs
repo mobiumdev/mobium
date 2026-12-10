@@ -1403,6 +1403,35 @@ namespace Mobium
             Maps(Field("app_notifications", Args("app", app), "notifications"));
 
         /// <summary>
+        /// Android's system toasts up now, the one on screen first. A system toast
+        /// is not in the screen's tree, so <see cref="Text()"/> cannot see it.
+        /// Each map has package and text.
+        /// </summary>
+        public IList<IDictionary<string, object?>> Toasts() =>
+            Maps(Field("app_toasts", null, "toasts"));
+
+        /// <summary>
+        /// Only one app's toasts. A real Android phone's toasts are its owner's,
+        /// so there <see cref="Toasts"/> is refused and this is the way to read them.
+        /// </summary>
+        public IList<IDictionary<string, object?>> ToastsFrom(string app) =>
+            Maps(Field("app_toasts", Args("app", app), "toasts"));
+
+        /// <summary>
+        /// Waits for a system toast whose text contains <paramref name="text"/>,
+        /// and returns it. A toast is gone in 2 to 3.5 seconds: call this straight
+        /// after the action that raises one. <paramref name="app"/> null watches
+        /// every app's toasts.
+        /// </summary>
+        public IDictionary<string, object?> WaitForToast(string text, string? app, TimeSpan timeout)
+        {
+            var a = Args("text", text, "timeout_ms", (long)timeout.TotalMilliseconds);
+            if (app != null) a["app"] = app;
+            var found = Maps(Field("app_toasts", a, "toasts"));
+            return found.Count > 0 ? found[0] : new Dictionary<string, object?>(StringComparer.Ordinal);
+        }
+
+        /// <summary>
         /// Puts a notification in the shade as an interruption, confirmed by
         /// reading the shade back.
         /// </summary>

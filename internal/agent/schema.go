@@ -1106,6 +1106,37 @@ func GetToolSchemas() []Tool {
 			},
 		},
 		{
+			Name: "app_toasts",
+			Description: "Read Android's system toasts, or wait for one. A system toast is " +
+				"drawn in a window the screen's tree does not hold, so app_text, app_find " +
+				"and app_wait_for cannot see it; a toast or snackbar the app draws itself " +
+				"is ordinary text on the screen, and those are what read it. A toast is " +
+				"gone in 2 to 3.5 seconds: given text, this waits for a toast holding it, " +
+				"so call it straight after the action that raises one. Lists the toast on " +
+				"screen first, then any queued behind it. A toast with a view of its own " +
+				"has no text to read and is not listed. iOS has no system toasts.",
+			InputSchema: map[string]interface{}{
+				"type": "object",
+				"properties": withDevice(map[string]interface{}{
+					"text": map[string]interface{}{
+						"type": "string",
+						"description": "Wait until a toast's text contains this, and return that toast. " +
+							"Omit to read the toasts up now.",
+					},
+					"app": map[string]interface{}{
+						"type": "string",
+						"description": "Read only this package's toasts. Required on a real Android phone, " +
+							"whose toasts are its owner's.",
+					},
+					"timeout_ms": map[string]interface{}{
+						"type":        "integer",
+						"description": "With text, how long to wait before failing, in milliseconds. Default 5000, maximum 120000.",
+					},
+				}),
+				"additionalProperties": false,
+			},
+		},
+		{
 			Name: "app_call",
 			Description: "Simulate an incoming call: \"ring\", then \"accept\" or \"hang\". " +
 				"Interruption is where mobile apps fail and desktop software does not — a " +
