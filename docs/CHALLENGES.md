@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-494 defects, 374 were found only by running against a real device. Forty-two
+495 defects, 375 were found only by running against a real device. Forty-two
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 493 and 494 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10485,6 +10485,33 @@ apps declare still answers the chooser and is refused. `https://`
 without the approval, `mailto:`, `tel:` and `geo:` resolve to the same apps
 as before. Asking without DEFAULT matches more apps, not fewer, so it
 only refused too much: nothing opened elsewhere.
+
+### 495. A read right after an app was restarted from outside failed
+
+**Found by:** sending links to an app on a real iPhone with `devicectl
+device process launch --terminate-existing --payload-url`, then reading
+the screen with Mobium.
+
+**What it broke:** WebDriverAgent keeps the app it last read. Once the app
+was restarted by anything else, its page source answered "stale element
+reference ... Application 'dev.mobium.shop' is not running" while the app
+was on screen. On an iPhone 15 Plus, iOS 27.2.1, the first `current` and
+the first `map` after a restart failed 6 times in 6. A second read 0.4s
+later sometimes failed too: one retry left 3 failures in 5. The error went
+to the caller as `device_server`.
+
+`app_alert` made it worse. When the alert endpoint found no alert, it read
+the screen for an app's own dialog, and a failed read was dropped: the
+answer was "no dialog is on screen". Not every early "no" was this one.
+A dialog an app raises from a link at launch is drawn a few seconds after
+the launch returns, and a read 5s later found it in 3 of 3 runs with or
+without the fix.
+
+**Fixed:** a page source refused as a stale element is read again every
+0.2s for up to 5s. On the same phone the first `current` and `map` after a
+restart then passed 10 times in 10, in about 1.4s. An app killed and not
+restarted reads as the home screen in about 8.3s, as before. `app_alert`
+returns the error when the screen cannot be read.
 
 ## Findings that were not defects
 

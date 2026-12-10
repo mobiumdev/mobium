@@ -83,43 +83,46 @@ func (h *Handlers) alertOn(ctx context.Context, s *session, args map[string]inte
 		// autofill offer to save a password. It can be read, and a button on
 		// it pressed by caption; it cannot be accepted or dismissed, because
 		// those press the buttons the platform marks and this one has none.
-		if tree, serr := s.driver.Snapshot(ctx); serr == nil {
-			if own := appDialogText(tree); own != "" {
-				title := strings.TrimSpace(strings.SplitN(own, "\n", 2)[0])
-				view := AlertView{Text: own, Present: true, Serial: s.dev.Serial, Buttons: captionsOf(dialogButtons(tree))}
-				if pressing {
-					return h.pressAlertButton(ctx, s, tree, own, button, view)
-				}
-				// A dialog whose own ids say which button is yes and which
-				// is no — Wear OS's — is answered by pressing that one.
-				if answering {
-					if marked := markedBy(dialogButtons(tree), action == "accept"); marked != "" {
-						view.Answered = action
-						return h.pressAlertButton(ctx, s, tree, own, marked, view)
-					}
-				}
-				// Wear OS's: its ids say which is yes and which is no.
-				marked := markedBy(dialogButtons(tree), true) != "" && markedBy(dialogButtons(tree), false) != ""
-				if reading && marked {
-					return Result(fmt.Sprintf("a dialog is on screen: %q%s", own, buttonsLine(view.Buttons)), view), nil
-				}
-				if reading {
-					return Result(fmt.Sprintf("a dialog is on screen: %q%s\n(not one the platform's alert endpoint "+
-						"answers: press one of its buttons with app_alert button, or declare an answer with "+
-						"app_dialogs)", own, buttonsLine(view.Buttons)), view), nil
-				}
-				return nil, mobiumerr.New(mobiumerr.Unsupported, "%q is not a dialog the platform's alert endpoint "+
-					"answers, so there is no button for %s to press", title, action).
-					WithRemedy("press one of its buttons with app_alert button, or declare an answer with app_dialogs").
-					WithDetail("dialog", title)
+		// A screen that could not be read is not a calm one (CHALLENGES 495).
+		tree, serr := s.driver.Snapshot(ctx)
+		if serr != nil {
+			return nil, serr
+		}
+		if own := appDialogText(tree); own != "" {
+			title := strings.TrimSpace(strings.SplitN(own, "\n", 2)[0])
+			view := AlertView{Text: own, Present: true, Serial: s.dev.Serial, Buttons: captionsOf(dialogButtons(tree))}
+			if pressing {
+				return h.pressAlertButton(ctx, s, tree, own, button, view)
 			}
-			if note := popoverNote(tree); note != "" {
-				if reading {
-					return Result("no dialog is on screen, but "+note, AlertView{Serial: s.dev.Serial}), nil
+			// A dialog whose own ids say which button is yes and which
+			// is no — Wear OS's — is answered by pressing that one.
+			if answering {
+				if marked := markedBy(dialogButtons(tree), action == "accept"); marked != "" {
+					view.Answered = action
+					return h.pressAlertButton(ctx, s, tree, own, marked, view)
 				}
-				return nil, mobiumerr.New(mobiumerr.NoSuchAlert, "there is no dialog to %s, but %s", verb, note).
-					WithRemedy("app_tap outside the popover to close it")
 			}
+			// Wear OS's: its ids say which is yes and which is no.
+			marked := markedBy(dialogButtons(tree), true) != "" && markedBy(dialogButtons(tree), false) != ""
+			if reading && marked {
+				return Result(fmt.Sprintf("a dialog is on screen: %q%s", own, buttonsLine(view.Buttons)), view), nil
+			}
+			if reading {
+				return Result(fmt.Sprintf("a dialog is on screen: %q%s\n(not one the platform's alert endpoint "+
+					"answers: press one of its buttons with app_alert button, or declare an answer with "+
+					"app_dialogs)", own, buttonsLine(view.Buttons)), view), nil
+			}
+			return nil, mobiumerr.New(mobiumerr.Unsupported, "%q is not a dialog the platform's alert endpoint "+
+				"answers, so there is no button for %s to press", title, action).
+				WithRemedy("press one of its buttons with app_alert button, or declare an answer with app_dialogs").
+				WithDetail("dialog", title)
+		}
+		if note := popoverNote(tree); note != "" {
+			if reading {
+				return Result("no dialog is on screen, but "+note, AlertView{Serial: s.dev.Serial}), nil
+			}
+			return nil, mobiumerr.New(mobiumerr.NoSuchAlert, "there is no dialog to %s, but %s", verb, note).
+				WithRemedy("app_tap outside the popover to close it")
 		}
 		// Not a failure. Nothing asking the user anything is a perfectly good
 		// state, and reporting it as an error would make "the screen is calm"

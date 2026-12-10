@@ -364,6 +364,10 @@ func (w *WDA) Snapshot(ctx context.Context) (*uitree.Tree, error) {
 	return hideTree(t, w.phone != nil, iosPrivate, true), nil
 }
 
+// staleAppWait bounds how long a read waits for WebDriverAgent to find an
+// app restarted from outside.
+var staleAppWait = 5 * time.Second
+
 func (w *WDA) snapshot(ctx context.Context) (*uitree.Tree, error) {
 	w.forgetFound()
 	if w.wasHuge() {
@@ -372,6 +376,12 @@ func (w *WDA) snapshot(ctx context.Context) (*uitree.Tree, error) {
 		}
 	}
 	xml, err := w.w3c.source(ctx)
+	// An app restarted from outside reads as its old process until
+	// WebDriverAgent finds the new one (CHALLENGES 495).
+	for deadline := time.Now().Add(staleAppWait); staleApp(err) && time.Now().Before(deadline) && ctx.Err() == nil; {
+		time.Sleep(200 * time.Millisecond)
+		xml, err = w.w3c.source(ctx)
+	}
 	if err != nil {
 		if timedOut(err) && ctx.Err() == nil {
 			if t, ok := w.hugeRead(ctx); ok {
