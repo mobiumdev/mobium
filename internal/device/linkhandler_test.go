@@ -1,6 +1,11 @@
 package device
 
-import "testing"
+import (
+	"context"
+	"testing"
+
+	"github.com/mobiumdev/mobium/internal/fakecmd"
+)
 
 // The answers are resolve-activity --brief's on the Android 17 emulator.
 func TestLinkHandlerOf(t *testing.T) {
@@ -32,5 +37,23 @@ func TestNoAppOpensIt(t *testing.T) {
 		if got := NoAppOpensIt(out); got != want {
 			t.Errorf("%q: %v, want %v", out, got, want)
 		}
+	}
+}
+
+// An approved app link resolves to its app only with the DEFAULT category
+// that am start adds; without it, to the chooser. Measured on the Android
+// 17 emulator, CHALLENGES 494.
+func TestLinkHandlerAsksAsAmStartDoes(t *testing.T) {
+	bin := fakecmd.Script(t, t.TempDir(), "adb", `case "$*" in
+  *resolve-activity*android.intent.category.DEFAULT*) echo twin.app/.Link ;;
+  *resolve-activity*) echo android/com.android.internal.app.ResolverActivity ;;
+esac`)
+	a := &ADB{Path: bin, Serial: "fake"}
+	got, err := a.LinkHandler(context.Background(), "https://twin.example.com/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "twin.app" {
+		t.Errorf("LinkHandler = %q, want twin.app", got)
 	}
 }

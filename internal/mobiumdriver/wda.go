@@ -1259,6 +1259,16 @@ func (w *WDA) ListApps(ctx context.Context, includeSystem bool) ([]device.Instal
 	return w.sim.ListApps(ctx, includeSystem)
 }
 
+// LinkHandler names the app a simulator would open url in, read from the
+// installed apps' declared schemes, or "" when that is not known before it
+// opens. A phone's app bundles are not on the Mac: "" there.
+func (w *WDA) LinkHandler(ctx context.Context, url string) (string, error) {
+	if w.phone != nil || w.sim == nil {
+		return "", nil
+	}
+	return w.sim.LinkHandler(ctx, url)
+}
+
 // UploadFile puts a file in an app's Documents: simctl on a simulator,
 // CoreDevice on a phone.
 func (w *WDA) UploadFile(ctx context.Context, local, name, appID string) (device.Transfer, error) {

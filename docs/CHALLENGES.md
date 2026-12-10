@@ -7,8 +7,8 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-492 defects, 374 were found only by running against a real device. Forty
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483 and 485 — were met while
+494 defects, 374 were found only by running against a real device. Forty-two
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 493 and 494 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
@@ -10434,6 +10434,57 @@ Mobium's own full and half images of random web text, took 3,397 prompt
 tokens full and 1,099 half on Android, 4,085 and 1,077 on iOS. It read
 321 of the 322 words on screen at full size and 319 at half, and spent
 about 4s instead of 14 to 18s reading the image.
+
+### 493. An app limit refused the app's own links on an iOS simulator
+
+**Found by:** an agent setting up Morpho Market over MCP under `--apps
+dev.mobium.shop`, on an iPhone 17 Pro simulator (iOS 26.5). Every
+`mobiumshop://` link was refused, so it emptied the cart by hand and left
+the bugs as they were. The same run on Android used the links.
+
+**What it broke:** under an app limit, `app_open_url` opens a link only when
+it knows the app it lands in before it opens (434). Android says so; iOS
+says only after. So on iOS every link was refused, the app's own test
+links among them.
+
+**Fixed:** an app declares the schemes it handles in its `Info.plist`, and
+a simulator's app bundles are on the Mac. A custom scheme now resolves to
+the one installed app that declares it. Measured on that simulator:
+
+- 39 apps, 96 schemes, no scheme declared twice; reading them took 0.24 s.
+- `mobiumshop://reset` opens. `maps://` is refused as opening in
+  `com.apple.Maps`. `nosuchapp://x`, which no app declares, is refused as
+  before.
+- `https://` stays unresolved. Safari declares it, but a universal link can
+  send it to another app.
+- A scheme two apps declare stays unresolved: iOS picks one of them.
+
+`app_open_url`'s wait shares the resolution: a link into the app in front
+waits for that app's screen only (436). Opening `mobiumshop://reset` from the
+store took 3.9 s five times out of five on main, and 1.7 to 2.4 s with this
+change.
+
+A real iPhone is not resolved: its app bundles are not on the Mac. Links
+there stay refused under an app limit.
+
+### 494. An approved app link was refused under an app limit on Android
+
+**Found by:** measuring 434's lookup against a test app on the Android 17
+emulator. The app declared `mobiumshop://` and `https://twin.example.com`,
+and the domain was approved with `pm set-app-links`.
+
+**What it broke:** `am start` opened the link in the test app. The lookup
+answered the chooser, so under `--apps` naming that app the link was
+refused. `am start` adds the DEFAULT category to an implicit intent; the
+lookup asked without it.
+
+**Fixed:** the lookup asks with DEFAULT. Of the links measured, only the
+approved app link changed: it now resolves to its app, and under an app
+limit naming another app it is refused by that app's name. A scheme two
+apps declare still answers the chooser and is refused. `https://`
+without the approval, `mailto:`, `tel:` and `geo:` resolve to the same apps
+as before. Asking without DEFAULT matches more apps, not fewer, so it
+only refused too much: nothing opened elsewhere.
 
 ## Findings that were not defects
 

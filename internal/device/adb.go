@@ -887,8 +887,10 @@ func NoAppOpensIt(out string) bool {
 // without starting it, or "" when none would or Android would ask which.
 // CHALLENGES 434.
 func (a *ADB) LinkHandler(ctx context.Context, url string) (string, error) {
+	// am start adds the DEFAULT category to an implicit intent; without it,
+	// an approved app link resolves to the chooser (CHALLENGES 494).
 	out, err := a.Shell(ctx, "cmd", "package", "resolve-activity", "--brief",
-		"-a", "android.intent.action.VIEW", "-d", shellQuote(url))
+		"-a", "android.intent.action.VIEW", "-c", "android.intent.category.DEFAULT", "-d", shellQuote(url))
 	if err != nil {
 		return "", err
 	}

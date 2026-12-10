@@ -186,7 +186,7 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 			WithRemedy("install the app before starting Mobium with an app list, or add it to " + PolicyEnvApps)
 	}
 	if name == "app_open_url" {
-		// A link names no app: the device picks one (CHALLENGES 434).
+		// A link names no app: the device picks one (CHALLENGES 434, 493).
 		url, _ := args["url"].(string)
 		app := ""
 		if opens != nil && url != "" {
@@ -198,7 +198,7 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 		if app == "" {
 			return mobiumerr.New(mobiumerr.NotPermitted, "app_open_url cannot tell which app %s would open in before it opens, and this Mobium may act only on %s",
 				url, strings.Join(p.Apps, ", ")).
-				WithRemedy("open the allowed app with app_launch and reach the screen there; on Android, a link that only an allowed app handles is opened")
+				WithRemedy("open the allowed app with app_launch and reach the screen there; a link only an allowed app handles is opened, on Android and on a simulator, but not a web link on iOS or any link on a real iPhone")
 		}
 		if !p.allows(app) {
 			return mobiumerr.New(mobiumerr.NotPermitted, "%s would open in %s, and this Mobium may act only on %s",
@@ -281,10 +281,20 @@ func (h *Handlers) permitCall(ctx context.Context, name string, args map[string]
 	})
 }
 
-// androidLinkHandler asks Android which app a link resolves to. Other
-// platforms cannot say before the link opens.
-func androidLinkHandler(ctx context.Context, s *session, url string) (string, error) {
+// linkResolver is a driver that can name the app a link opens in before it
+// opens: WebDriverAgent on a simulator, from the apps' declared schemes.
+type linkResolver interface {
+	LinkHandler(ctx context.Context, url string) (string, error)
+}
+
+// deviceLinkHandler names the app a link would open in, before it opens:
+// Android resolves the intent; a simulator reads the schemes its apps
+// declare. "" when the device cannot say, as a real iPhone cannot.
+func deviceLinkHandler(ctx context.Context, s *session, url string) (string, error) {
 	if s.backend != BackendUIA2 && s.backend != BackendDump {
+		if r, ok := s.driver.(linkResolver); ok {
+			return r.LinkHandler(ctx, url)
+		}
 		return "", nil
 	}
 	adb, _, err := device.Select(ctx, s.dev.Serial)

@@ -159,7 +159,7 @@ func NewHandlers() *Handlers {
 		dialogRules:    map[string][]dialogRule{},
 		netBaseline:    map[string]networkBaseline{},
 		backend:        DefaultBackend,
-		linkHandler:    androidLinkHandler,
+		linkHandler:    deviceLinkHandler,
 		implicitWait:   implicitWait,
 		settleWindow:   settleWindowFromEnv(),
 		lightAbove:     lightAboveFromEnv(),
