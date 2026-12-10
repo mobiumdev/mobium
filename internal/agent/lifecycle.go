@@ -542,10 +542,20 @@ func (h *Handlers) openURLOn(ctx context.Context, s *session, args map[string]in
 	}
 
 	target := stringArg(args, "app")
+	rule := ""
+	if target == "" {
+		if r, ok := h.policy.Merge(h.callPolicy).linkRule(url); ok {
+			target, rule = r.App, r.String()
+		}
+	}
 	var opener mobiumdriver.AppLinkOpener
 	if target != "" {
 		var ok bool
 		if opener, ok = mobiumdriver.AsAppLinkOpener(s.driver); !ok {
+			if rule != "" {
+				return nil, mobiumerr.New(mobiumerr.Unsupported, "the link rule %s gives %s to one app, and the %s driver cannot", rule, url, s.backend).
+					WithRemedy("only whoever starts Mobium can change the link rules")
+			}
 			return nil, mobiumerr.New(mobiumerr.Unsupported, "the %s driver cannot give a link to one app", s.backend).
 				WithRemedy("leave out app to let the device choose")
 		}
@@ -556,7 +566,7 @@ func (h *Handlers) openURLOn(ctx context.Context, s *session, args map[string]in
 	wasApp, wasScreen := h.screenNow(ctx, s)
 	before := h.tabsBefore(ctx, s)
 	if opener != nil {
-		return h.openURLIn(ctx, s, opener, url, target, wasApp, wasScreen, before)
+		return h.openURLIn(ctx, s, opener, url, target, rule, wasApp, wasScreen, before)
 	}
 	// A link the app in front handles brings no other app: there is nothing
 	// to wait out but its own screen (CHALLENGES 436).
@@ -595,8 +605,12 @@ func (h *Handlers) openURLOn(ctx context.Context, s *session, args map[string]in
 // only. Its answer says the app came forward, which is all the device
 // confirms; whether the app acted on the link is on its screen.
 func (h *Handlers) openURLIn(ctx context.Context, s *session, opener mobiumdriver.AppLinkOpener,
-	url, target, wasApp, wasScreen string, before map[string]bool) (*ToolsCallResult, error) {
+	url, target, rule, wasApp, wasScreen string, before map[string]bool) (*ToolsCallResult, error) {
 	if err := opener.OpenURLIn(ctx, url, target); err != nil {
+		if e, ok := mobiumerr.As(err); ok && rule != "" {
+			return nil, e.WithRemedy("the link rule " + rule + " sends it there; only whoever starts Mobium can change the rule (" +
+				PolicyEnvAllowLinks + ", or mobium mcp --allow-link)")
+		}
 		return nil, err
 	}
 	delete(h.refs, s.dev.Serial)
@@ -617,6 +631,9 @@ func (h *Handlers) openURLIn(ctx context.Context, s *session, opener mobiumdrive
 	msg := fmt.Sprintf("gave %s to %s", url, target)
 	if s.backend == BackendWDA && webLink(url) {
 		msg += " as a URL, not as a universal link"
+	}
+	if rule != "" {
+		msg += " (link rule " + rule + ")"
 	}
 	return Result(msg, OpenURLView{URL: url, Device: s.dev.Serial, App: app}), nil
 }

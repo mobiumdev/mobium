@@ -639,3 +639,25 @@ func TestOpenURLRefusesAnAppADriverCannotTarget(t *testing.T) {
 		t.Error("the link was opened anyway, where the device chose")
 	}
 }
+
+func TestOpenURLGivesALinkToTheAppItsRuleNames(t *testing.T) {
+	d := &targetDriver{openDriver: openDriver{pkg: "com.launcher"}}
+	h, s := withOpener(t, &d.openDriver)
+	s.driver = d
+	rules, _ := ParseLinkRules([]string{"shop://*=com.example.shop"})
+	h.policy = Policy{AllowLinks: rules}
+	res, err := openURL(h, s, map[string]interface{}{"url": "shop://cart"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.gaveTo != "com.example.shop" || !strings.Contains(textOf(res), "link rule shop://*=com.example.shop") {
+		t.Errorf("went to %q: %q", d.gaveTo, textOf(res))
+	}
+	d2 := &targetDriver{openDriver: openDriver{pkg: "com.launcher", becomes: "com.android.chrome"}}
+	h2, s2 := withOpener(t, &d2.openDriver)
+	s2.driver = d2
+	h2.policy = Policy{AllowLinks: rules}
+	if _, err := openURL(h2, s2, map[string]interface{}{"url": "https://example.com"}); err != nil || d2.gaveTo != "" {
+		t.Errorf("a link no rule matches was given to %q (%v)", d2.gaveTo, err)
+	}
+}

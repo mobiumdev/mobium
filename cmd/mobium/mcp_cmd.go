@@ -13,6 +13,7 @@ import (
 func newMCPCmd() *cobra.Command {
 	var readOnly bool
 	var apps string
+	var allowLinks, denyLinks []string
 	var markDeviceText bool
 	var maxCalls int
 	var maxDuration time.Duration
@@ -41,8 +42,19 @@ func newMCPCmd() *cobra.Command {
 			if maxCalls < 0 || maxDuration < 0 {
 				return mobiumerr.New(mobiumerr.InvalidArgument, "--max-calls and --max-duration are 0, for no limit, or more")
 			}
-			srv.SetPolicy(agent.Policy{ReadOnly: readOnly, Apps: agent.SplitApps(apps), Device: deviceSerial,
-				MaxCalls: maxCalls, MaxDuration: maxDuration})
+			rules, err := agent.ParseLinkRules(allowLinks)
+			if err != nil {
+				return err
+			}
+			if err := agent.CheckPolicyEnv(); err != nil {
+				return err
+			}
+			policy := agent.Policy{ReadOnly: readOnly, Apps: agent.SplitApps(apps), Device: deviceSerial,
+				MaxCalls: maxCalls, MaxDuration: maxDuration, AllowLinks: rules, DenyLinks: denyLinks}
+			if err := agent.PolicyFromEnv().Merge(policy).CheckLinkRules(); err != nil {
+				return err
+			}
+			srv.SetPolicy(policy)
 			// The environment sets the marking, which is on unless it says
 			// 0; the flag, given, decides.
 			if cmd.Flags().Changed("mark-device-text") {
@@ -70,6 +82,8 @@ func newMCPCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&markDeviceText, "mark-device-text", true, "Add device_text to answers that carry the app's own words, naming those fields as data rather than instructions; =false, or MOBIUM_MARK_DEVICE_TEXT=0, turns it off")
 	cmd.Flags().IntVar(&maxCalls, "max-calls", 0, "The most tool calls the agent may make, each step of a batch counted; past it every call is refused (0, no limit)")
 	cmd.Flags().DurationVar(&maxDuration, "max-duration", 0, "How long after it starts the agent may make calls, e.g. 30m; past it every call is refused (0, no limit)")
+	cmd.Flags().StringArrayVar(&allowLinks, "allow-link", nil, "pattern=app: give links that match the pattern (* is any run of characters) to that app only; repeat for more. Under --apps the app must be allowed")
+	cmd.Flags().StringArrayVar(&denyLinks, "deny-link", nil, "A link pattern app_open_url always refuses (* is any run of characters), e.g. 'tel:*'; repeat for more")
 	cmd.Flags().StringVar(&apps, "apps", "", "Comma-separated app ids: the only apps a call may name or act on (an action on the screen needs one of them in front)")
 	return cmd
 }

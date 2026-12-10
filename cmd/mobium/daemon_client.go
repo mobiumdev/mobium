@@ -49,6 +49,9 @@ func daemonCallMeta(tool string, args, meta map[string]interface{}) (*agent.Tool
 
 	// The policy this command's environment sets travels with the call, so a
 	// daemon another command started without it still holds the call to it.
+	if err := agent.CheckPolicyEnv(); err != nil {
+		return nil, err
+	}
 	if pm := agent.PolicyMeta(agent.PolicyFromEnv()); pm != nil {
 		if meta == nil {
 			meta = map[string]interface{}{}

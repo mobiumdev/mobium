@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -246,4 +247,102 @@ func TestAnAppListHoldsALinkGivenToAnApp(t *testing.T) {
 	if mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
 		t.Errorf("a link given to another app: %v, want not_permitted", err)
 	}
+}
+
+func TestLinkPatternsMatchWholeLinksWithStars(t *testing.T) {
+	for _, c := range []struct {
+		pattern, link string
+		want          bool
+	}{
+		{"mobiumshop://*", "mobiumshop://bugs?on=a,b", true},
+		{"mobiumshop://*", "MobiumShop://cart", true},
+		{"mobiumshop://*", "mobiumshopx://cart", false},
+		{"https://shop.example.com/app/*", "https://shop.example.com/app/cart?x=1", true},
+		{"https://shop.example.com/app/*", "https://shop.example.com/web/cart", false},
+		{"https://shop.example.com/app/*", "https://evil.example/?https://shop.example.com/app/", false},
+		{"https://*.example.com/*", "https://a.example.com/x", true},
+		{"https://*.example.com/*", "https://example.com.evil/x", false},
+		{"tel:*", "tel:000", true},
+		{"tel:*", "https://example.com/tel:1", false},
+		{"*", "anything", true},
+		{"a*b*b", "ab", false},
+		{"exact://x", "exact://x", true},
+		{"exact://x", "exact://xy", false},
+	} {
+		if got := linkMatches(c.pattern, c.link); got != c.want {
+			t.Errorf("%q against %q: %v, want %v", c.pattern, c.link, got, c.want)
+		}
+	}
+}
+
+func TestLinkRulesSplitAtTheLastEquals(t *testing.T) {
+	rules, err := ParseLinkRules([]string{"mobiumshop://bugs?on=*=dev.mobium.shop"})
+	if err != nil || len(rules) != 1 || rules[0].Pattern != "mobiumshop://bugs?on=*" || rules[0].App != "dev.mobium.shop" {
+		t.Errorf("got %v, %v", rules, err)
+	}
+	for _, bad := range []string{"mobiumshop://*", "=dev.mobium.shop", "mobiumshop://*="} {
+		if _, err := ParseLinkRules([]string{bad}); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+			t.Errorf("%q: %v, want invalid_argument", bad, err)
+		}
+	}
+}
+
+// A deny list holds with no app list and with an app named; a rule sends a
+// link to an allowed app without asking the device, and a rule naming an
+// app the list does not allow is refused, where Mobium starts and per call.
+func TestLinkListsHoldWhereTheyShould(t *testing.T) {
+	unasked := func(string) (string, error) {
+		t.Error("the device was asked where a link goes when a list decided it")
+		return "", nil
+	}
+	deny := Policy{DenyLinks: []string{"tel:*"}}
+	for _, args := range []map[string]interface{}{
+		{"url": "tel:000"},
+		{"url": "TEL:000", "app": "com.android.dialer"},
+	} {
+		if err := deny.permit("app_open_url", args, noFront(t), unasked); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+			t.Errorf("%v: %v, want not_permitted", args, err)
+		}
+	}
+	if err := deny.permit("app_open_url", map[string]interface{}{"url": "https://example.com"}, noFront(t), nil); err != nil {
+		t.Errorf("a link off the deny list was refused: %v", err)
+	}
+	rules, _ := ParseLinkRules([]string{"mobiumshop://*=dev.mobium.shop", "other://*=com.other"})
+	p := Policy{Apps: []string{"dev.mobium.shop"}, AllowLinks: rules[:1]}
+	if err := p.permit("app_open_url", map[string]interface{}{"url": "mobiumshop://cart"}, noFront(t), unasked); err != nil {
+		t.Errorf("a link a rule gives to the allowed app was refused: %v", err)
+	}
+	p.AllowLinks = rules
+	if err := p.CheckLinkRules(); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+		t.Errorf("a rule for an app off the list was accepted at start: %v", err)
+	}
+	if err := p.permit("app_open_url", map[string]interface{}{"url": "other://x"}, noFront(t), unasked); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+		t.Errorf("a rule for an app off the list: %v, want not_permitted", err)
+	}
+}
+
+// Merged policies keep every deny entry, and both lists travel in _meta.
+func TestLinkListsMergeAndTravel(t *testing.T) {
+	rules, _ := ParseLinkRules([]string{"mobiumshop://*=dev.mobium.shop"})
+	a := Policy{DenyLinks: []string{"tel:*"}}
+	b := Policy{DenyLinks: []string{"sms:*"}, AllowLinks: rules}
+	m := a.Merge(b)
+	if m.deniedBy("tel:1") == "" || m.deniedBy("sms:1") == "" {
+		t.Errorf("a merge dropped a deny entry: %v", m.DenyLinks)
+	}
+	back := policyOfMeta(map[string]interface{}{MetaPolicy: toJSONish(PolicyMeta(m))})
+	if back.deniedBy("tel:1") == "" || back.deniedBy("sms:1") == "" {
+		t.Errorf("deny entries lost in _meta: %v", back.DenyLinks)
+	}
+	if r, ok := back.linkRule("mobiumshop://cart"); !ok || r.App != "dev.mobium.shop" {
+		t.Errorf("allow rule lost in _meta: %v", back.AllowLinks)
+	}
+}
+
+// toJSONish is v as it arrives after a JSON round trip.
+func toJSONish(v map[string]interface{}) map[string]interface{} {
+	b, _ := json.Marshal(v)
+	var out map[string]interface{}
+	json.Unmarshal(b, &out)
+	return out
 }

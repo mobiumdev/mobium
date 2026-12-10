@@ -318,7 +318,8 @@ disconnects.
 ## 7. Limiting what an agent can do
 
 Five limits, set by whoever starts Mobium and never by a call, so the
-agent cannot lift them:
+agent cannot lift them. Links have two more, an allow list and a deny list:
+[the links guide](links.md) covers them.
 
 ```sh
 claude mcp add mobium -- mobium mcp --read-only              # look, never act

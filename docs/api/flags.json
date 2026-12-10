@@ -3576,7 +3576,9 @@
     {
       "command": "mcp",
       "flags": [
+        "--allow-link",
         "--apps",
+        "--deny-link",
         "--mark-device-text",
         "--max-calls",
         "--max-duration",
