@@ -3,11 +3,12 @@ package agent
 import (
 	"context"
 	"fmt"
-	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"strings"
+	"time"
 
 	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
@@ -199,6 +200,12 @@ func (h *Handlers) notificationsOn(ctx context.Context, s *session, args map[str
 	title := stringArg(args, "title")
 	text := stringArg(args, "text")
 	posting := text != "" || title != ""
+	since, sinceSet := intArg(args, "since_ms")
+	waitFor := stringArg(args, "wait_for")
+	if (waitFor != "" || sinceSet) && (posting || shade != "") {
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "wait_for and since_ms read notifications: "+
+			"post or open the shade in a call of its own first")
+	}
 	// Refused before anything is posted: the read that confirms a post would
 	// be refused too. Opening or closing the shade reads nothing.
 	private := app == "" && ctrl.PrivateShade(ctx)
@@ -233,17 +240,102 @@ func (h *Handlers) notificationsOn(ctx context.Context, s *session, args map[str
 			NotificationsView{Device: s.dev.Serial}), nil
 	}
 
-	list, err := ctrl.Notifications(ctx, app)
-	if err != nil {
-		return nil, err
+	view := NotificationsView{Device: s.dev.Serial, App: app}
+	// Only Android says when a notification was posted, on its own clock.
+	if s.backend != BackendWDA {
+		if clock, ok := mobiumdriver.AsDeviceClock(s.driver); ok {
+			if now, err := clock.Now(ctx); err == nil {
+				view.Now = now.Time.UnixMilli()
+			}
+		}
+	}
+	if sinceSet && view.Now == 0 {
+		return nil, mobiumerr.New(mobiumerr.Unsupported, "the %s driver does not say when a notification was posted, "+
+			"so since_ms cannot be applied", s.backend).
+			WithRemedy("wait for text only the new notification holds, with wait_for alone")
+	}
+	read := func() ([]device.Notification, error) {
+		list, err := ctrl.Notifications(ctx, app)
+		if err != nil || !sinceSet {
+			return list, err
+		}
+		out := []device.Notification{}
+		for _, n := range list {
+			if n.Posted >= int64(since) {
+				out = append(out, n)
+			}
+		}
+		return out, nil
 	}
 
-	view := NotificationsView{Notifications: list, Device: s.dev.Serial, App: app}
+	if waitFor == "" {
+		list, err := read()
+		if err != nil {
+			return nil, err
+		}
+		view.Notifications = list
+		return Result(notificationLines(list, app), view), nil
+	}
+
+	limit := notificationWaitDefault
+	if ms, ok := intArg(args, "timeout_ms"); ok {
+		if ms < 1 || time.Duration(ms)*time.Millisecond > notificationWaitMax {
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "timeout_ms %d is out of range (1 to %d)",
+				ms, notificationWaitMax.Milliseconds())
+		}
+		limit = time.Duration(ms) * time.Millisecond
+	}
+	start := time.Now()
+	var seen []device.Notification
+	for {
+		list, err := read()
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range list {
+			if strings.Contains(n.Title, waitFor) || strings.Contains(n.Text, waitFor) {
+				view.Notifications = []device.Notification{n}
+				view.Waited = int(time.Since(start).Milliseconds())
+				return Result(notificationLines(view.Notifications, app), view), nil
+			}
+		}
+		seen = list
+		if time.Since(start) >= limit {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(notificationPoll):
+		}
+	}
+	from, newer := "", ""
+	if app != "" {
+		from = " from " + app
+	}
+	if sinceSet {
+		newer = fmt.Sprintf(" posted since %d", since)
+	}
+	msg := fmt.Sprintf("no notification%s%s held %q within %s", from, newer, waitFor, limit)
+	if len(seen) > 0 {
+		msg += "; seen: " + strings.ReplaceAll(notificationLines(seen, app), "\n", "; ")
+	}
+	return nil, mobiumerr.New(mobiumerr.Timeout, "%s", msg).
+		WithRemedy("check the app posted it: notifications that are off for the app, or a channel it may not post to, post nothing")
+}
+
+const (
+	notificationWaitDefault = 10 * time.Second
+	notificationWaitMax     = 120 * time.Second
+	notificationPoll        = 250 * time.Millisecond
+)
+
+func notificationLines(list []device.Notification, app string) string {
 	if len(list) == 0 {
 		if app != "" {
-			return Result("no notifications from "+app, view), nil
+			return "no notifications from " + app
 		}
-		return Result("no notifications", view), nil
+		return "no notifications"
 	}
 	lines := make([]string, 0, len(list))
 	for _, n := range list {
@@ -259,7 +351,7 @@ func (h *Handlers) notificationsOn(ctx context.Context, s *session, args map[str
 		}
 		lines = append(lines, line)
 	}
-	return Result(strings.Join(lines, "\n"), view), nil
+	return strings.Join(lines, "\n")
 }
 
 // NotificationsView is the result of app_notifications.
@@ -267,4 +359,9 @@ type NotificationsView struct {
 	Notifications []device.Notification `json:"notifications"`
 	Device        string                `json:"device"`
 	App           string                `json:"app,omitempty"`
+	// Now is the device's clock when it was read, in milliseconds since the
+	// epoch, to pass back as since_ms; Android only.
+	Now int64 `json:"now_ms,omitempty"`
+	// Waited is how long wait_for took to find it, in milliseconds.
+	Waited int `json:"waited_ms,omitempty"`
 }

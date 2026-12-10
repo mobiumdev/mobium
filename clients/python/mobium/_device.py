@@ -1582,15 +1582,46 @@ class Device:
         """Empty the current page's cookies, localStorage and sessionStorage."""
         self._data("app_storage", {"action": "clear"})
 
-    def notifications(self, app: str | None = None) -> list[dict]:
-        """What is in the notification shade.
+    def notifications(self, app: str | None = None, since_ms: int | None = None) -> list[dict]:
+        """What is in the notification shade, newest first.
 
         How a test asserts an app posted what it should: each entry has
-        package, title and text. ``app`` keeps only that app's. A real
-        Android phone's shade is its owner's, so there ``app`` is required.
+        package, title and text, and on Android ``posted_ms``. ``app`` keeps
+        only that app's. A real Android phone's shade is its owner's, so
+        there ``app`` is required. ``since_ms`` keeps only those posted at or
+        after that device time (Android).
+        """
+        args: dict = {}
+        if app:
+            args["app"] = app
+        if since_ms is not None:
+            args["since_ms"] = since_ms
+        data = self._data("app_notifications", args) or {}
+        return list(data.get("notifications") or [])
+
+    def notifications_now(self, app: str | None = None) -> int:
+        """The device's clock, in milliseconds since the epoch, to pass as
+        ``since_ms`` after the action that posts a notification (Android).
         """
         data = self._data("app_notifications", {"app": app} if app else {}) or {}
-        return list(data.get("notifications") or [])
+        return int(data.get("now_ms") or 0)
+
+    def wait_for_notification(self, text: str, app: str | None = None,
+                              since_ms: int | None = None, timeout_ms: int = 10000) -> dict:
+        """Wait for a notification whose title or text contains ``text``, and
+        return it. On Android a banner is not in the screen's tree, so this
+        is how to wait for one. Pass ``since_ms`` from ``notifications_now``
+        before the action, so an older notification with the same text does
+        not count. Raises a timeout error naming what it saw instead.
+        """
+        args: dict = {"wait_for": text, "timeout_ms": timeout_ms}
+        if app:
+            args["app"] = app
+        if since_ms is not None:
+            args["since_ms"] = since_ms
+        data = self._data("app_notifications", args) or {}
+        found = data.get("notifications") or [{}]
+        return found[0]
 
     def toasts(self, app: str | None = None) -> list[dict]:
         """Android's system toasts up now, the one on screen first.

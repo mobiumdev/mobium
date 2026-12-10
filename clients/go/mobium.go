@@ -2585,6 +2585,9 @@ type Notification struct {
 	Title   string `json:"title,omitempty"`
 	Text    string `json:"text,omitempty"`
 	Tag     string `json:"tag,omitempty"`
+	// Posted is when the app posted it, in milliseconds since the epoch on
+	// the device's clock; 0 where the platform does not say (iOS).
+	Posted int64 `json:"posted_ms,omitempty"`
 }
 
 // Notifications lists what is in the shade — how a test asserts an app posted
@@ -2634,6 +2637,48 @@ func (d *Device) Toasts(ctx context.Context, app string) ([]Toast, error) {
 		return nil, err
 	}
 	return out.Toasts, nil
+}
+
+// NotificationsNow is the device's clock, in milliseconds since the epoch, to
+// pass as since to WaitForNotification after the action that posts one
+// (Android). app is as for NotificationsFrom.
+func (d *Device) NotificationsNow(ctx context.Context, app string) (int64, error) {
+	args := map[string]any{}
+	if app != "" {
+		args["app"] = app
+	}
+	var out struct {
+		Now int64 `json:"now_ms"`
+	}
+	if err := d.data(ctx, "app_notifications", args, &out); err != nil {
+		return 0, err
+	}
+	return out.Now, nil
+}
+
+// WaitForNotification waits up to timeout for a notification whose title or
+// text contains text, and returns it. On Android a banner is not in the
+// screen's tree, so this is how to wait for one. since, from NotificationsNow
+// before the action, skips older ones with the same text; 0 skips none. app
+// is as for NotificationsFrom.
+func (d *Device) WaitForNotification(ctx context.Context, text, app string, since int64, timeout time.Duration) (Notification, error) {
+	args := map[string]any{"wait_for": text, "timeout_ms": int(timeout / time.Millisecond)}
+	if app != "" {
+		args["app"] = app
+	}
+	if since != 0 {
+		args["since_ms"] = since
+	}
+	var out struct {
+		Notifications []Notification `json:"notifications"`
+	}
+	if err := d.data(ctx, "app_notifications", args, &out); err != nil {
+		return Notification{}, err
+	}
+	if len(out.Notifications) == 0 {
+		return Notification{}, nil
+	}
+	return out.Notifications[0], nil
 }
 
 // WaitForToast waits up to timeout for a system toast whose text contains

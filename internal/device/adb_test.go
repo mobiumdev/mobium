@@ -240,33 +240,10 @@ func TestNotificationParsing(t *testing.T) {
 	}
 	text := string(raw)
 
-	locs := notificationKeyRe.FindAllStringSubmatchIndex(text, -1)
-	if len(locs) != 4 {
+	if locs := notificationKeyRe.FindAllStringSubmatchIndex(text, -1); len(locs) != 4 {
 		t.Fatalf("found %d records, want 4 — the key regex is matching the wrong thing", len(locs))
 	}
-
-	var got []Notification
-	for i, loc := range locs {
-		end := len(text)
-		if i+1 < len(locs) {
-			end = locs[i+1][0]
-		}
-		record := text[loc[1]:end]
-		n := Notification{Key: text[loc[2]:loc[3]]}
-		if parts := strings.Split(n.Key, "|"); len(parts) >= 4 {
-			n.Package, n.Tag = parts[1], parts[3]
-		}
-		if m := notificationTitleRe.FindStringSubmatch(record); m != nil {
-			n.Title = m[1]
-		}
-		if m := notificationTextRe.FindStringSubmatch(record); m != nil {
-			n.Text = m[1]
-		}
-		if n.Title == "" && n.Text == "" {
-			continue
-		}
-		got = append(got, n)
-	}
+	got := parseNotifications(text)
 
 	if len(got) != 3 {
 		t.Fatalf("kept %d notifications, want 3 — the ranker's empty record should be dropped", len(got))
@@ -286,6 +263,30 @@ func TestNotificationParsing(t *testing.T) {
 	// A system one whose body contains a comma and runs long.
 	if !strings.HasPrefix(got[2].Text, "For added security") {
 		t.Errorf("system notification text = %q", got[2].Text)
+	}
+	// Newest first, each stamped with the time the system took it.
+	want := []int64{1789378932733, 1789378931395, 1789378927766}
+	for i, n := range got {
+		if n.Posted != want[i] {
+			t.Errorf("notification %d posted_ms = %d, want %d", i, n.Posted, want[i])
+		}
+	}
+}
+
+// TestNotificationsAreNewestFirst: the service lists by rank, not by time, and
+// a wait for the newest needs it first.
+func TestNotificationsAreNewestFirst(t *testing.T) {
+	dump := `
+      key=0|a|1|null|10001
+      mUpdateTimeMs=100
+                android.title=String (old)
+      key=0|a|2|null|10001
+      mUpdateTimeMs=300
+                android.title=String (new)
+`
+	got := parseNotifications(dump)
+	if len(got) != 2 || got[0].Title != "new" || got[0].Posted != 300 || got[1].Title != "old" {
+		t.Errorf("parseNotifications = %+v, want new (300) before old", got)
 	}
 }
 
