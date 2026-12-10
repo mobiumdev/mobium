@@ -8,7 +8,9 @@ the list, and on a real phone `tel:` and `sms:` call and text real people.
 This guide covers what Mobium does with a link, the four controls a tester
 sets, and why each exists. Every command and line of output below ran on
 2026-12-09, against [Morpho Market](https://github.com/mobiumdev/morpho-market)
-on an Android 15 emulator and an iOS 26.5 simulator.
+on an Android 15 emulator and an iOS 26.5 simulator. The same controls ran on
+a Pixel 8 Pro on Android 17 and an iPhone on iOS 27.2.1:
+[§5, on real phones](#on-real-phones).
 
 ## Contents
 
@@ -193,6 +195,68 @@ $ MOBIUM_DENY_LINKS='tel:* sms:*' mobium --driver wda --device <sim> open 'tel:5
 error: tel:5550100 is on this Mobium's deny list (tel:*)
 next: only whoever starts Mobium can change the deny list (MOBIUM_DENY_LINKS, or mobium mcp --deny-link)
 ```
+
+### On real phones
+
+The same seven cases ran on a Pixel 8 Pro on Android 17 and an iPhone on
+iOS 27.2.1, with Morpho Market the only app allowed:
+
+| Case | Pixel | iPhone |
+| --- | --- | --- |
+| `--apps` only, `mobiumshop://bugs?off=all` | opened: Android named the shop in advance | refused: iOS cannot tell in advance |
+| a rule `mobiumshop://*=dev.mobium.shop` | given to the shop | given to the shop |
+| a rule giving `https://shop.example.com/*` to the shop | refused: the shop declares no such link | given to the shop as a URL |
+| deny `tel:*`, then `tel:5550100` | refused | refused |
+| the same, naming the phone app with `--app` | refused | refused |
+| a rule giving links to the browser, which `--apps` does not allow | refused at start | refused at start |
+| the lists through `mobium mcp` | rule followed, `sms:` and `tel:` refused | rule followed, `sms:` and `tel:` refused |
+
+After every case the shop was the app in front. No browser, phone or
+messages app came forward, and nothing was dialed or sent: a denied link is
+refused before anything reaches the device.
+
+On the iPhone:
+
+```
+$ MOBIUM_APPS=dev.mobium.shop mobium --driver wda --device <iphone> open 'mobiumshop://bugs?off=all'
+error: app_open_url cannot tell which app mobiumshop://bugs?off=all would open in before it opens, and this Mobium may act only on dev.mobium.shop
+next: give the link to an allowed app with app, which opens it there and nowhere else
+
+$ MOBIUM_APPS=dev.mobium.shop MOBIUM_ALLOW_LINKS='mobiumshop://*=dev.mobium.shop' mobium --driver wda --device <iphone> open 'mobiumshop://bugs?off=all'
+gave mobiumshop://bugs?off=all to dev.mobium.shop (link rule mobiumshop://*=dev.mobium.shop)
+
+$ MOBIUM_APPS=dev.mobium.shop MOBIUM_ALLOW_LINKS='https://shop.example.com/*=dev.mobium.shop' mobium --driver wda --device <iphone> open 'https://shop.example.com/cart'
+gave https://shop.example.com/cart to dev.mobium.shop as a URL, not as a universal link (link rule https://shop.example.com/*=dev.mobium.shop)
+
+$ MOBIUM_DENY_LINKS='tel:*' mobium --driver wda --device <iphone> open 'tel:5550100' --app com.apple.mobilephone
+error: tel:5550100 is on this Mobium's deny list (tel:*)
+next: only whoever starts Mobium can change the deny list (MOBIUM_DENY_LINKS, or mobium mcp --deny-link)
+```
+
+On the Pixel:
+
+```
+$ MOBIUM_APPS=dev.mobium.shop mobium --device <pixel> open 'mobiumshop://bugs?off=all'
+opened mobiumshop://bugs?off=all
+
+$ MOBIUM_APPS=dev.mobium.shop MOBIUM_ALLOW_LINKS='mobiumshop://*=dev.mobium.shop' mobium --device <pixel> open 'mobiumshop://bugs?off=all'
+gave mobiumshop://bugs?off=all to dev.mobium.shop (link rule mobiumshop://*=dev.mobium.shop)
+
+$ MOBIUM_APPS=dev.mobium.shop MOBIUM_ALLOW_LINKS='https://shop.example.com/*=dev.mobium.shop' mobium --device <pixel> open 'https://shop.example.com/cart'
+error: dev.mobium.shop does not open https://shop.example.com/cart: it declares no activity for that link
+next: the link rule https://shop.example.com/*=dev.mobium.shop sends it there; only whoever starts Mobium can change the rule (MOBIUM_ALLOW_LINKS, or mobium mcp --allow-link)
+```
+
+Through `mobium mcp`, on either phone:
+
+```
+{"url": "mobiumshop://bugs?off=all"} -> ok | gave mobiumshop://bugs?off=all to dev.mobium.shop (link rule mobiumshop://*=dev.mobium.shop)
+{"url": "sms:5550100"} -> isError | sms:5550100 is on this Mobium's deny list (sms:*) / next: only whoever starts Mobium can change the deny list (MOBIUM_DENY_LINKS, or mobium mcp --deny-link)
+{"url": "tel:5550100", "app": "dev.mobium.shop"} -> isError | tel:5550100 is on this Mobium's deny list (tel:*) / next: only whoever starts Mobium can change the deny list (MOBIUM_DENY_LINKS, or mobium mcp --deny-link)
+```
+
+The Pixel's first link says "opened" without "in": the shop was already in
+front, so no other app came forward to name.
 
 ## 6. What giving a link to an app does not test
 
