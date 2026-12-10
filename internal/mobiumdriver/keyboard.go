@@ -540,7 +540,7 @@ func (w *WDA) confirmPassword(ctx context.Context, had int, text string) (*Focus
 		if err := w.w3c.clearElement(ctx, id); err != nil {
 			return nil, err
 		}
-		if err := w.w3c.setElementValueAt(ctx, id, text, typingFrequencies[attempt]); err != nil {
+		if err := w.w3c.setElementValueAt(ctx, id, text, w.typingFrequency(attempt)); err != nil {
 			return nil, err
 		}
 	}
@@ -643,7 +643,7 @@ func (w *WDA) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, er
 		if err := w.w3c.clearElement(ctx, id); err != nil {
 			return nil, err
 		}
-		if err := w.w3c.setElementValueAt(ctx, id, want, typingFrequencies[attempt]); err != nil {
+		if err := w.w3c.setElementValueAt(ctx, id, want, w.typingFrequency(attempt)); err != nil {
 			return nil, err
 		}
 	}
