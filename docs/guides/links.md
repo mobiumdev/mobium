@@ -140,12 +140,16 @@ handles most links:
 
 ```
 $ MOBIUM_APPS=dev.mobium.shop mobium --device emulator-5554 open 'mobiumshop://bugs?off=all'
-opened mobiumshop://bugs?off=all in dev.mobium.shop
+opened mobiumshop://bugs?off=all
 
 $ MOBIUM_APPS=dev.mobium.shop mobium --device emulator-5554 open 'https://shop.example.com/cart'
 error: https://shop.example.com/cart would open in com.android.chrome, and this Mobium may act only on dev.mobium.shop
 next: give the link to an allowed app with app, or open a link an allowed app handles
 ```
+
+The answer names an app only when a different one came forward: here the
+store was already in front. An approved App Link is resolved the same way,
+so it opens in its app under an app list with no rule (CHALLENGES 494).
 
 A link given to an app goes as `am start -p <package>`. Android then delivers
 it only if the app declares it, and refuses it otherwise:
@@ -163,16 +167,26 @@ on an Android 15 emulator and on an Android 17 phone.
 
 ### iOS
 
-iOS says which app took a link only after it opened, so under an app list
-every link with no app chosen is refused there:
+iOS itself says which app took a link only after it opened. On a
+simulator, Mobium reads the schemes the installed apps declare, so a custom
+scheme that one allowed app declares opens under an app list
+(CHALLENGES 493). A web link is refused, since the simulator's approvals are
+not read:
 
 ```
 $ MOBIUM_APPS=dev.mobium.shop mobium --driver wda --device <sim> open 'mobiumshop://bugs?off=all'
-error: app_open_url cannot tell which app mobiumshop://bugs?off=all would open in before it opens, and this Mobium may act only on dev.mobium.shop
+opened mobiumshop://bugs?off=all in dev.mobium.shop
+
+$ MOBIUM_APPS=dev.mobium.shop mobium --driver wda --device <sim> open 'https://shop.example.com/cart'
+error: app_open_url cannot tell which app https://shop.example.com/cart would open in before it opens, and this Mobium may act only on dev.mobium.shop
 next: give the link to an allowed app with app, which opens it there and nowhere else
 ```
 
-An allow rule, or `app`, opens it. The link goes through XCTest's
+A real iPhone's apps are not on the Mac, so there every link with no app
+chosen is refused, the store's own scheme included ([on real
+phones](#on-real-phones)).
+
+An allow rule, or `app`, opens any of them. The link goes through XCTest's
 open-with-application, on a simulator and on an iPhone alike:
 
 ```
@@ -203,7 +217,7 @@ iOS 27.2.1, with Morpho Market the only app allowed:
 
 | Case | Pixel | iPhone |
 | --- | --- | --- |
-| `--apps` only, `mobiumshop://bugs?off=all` | opened: Android named the shop in advance | refused: iOS cannot tell in advance |
+| `--apps` only, `mobiumshop://bugs?off=all` | opened: Android named the shop in advance | refused: a real iPhone cannot tell in advance |
 | a rule `mobiumshop://*=dev.mobium.shop` | given to the shop | given to the shop |
 | a rule giving `https://shop.example.com/*` to the shop | refused: the shop declares no such link | given to the shop as a URL |
 | deny `tel:*`, then `tel:5550100` | refused | refused |
