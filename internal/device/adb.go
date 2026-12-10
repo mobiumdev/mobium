@@ -1782,6 +1782,10 @@ var notificationKeyRe = regexp.MustCompile(`(?m)^\s*key=(\S+)`)
 var notificationTitleRe = regexp.MustCompile(`android\.title=String \((.*)\)`)
 var notificationTextRe = regexp.MustCompile(`android\.text=String \((.*)\)`)
 
+// notificationPostedRe is when the system last took the notification from
+// its app, on the device's clock; the app's own `when` may be any time.
+var notificationPostedRe = regexp.MustCompile(`mUpdateTimeMs=(\d+)`)
+
 // Notification is one entry in the shade.
 type Notification struct {
 	Package string `json:"package"`
@@ -1789,9 +1793,12 @@ type Notification struct {
 	Text    string `json:"text,omitempty"`
 	Tag     string `json:"tag,omitempty"`
 	Key     string `json:"key"`
+	// Posted is when the app last posted it, in milliseconds since the epoch
+	// on the device's clock; 0 where the platform does not say.
+	Posted int64 `json:"posted_ms,omitempty"`
 }
 
-// Notifications lists what is currently posted.
+// Notifications lists what is currently posted, newest first.
 //
 // `--noredact` matters: without it the text of anything the system considers
 // sensitive is replaced, and an assertion against it would pass or fail for
@@ -1801,7 +1808,10 @@ func (a *ADB) Notifications(ctx context.Context) ([]Notification, error) {
 	if err != nil {
 		return nil, err
 	}
-	text := string(out)
+	return parseNotifications(string(out)), nil
+}
+
+func parseNotifications(text string) []Notification {
 	locs := notificationKeyRe.FindAllStringSubmatchIndex(text, -1)
 
 	var list []Notification
@@ -1825,6 +1835,9 @@ func (a *ADB) Notifications(ctx context.Context) ([]Notification, error) {
 		if m := notificationTextRe.FindStringSubmatch(record); m != nil {
 			n.Text = m[1]
 		}
+		if m := notificationPostedRe.FindStringSubmatch(record); m != nil {
+			n.Posted, _ = strconv.ParseInt(m[1], 10, 64)
+		}
 		// The ranker posts a synthetic grouping record with no content; it is
 		// bookkeeping rather than something a user ever sees.
 		if n.Title == "" && n.Text == "" {
@@ -1832,7 +1845,8 @@ func (a *ADB) Notifications(ctx context.Context) ([]Notification, error) {
 		}
 		list = append(list, n)
 	}
-	return list, nil
+	sort.SliceStable(list, func(i, j int) bool { return list[i].Posted > list[j].Posted })
+	return list
 }
 
 // Toast is a system toast the device is showing, or has queued to show next.

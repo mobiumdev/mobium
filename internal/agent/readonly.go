@@ -48,7 +48,7 @@ var readArgs = map[string][]string{
 	"*":                 {"device", "driver"},
 	"app_accessibility": {"setting"},
 	"app_locale":        {"app"},
-	"app_notifications": {"app"},
+	"app_notifications": {"app", "wait_for", "since_ms", "timeout_ms"},
 	"app_speech":        {"limit", "listen"},
 }
 

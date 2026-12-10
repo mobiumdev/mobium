@@ -1074,7 +1074,8 @@ func GetToolSchemas() []Tool {
 				"nothing about whether the system accepted it. Opening the shade is what " +
 				"makes a notification tappable: until then it is not on screen and app_map " +
 				"cannot see it. Opening or closing the shade discards the refs from the last " +
-				"app_map, since it covers the app.",
+				"app_map, since it covers the app. Newest first; on Android each says when it " +
+				"was posted (posted_ms), and the result gives the device's clock (now_ms).",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
@@ -1100,6 +1101,22 @@ func GetToolSchemas() []Tool {
 						"description": "Read only this package's or bundle id's notifications. " +
 							"Required on a real Android phone, whose shade is its owner's; " +
 							"com.android.shell is the package of ones posted here.",
+					},
+					"wait_for": map[string]interface{}{
+						"type": "string",
+						"description": "Wait until a notification's title or text contains this, and return " +
+							"that notification. A banner is not in the screen's tree on Android, and a silent " +
+							"notification shows none, so this is how to wait for one the app posts.",
+					},
+					"since_ms": map[string]interface{}{
+						"type": "integer",
+						"description": "Only notifications posted at or after this time on the device's clock, " +
+							"in milliseconds since the epoch: pass the now_ms of a read before the action, so " +
+							"an older notification with the same text does not count. Android only.",
+					},
+					"timeout_ms": map[string]interface{}{
+						"type":        "integer",
+						"description": "With wait_for, how long to wait before failing, in milliseconds. Default 10000, maximum 120000.",
 					},
 				}),
 				"additionalProperties": false,

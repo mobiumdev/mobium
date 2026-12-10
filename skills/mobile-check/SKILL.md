@@ -443,6 +443,7 @@ mobium timezone Asia/Tokyo
 mobium notifications               # what is in the shade?
 mobium notifications --post "your code is 123456"
 mobium notifications --shade open  # now the notification can be tapped
+mobium notifications --app com.example.app --wait-for "code is" --since <now_ms>
 mobium toasts --text "Saved"       # Android: wait for a system toast
 ```
 
@@ -456,6 +457,11 @@ Every one of these can move the screen, so map again before acting.
   edge swipe is not back there. `mobium devices` names the mode.
 - **Calls and messages are emulator-only.** A real phone cannot be made to ring
   from outside. Mobium says which it is rather than failing obscurely.
+- **On Android a banner is not on the screen's tree.** `wait` and `text`
+  never see it, and a silent notification shows none. Wait for the
+  notification itself: read `now_ms` from `notifications --app <pkg> --json`,
+  act, then `notifications --app <pkg> --wait-for "<text>" --since <now_ms>`,
+  so an older one with the same words does not count.
 - **A notification cannot be tapped until the shade is open.** Until then it is
   not on screen and `map` cannot see it: `notifications --shade open`, then
   `map`, then tap it. Close the shade when finished, or every later locator

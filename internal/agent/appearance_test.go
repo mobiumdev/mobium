@@ -600,6 +600,11 @@ type notifyDriver struct {
 	shade    []bool
 	postFail error
 	phone    bool
+	// now is the device clock; arrive is posted on the arriveAt'th read.
+	now      int64
+	arrive   []device.Notification
+	arriveAt int
+	reads    int
 }
 
 func (n *notifyDriver) Snapshot(ctx context.Context) (*uitree.Tree, error) { return nil, nil }
@@ -609,6 +614,9 @@ func (n *notifyDriver) Name() string                                       { ret
 func (n *notifyDriver) Notifications(ctx context.Context, app string) ([]device.Notification, error) {
 	if app == "" && n.phone {
 		return nil, mobiumdriver.PrivateShadeError()
+	}
+	if n.reads++; n.reads == n.arriveAt {
+		n.list = append(append([]device.Notification{}, n.arrive...), n.list...)
 	}
 	return mobiumdriver.NotificationsFrom(n.list, app), nil
 }
@@ -624,6 +632,10 @@ func (n *notifyDriver) PostNotification(ctx context.Context, tag, title, text st
 func (n *notifyDriver) SetShade(ctx context.Context, open bool) error {
 	n.shade = append(n.shade, open)
 	return nil
+}
+
+func (n *notifyDriver) Now(ctx context.Context) (device.ClockReading, error) {
+	return device.ClockReading{Time: time.UnixMilli(n.now), Source: device.ClockDevice}, nil
 }
 
 var _ mobiumdriver.Notifications = (*notifyDriver)(nil)
@@ -1100,5 +1112,75 @@ func TestAPhoneRotationLockIsNotClaimed(t *testing.T) {
 	}
 	if got := textOf(res); !strings.Contains(got, "its rotation lock cannot be read") || strings.Contains(got, "rotation lock off") {
 		t.Errorf("answer %q", got)
+	}
+}
+
+// TestNotificationsWaitForSkipsAnOlderOne: a code posted before the action
+// holds the same words as the new one, and must not satisfy the wait.
+func TestNotificationsWaitForSkipsAnOlderOne(t *testing.T) {
+	h, s, d := withNotifications(t, device.Notification{
+		Package: "com.example.shop", Text: "Your code is 111111", Posted: 500,
+	})
+	d.now = 1000
+	d.arrive = []device.Notification{{Package: "com.example.shop", Text: "Your code is 222222", Posted: 1200}}
+	d.arriveAt = 3
+	res, err := callNotifications(h, s, map[string]interface{}{
+		"app": "com.example.shop", "wait_for": "code is", "since_ms": 1000, "timeout_ms": 5000,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := res.StructuredContent.(NotificationsView)
+	if len(view.Notifications) != 1 || view.Notifications[0].Posted != 1200 || view.Waited <= 0 {
+		t.Errorf("wait returned %+v", view)
+	}
+	if !strings.Contains(textOf(res), "222222") || strings.Contains(textOf(res), "111111") {
+		t.Errorf("wait listed %q", textOf(res))
+	}
+}
+
+// TestNotificationsReadGivesTheDeviceClock: now_ms is what a later wait
+// passes back as since_ms, so it has to be the device's.
+func TestNotificationsReadGivesTheDeviceClock(t *testing.T) {
+	h, s, d := withNotifications(t,
+		device.Notification{Package: "com.example.shop", Text: "old", Posted: 500},
+		device.Notification{Package: "com.example.shop", Text: "new", Posted: 1500},
+	)
+	d.now = 2000
+	res, err := callNotifications(h, s, map[string]interface{}{"since_ms": 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := res.StructuredContent.(NotificationsView)
+	if view.Now != 2000 || len(view.Notifications) != 1 || view.Notifications[0].Text != "new" {
+		t.Errorf("read since 1000 = %+v", view)
+	}
+}
+
+func TestNotificationsWaitTimesOutNamingWhatItSaw(t *testing.T) {
+	h, s, d := withNotifications(t, device.Notification{Package: "com.example.shop", Title: "Order shipped"})
+	d.now = 1000
+	_, err := callNotifications(h, s, map[string]interface{}{"wait_for": "code is", "timeout_ms": 300})
+	if mobiumerr.CodeOf(err) != mobiumerr.Timeout || !strings.Contains(err.Error(), "Order shipped") {
+		t.Errorf("err = %v, want a timeout naming what it saw", err)
+	}
+}
+
+// TestNotificationsSinceNeedsAPostTime: iOS does not say when a notification
+// was posted, so since_ms would drop every one of them.
+func TestNotificationsSinceNeedsAPostTime(t *testing.T) {
+	h, s, _ := withNotifications(t, device.Notification{Package: "com.example.shop", Text: "code is 1"})
+	s.backend = BackendWDA
+	_, err := callNotifications(h, s, map[string]interface{}{"wait_for": "code is", "since_ms": 1})
+	if mobiumerr.CodeOf(err) != mobiumerr.Unsupported {
+		t.Errorf("err = %v, want Unsupported", err)
+	}
+}
+
+func TestNotificationsWaitIsNotAPost(t *testing.T) {
+	h, s, d := withNotifications(t)
+	_, err := callNotifications(h, s, map[string]interface{}{"wait_for": "x", "text": "hello"})
+	if mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument || len(d.posted) != 0 {
+		t.Errorf("err = %v, posted %v", err, d.posted)
 	}
 }

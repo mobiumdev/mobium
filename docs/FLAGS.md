@@ -210,9 +210,12 @@ command mentions them.
 | `app_notifications` | `device` | string | _global_ --device |
 | `app_notifications` | `driver` | string | _global_ --driver |
 | `app_notifications` | `shade` | string | notifications |
+| `app_notifications` | `since_ms` | integer | notifications |
 | `app_notifications` | `tag` | string | notifications |
 | `app_notifications` | `text` | string | notifications |
+| `app_notifications` | `timeout_ms` | integer | notifications |
 | `app_notifications` | `title` | string | notifications |
+| `app_notifications` | `wait_for` | string | notifications |
 | `app_open_url` | `app` | string | open |
 | `app_open_url` | `device` | string | _global_ --device |
 | `app_open_url` | `driver` | string | _global_ --driver |
@@ -446,7 +449,7 @@ arguments and the two global flags.
 | `map` | app_map | --diff | diff |
 | `mcp` | — | --allow-link --apps --deny-link --mark-device-text --max-calls --max-duration --read-only | — |
 | `network` | app_network | --download --latency --no-proxy --offline --online --proxy --reset --upload | download_kbps, latency_ms, offline, proxy, reset, upload_kbps |
-| `notifications` | app_notifications | --app --post --shade --tag --title | app, shade, tag, text, title |
+| `notifications` | app_notifications | --app --post --shade --since --tag --timeout --title --wait-for | app, shade, since_ms, tag, text, timeout_ms, title, wait_for |
 | `open` | app_open_url | --app | app, url |
 | `orientation` | app_orientation | — | orientation |
 | `pipe` | — | — | — |

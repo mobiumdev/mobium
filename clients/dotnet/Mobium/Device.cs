@@ -1403,6 +1403,36 @@ namespace Mobium
             Maps(Field("app_notifications", Args("app", app), "notifications"));
 
         /// <summary>
+        /// The device's clock, in milliseconds since the epoch, to pass as
+        /// <c>sinceMs</c> to <see cref="WaitForNotification"/> after the action that
+        /// posts one (Android). 0 where the platform does not give one.
+        /// <paramref name="app"/> is required on a real Android phone.
+        /// </summary>
+        public long NotificationsNow(string? app)
+        {
+            var d = Data("app_notifications", app != null ? Args("app", app) : null);
+            return d.TryGetValue("now_ms", out var v) && v != null
+                ? Convert.ToInt64(v, System.Globalization.CultureInfo.InvariantCulture)
+                : 0;
+        }
+
+        /// <summary>
+        /// Waits for a notification whose title or text contains <paramref name="text"/>,
+        /// and returns it. On Android a banner is not in the screen's tree, so this is
+        /// how to wait for one. <paramref name="sinceMs"/>, from
+        /// <see cref="NotificationsNow"/> before the action, skips older ones with the
+        /// same text; 0 skips none.
+        /// </summary>
+        public IDictionary<string, object?> WaitForNotification(string text, string? app, long sinceMs, TimeSpan timeout)
+        {
+            var a = Args("wait_for", text, "timeout_ms", (long)timeout.TotalMilliseconds);
+            if (app != null) a["app"] = app;
+            if (sinceMs != 0) a["since_ms"] = sinceMs;
+            var found = Maps(Field("app_notifications", a, "notifications"));
+            return found.Count > 0 ? found[0] : new Dictionary<string, object?>(StringComparer.Ordinal);
+        }
+
+        /// <summary>
         /// Android's system toasts up now, the one on screen first. A system toast
         /// is not in the screen's tree, so <see cref="Text()"/> cannot see it.
         /// Each map has package and text.

@@ -1558,6 +1558,14 @@
     },
     {
       "tool": "app_notifications",
+      "arg": "since_ms",
+      "type": "integer",
+      "setBy": [
+        "notifications"
+      ]
+    },
+    {
+      "tool": "app_notifications",
       "arg": "tag",
       "type": "string",
       "setBy": [
@@ -1574,7 +1582,23 @@
     },
     {
       "tool": "app_notifications",
+      "arg": "timeout_ms",
+      "type": "integer",
+      "setBy": [
+        "notifications"
+      ]
+    },
+    {
+      "tool": "app_notifications",
       "arg": "title",
+      "type": "string",
+      "setBy": [
+        "notifications"
+      ]
+    },
+    {
+      "tool": "app_notifications",
+      "arg": "wait_for",
       "type": "string",
       "setBy": [
         "notifications"
@@ -3660,15 +3684,21 @@
         "--app",
         "--post",
         "--shade",
+        "--since",
         "--tag",
-        "--title"
+        "--timeout",
+        "--title",
+        "--wait-for"
       ],
       "sends": [
         "app",
         "shade",
+        "since_ms",
         "tag",
         "text",
-        "title"
+        "timeout_ms",
+        "title",
+        "wait_for"
       ]
     },
     {

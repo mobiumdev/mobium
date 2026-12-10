@@ -1841,9 +1841,35 @@ export class Device {
    * that app's; a real Android phone's shade is its owner's, so there it is
    * required.
    */
-  async notifications({ app } = {}) {
-    const data = (await this.#data('app_notifications', app ? { app } : undefined)) || {}
+  async notifications({ app, sinceMs } = {}) {
+    const args = {}
+    if (app) args.app = app
+    if (sinceMs !== undefined) args.since_ms = sinceMs
+    const data = (await this.#data('app_notifications', args)) || {}
     return data.notifications || []
+  }
+
+  /**
+   * The device's clock, in milliseconds since the epoch, to pass as sinceMs
+   * after the action that posts a notification (Android).
+   */
+  async notificationsNow({ app } = {}) {
+    const data = (await this.#data('app_notifications', app ? { app } : undefined)) || {}
+    return data.now_ms || 0
+  }
+
+  /**
+   * Waits for a notification whose title or text contains text, and returns
+   * it. On Android a banner is not in the screen's tree, so this is how to
+   * wait for one. Pass sinceMs from notificationsNow before the action, so an
+   * older notification with the same text does not count.
+   */
+  async waitForNotification(text, { app, sinceMs, timeoutMs = 10000 } = {}) {
+    const args = { wait_for: text, timeout_ms: timeoutMs }
+    if (app) args.app = app
+    if (sinceMs !== undefined) args.since_ms = sinceMs
+    const data = (await this.#data('app_notifications', args)) || {}
+    return (data.notifications || [])[0] || null
   }
 
   /**

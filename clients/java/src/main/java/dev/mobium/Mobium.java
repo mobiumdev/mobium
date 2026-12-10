@@ -2188,6 +2188,41 @@ public final class Mobium implements AutoCloseable {
     }
 
     /**
+     * The device's clock, in milliseconds since the epoch, to pass as
+     * {@code sinceMs} to {@link #waitForNotification} after the action that
+     * posts one (Android).
+     *
+     * @param app the package whose notifications to read, or null; required
+     *     on a real Android phone
+     * @return the device's clock, or 0 where the platform does not give one
+     */
+    public long notificationsNow(String app) {
+        Object now = data("app_notifications", app != null ? args("app", app) : null).get("now_ms");
+        return now instanceof Number ? ((Number) now).longValue() : 0;
+    }
+
+    /**
+     * Waits for a notification whose title or text contains {@code text}. On
+     * Android a banner is not in the screen's tree, so this is how to wait for
+     * one.
+     *
+     * @param text what the notification's title or text must contain
+     * @param app the package whose notifications to watch, or null; required
+     *     on a real Android phone
+     * @param sinceMs from {@link #notificationsNow} before the action, so an
+     *     older notification with the same text does not count; 0 for none
+     * @param timeout how long to wait before failing
+     * @return the notification, with its package, title, text and posted_ms
+     */
+    public Map<String, Object> waitForNotification(String text, String app, long sinceMs, Duration timeout) {
+        Map<String, Object> a = args("wait_for", text, "timeout_ms", timeout.toMillis());
+        if (app != null) a.put("app", app);
+        if (sinceMs != 0) a.put("since_ms", sinceMs);
+        List<Object> found = Json.asArray(data("app_notifications", a).get("notifications"));
+        return found.isEmpty() ? new LinkedHashMap<>() : Json.asObject(found.get(0));
+    }
+
+    /**
      * Android's system toasts up now, the one on screen first. A system toast
      * is not in the screen's tree, so {@code text} and {@code waitFor} cannot
      * see it.

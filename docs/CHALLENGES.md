@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-495 defects, 375 were found only by running against a real device. Forty-two
+500 defects, 380 were found only by running against a real device. Forty-two
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 493 and 494 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10610,6 +10610,30 @@ label inside it that the locator matched. `role=switch` and
 `role=checkbox` drop a match inside another match. On the same iPhone `set`
 and `unset` by text each moved the switch, and `role=switch` found one
 match for each switch row.
+
+### 500. An Android banner is not in the tree, and a wait matched an old notification
+
+**Found by:** waiting for MobiumApp's one-time code on a Pixel 8 Pro,
+Android 17, to check 498 on Android.
+
+**What it broke:** `wait` and `text` never saw the code's banner. The cause
+was not 422's hiding: Mobium reads only the active window on a phone, and a
+heads-up banner is SystemUI's window. During a banner SystemUI logged
+"PEEK allowed", and the tree held no SystemUI node, 3 of 3 on the Pixel and
+on an Android 17 emulator. A silent notification shows no banner at all,
+nor does one Android holds back after a burst ("PEEK suppressed:
+avalanche"). `app_notifications` did read the code, but it could not wait,
+and it gave no time: with an earlier code still posted, a test could not
+tell the new one from the old.
+
+**Fixed:** `app_notifications` waits with `wait_for`. Each notification
+gives `posted_ms`, the time the system stamped (`mUpdateTimeMs`), newest
+first, and the result gives the device's clock as `now_ms`. `since_ms`
+skips anything older: read `now_ms`, act, then wait with it. On the Pixel
+the wait found the new code 5 of 5, in 0.23 to 0.26s, each the code on the
+app's screen. With `since_ms` taken after the send it timed out; without
+`since_ms` an older code matched in 0.29s. iOS gives no post time, so
+there `since_ms` is refused.
 
 ## Findings that were not defects
 

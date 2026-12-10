@@ -377,7 +377,9 @@ export class Device {
   incomingCall(action?: 'ring' | 'accept' | 'hang', number?: string): Promise<void>
   sms(text: string, from?: string): Promise<void>
   timezone(tz?: string): Promise<string>
-  notifications(): Promise<Data[]>
+  notifications(options?: { app?: string; sinceMs?: number }): Promise<Data[]>
+  notificationsNow(options?: { app?: string }): Promise<number>
+  waitForNotification(text: string, options?: { app?: string; sinceMs?: number; timeoutMs?: number }): Promise<Data | null>
   toasts(options?: { app?: string }): Promise<Data[]>
   waitForToast(text: string, options?: { app?: string; timeoutMs?: number }): Promise<Data | null>
   postNotification(text: string, title?: string): Promise<Data[]>
