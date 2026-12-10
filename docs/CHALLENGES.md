@@ -10513,6 +10513,33 @@ restart then passed 10 times in 10, in about 1.4s. An app killed and not
 restarted reads as the home screen in about 8.3s, as before. `app_alert`
 returns the error when the screen cannot be read.
 
+### 496. A real iPhone dropped typed keys, and the retry hid it
+
+**Found by:** recording a demo on an iPhone 15 Plus, iOS 27.2.1. `mobium
+fill` into MobiumApp's seed field, a number pad, showed `10`, then `1003`,
+then an empty field, before it held `1000003`.
+
+**What it broke:** WebDriverAgent types at 60 keys a second, and on a
+real iPhone a fill into a field it had just cleared lost keys from the
+middle. Four recorded fills of `1234567` left `127`, `12567`, `1267` and
+`12567`, and about 12 of 16 timed fills needed the retry. `SetText` reads
+the field back and types again more slowly (61, 108), so every answer was
+right. But each such fill took about 1.5s longer, and the app saw the
+short number first. A field that searches or submits as you type acts on
+it. Repeated digits made no difference. A field already typed into lost
+nothing.
+
+**Not the cause:** waiting until the keyboard's frame held still, and
+four seconds of focus before the fill, left the drops as they were. At 20
+keys a second the second key was lost in 4 of 6 fills.
+
+**Fixed:** on a real iPhone, typing starts at 10 keys a second, then 6,
+then 3. Six recorded and twelve timed fills right after a launch were
+right the first time, in about 2.5s. With the keyboard already up, seven
+keys take about half a second longer than before. Typing the first key,
+pausing and typing the rest at full speed was right too, but slower.
+Simulators keep the server's speed first.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.

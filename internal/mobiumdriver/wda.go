@@ -523,6 +523,27 @@ const setTextAttempts = 3
 // 60.
 var typingFrequencies = [setTextAttempts]int{0, 20, 6}
 
+// phoneTypingFrequencies is the same for a real iPhone, which drops keys at
+// the server's speed: a fill into MobiumApp's seed field, cleared and so
+// focused a moment before, took 1234567 as 127, 12567, 1267 and 12567 in
+// four of four. Each read back wrong and was typed again, right, so no
+// answer was wrong; but each such fill took 1.5 s longer, and the app saw
+// the short number first, which a field that searches or submits as you
+// type acts on. At 20 keys a second it lost the second key in four of six;
+// at 10, none in eighteen. A field already typed into lost nothing at the
+// server's speed, and 10 costs it half a second for seven keys. Waiting for
+// the keyboard to stop moving and four seconds of focus first changed
+// nothing; a pause after the first key was slower than 10. CHALLENGES 496.
+var phoneTypingFrequencies = [setTextAttempts]int{10, 6, 3}
+
+// typingFrequency is how fast attempt i, counted from 0, types.
+func (w *WDA) typingFrequency(i int) int {
+	if w.phone != nil {
+		return phoneTypingFrequencies[i]
+	}
+	return typingFrequencies[i]
+}
+
 // PhoneHomeScreen is a driver that can tell a real phone's home screen is
 // in front, which a trace does not record.
 type PhoneHomeScreen interface {
@@ -737,7 +758,7 @@ func (w *WDA) SetText(ctx context.Context, n *uitree.Node, text string) error {
 			if err := w.w3c.clearElement(ctx, elID); err != nil {
 				return err
 			}
-			if err := w.w3c.setElementValueAt(ctx, elID, text, typingFrequencies[attempt-1]); err != nil {
+			if err := w.w3c.setElementValueAt(ctx, elID, text, w.typingFrequency(attempt-1)); err != nil {
 				return err
 			}
 			if held, err = w.secureLength(ctx, elID); err != nil {
@@ -758,13 +779,13 @@ func (w *WDA) SetText(ctx context.Context, n *uitree.Node, text string) error {
 		}
 		return mobiumerr.New(mobiumerr.NotConfirmed, "typed %d characters into the password field and it holds %d — "+
 			"the keystrokes did not all arrive, and retrying %d times, down to %d keys a second, did not recover "+
-			"them", want, held, setTextAttempts-1, typingFrequencies[setTextAttempts-1])
+			"them", want, held, setTextAttempts-1, w.typingFrequency(setTextAttempts-1))
 	}
 
 	var got string
 	masked := -1
 	for attempt := 1; attempt <= setTextAttempts; attempt++ {
-		if err := w.w3c.setElementValueAt(ctx, elID, text, typingFrequencies[attempt-1]); err != nil {
+		if err := w.w3c.setElementValueAt(ctx, elID, text, w.typingFrequency(attempt-1)); err != nil {
 			return err
 		}
 		got, err = w.w3c.elementValue(ctx, elID)
@@ -830,7 +851,7 @@ func (w *WDA) SetText(ctx context.Context, n *uitree.Node, text string) error {
 		return mobiumerr.New(mobiumerr.NotConfirmed, "typed %d characters into what turned out to be a password "+
 			"field and it holds %d — the keystrokes did not all arrive, and retrying %d times, down to %d keys a "+
 			"second, did not recover them", len([]rune(text)), masked, setTextAttempts-1,
-			typingFrequencies[setTextAttempts-1])
+			w.typingFrequency(setTextAttempts-1))
 	}
 	// Nothing took a single key, and the target is no text field: blaming a
 	// dropped keystroke sends the caller to retry what cannot work. MobiumApp's
@@ -846,7 +867,7 @@ func (w *WDA) SetText(ctx context.Context, n *uitree.Node, text string) error {
 	}
 	return mobiumerr.New(mobiumerr.NotConfirmed, "typed %q and the field holds %q — iOS dropped a keystroke, and "+
 		"retrying %d times, down to %d keys a second, did not recover it", text, got, setTextAttempts-1,
-		typingFrequencies[setTextAttempts-1])
+		w.typingFrequency(setTextAttempts-1))
 }
 
 // formatted reports whether got is text with separators added: every
