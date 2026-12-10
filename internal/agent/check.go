@@ -84,8 +84,11 @@ func (h *Handlers) checkOn(ctx context.Context, s *session, args map[string]inte
 	}
 
 	// Aimed like any tap, so a control the app drew over this one is not
-	// pressed in its place (CHALLENGES 115).
-	aimed, aim, err := h.resolveAim(ctx, s, target)
+	// pressed in its place (CHALLENGES 115), and at the control whose state
+	// is set rather than the label the target matched inside it: on an
+	// iPhone, iOS 27's Settings, a tap on a switch row's label button left
+	// the switch as it was.
+	aimed, aim, err := h.resolveAimOf(ctx, s, target, stateOf)
 	if err != nil {
 		return nil, err
 	}

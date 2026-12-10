@@ -361,7 +361,7 @@ func (w *WDA) Snapshot(ctx context.Context) (*uitree.Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	return hideTree(t, w.phone != nil, iosPrivate, true), nil
+	return hideTree(t, w.phone != nil, iosPrivateIn(t), true), nil
 }
 
 // staleAppWait bounds how long a read waits for WebDriverAgent to find an

@@ -253,3 +253,57 @@ func TestPhoneScreenshotMasksTheShade(t *testing.T) {
 		t.Errorf("an unreadable screen: %v, captured %v", err, took)
 	}
 }
+
+// bannerOverApp is what underBanner hands back on a phone: the app's tree,
+// with SpringBoard's banner hung last on its root.
+func bannerOverApp(t *testing.T, sender, body string) *uitree.Tree {
+	t.Helper()
+	tree, err := uitree.ParseIOS([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="MobiumApp" label="MobiumApp" enabled="true" visible="true" accessible="false" x="0" y="0" width="430" height="932" index="0">
+  <XCUIElementTypeStaticText type="XCUIElementTypeStaticText" value="One-time code" name="otpTitle" label="One-time code" enabled="true" visible="true" accessible="true" x="20" y="200" width="300" height="30" index="0"/>
+</XCUIElementTypeApplication>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, err := uitree.ParseIOS([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="SpringBoard" label="SpringBoard" enabled="true" visible="true" accessible="false" x="0" y="0" width="430" height="932" index="0">
+  <XCUIElementTypeOther type="XCUIElementTypeOther" name="NotificationShortLookView" label="` + sender + `, now, MobiumApp, ` + body + `" enabled="true" visible="true" accessible="true" x="8" y="58" width="414" height="67" index="0"/>
+</XCUIElementTypeApplication>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var banner *uitree.Node
+	board.Walk(func(n *uitree.Node) bool {
+		if n.TestID == iosNotificationID {
+			banner = n
+		}
+		return banner == nil
+	})
+	banner.Parent = tree.Root
+	tree.Root.Children = append(tree.Root.Children, banner)
+	return tree
+}
+
+// TestPhoneKeepsTheFrontAppsOwnBanner: on a real iPhone a banner MobiumApp
+// posted over itself was blanked, and with it everything naming MobiumApp,
+// its own root included, so its screenshot came back black. Its own banner
+// is its output; another app's stays the owner's.
+func TestPhoneKeepsTheFrontAppsOwnBanner(t *testing.T) {
+	tree := bannerOverApp(t, "MOBIUMAPP", "Your MobiumApp code is 123456")
+	hideTree(tree, true, iosPrivateIn(tree), true)
+	if !strings.Contains(shown(tree), "Your MobiumApp code is 123456") || !strings.Contains(shown(tree), "One-time code") {
+		t.Errorf("the app's own banner or screen was hidden: %q", shown(tree))
+	}
+	if len(tree.HiddenAreas) != 0 {
+		t.Errorf("masked %v", tree.HiddenAreas)
+	}
+
+	other := bannerOverApp(t, "MESSAGES", "the owner's message")
+	hideTree(other, true, iosPrivateIn(other), true)
+	if strings.Contains(shown(other), "the owner's message") {
+		t.Errorf("another app's banner reached a tool: %q", shown(other))
+	}
+	if !strings.Contains(shown(other), "One-time code") {
+		t.Errorf("the app under another app's banner was hidden: %q", shown(other))
+	}
+}

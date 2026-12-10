@@ -783,6 +783,13 @@ func (l Locator) resolveOwn(t *Tree) []*Node {
 	if len(exact) == 1 {
 		return exact
 	}
+	if l.Kind == KindRole && (l.Value == "switch" || l.Value == "checkbox") {
+		// A switch inside a switch is one control. On an iPhone, iOS 27's
+		// Settings reports a switch row as a switch, with the switch drawn
+		// at its end inside it, so role=switch on a page with one switch
+		// found two while map printed one.
+		return withinNone(out)
+	}
 	if l.Kind != KindText && l.Kind != KindLabel {
 		return out
 	}
@@ -865,6 +872,24 @@ func namedByHint(n *Node) bool {
 // that could not take it. CHALLENGES 247.
 // withoutCopies drops each node inside another of the list that has its
 // class, test ID and bounds: one control reported twice.
+// withinNone keeps the nodes that are not inside another of nodes.
+func withinNone(nodes []*Node) []*Node {
+	kept := nodes[:0:0]
+	for _, n := range nodes {
+		inside := false
+		for _, m := range nodes {
+			if m != n && n.Within(m) {
+				inside = true
+				break
+			}
+		}
+		if !inside {
+			kept = append(kept, n)
+		}
+	}
+	return kept
+}
+
 func withoutCopies(nodes []*Node) []*Node {
 	kept := nodes[:0:0]
 	for _, n := range nodes {
