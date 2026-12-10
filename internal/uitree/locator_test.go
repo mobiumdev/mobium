@@ -465,3 +465,31 @@ func TestQuotedValueEscapesRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// On an iPhone, iOS 27's Settings reports a switch row as a switch with the
+// switch drawn at its end inside it: one control, found twice by
+// role=switch. Two switches side by side stay two.
+func TestRoleSwitchInsideASwitchIsOne(t *testing.T) {
+	tree, err := ParseIOS([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<XCUIElementTypeApplication type="XCUIElementTypeApplication" name="Settings" label="Settings" enabled="true" visible="true" accessible="false" x="0" y="0" width="430" height="932" index="0">
+  <XCUIElementTypeSwitch type="XCUIElementTypeSwitch" value="0" name="ALLOW_NOTIFICATIONS_ID" label="Allow Notifications" enabled="true" visible="true" accessible="true" x="40" y="143" width="350" height="29" index="0">
+    <XCUIElementTypeButton type="XCUIElementTypeButton" name="ALLOW_NOTIFICATIONS_ID" label="Allow Notifications" enabled="true" visible="true" accessible="false" x="40" y="146" width="142" height="22" index="0"/>
+    <XCUIElementTypeSwitch type="XCUIElementTypeSwitch" value="0" enabled="true" visible="true" accessible="false" x="329" y="143" width="63" height="29" index="1"/>
+  </XCUIElementTypeSwitch>
+  <XCUIElementTypeSwitch type="XCUIElementTypeSwitch" value="1" name="Sounds" label="Sounds" enabled="true" visible="true" accessible="true" x="40" y="200" width="350" height="29" index="1"/>
+</XCUIElementTypeApplication>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := ParseLocator("role=switch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := l.Resolve(tree)
+	if len(got) != 2 || got[0].Label != "Allow Notifications" || got[1].Label != "Sounds" {
+		for _, n := range got {
+			t.Logf("match: %s %q %v", n.Class, n.Label, n.Bounds)
+		}
+		t.Fatalf("role=switch found %d, want the two rows", len(got))
+	}
+}

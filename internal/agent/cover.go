@@ -39,11 +39,20 @@ type CoverView struct {
 // takes touches — a pass-through view and a plain one are identical there —
 // and refusing the pass-through case would refuse a tap that works.
 func (h *Handlers) resolveAim(ctx context.Context, s *session, target string) (*uitree.Node, uitree.Aim, error) {
+	return h.resolveAimOf(ctx, s, target, nil)
+}
+
+// resolveAimOf is resolveAim aimed at pick(node), the node the action is for,
+// when that is not the one the target matched.
+func (h *Handlers) resolveAimOf(ctx context.Context, s *session, target string, pick func(*uitree.Node) *uitree.Node) (*uitree.Node, uitree.Aim, error) {
 	start := time.Now()
 	for {
 		node, tree, err := h.resolveNode(ctx, s, target)
 		if err != nil {
 			return nil, uitree.Aim{}, err
+		}
+		if pick != nil {
+			node = pick(node)
 		}
 		aim := tree.AimAt(node)
 		if aim.Blocker == nil {

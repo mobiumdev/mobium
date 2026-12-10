@@ -3,6 +3,7 @@ package mobiumdriver
 import (
 	"context"
 	"encoding/xml"
+	"strings"
 	"sync"
 
 	"github.com/mobiumdev/mobium/internal/device"
@@ -30,6 +31,47 @@ func androidPrivateElement(el xml.StartElement) bool {
 }
 
 func iosPrivate(n *uitree.Node) bool { return n.TestID == iosNotificationID }
+
+// iosPrivateIn is iosPrivate for one tree, less the banner the app in front
+// posted itself. That banner is the app's own output, which a test asserts
+// on like any other text; hidden, it also hid everything naming the app,
+// the app's own root included, and a screenshot came back black.
+func iosPrivateIn(t *uitree.Tree) func(*uitree.Node) bool {
+	own := ownBanner(t)
+	return func(n *uitree.Node) bool { return iosPrivate(n) && n != own }
+}
+
+// ownBanner is a banner hung beside the app it shows over (as underBanner
+// lays it, on the tree's root) whose sender is that app, or nil. A banner's label
+// starts with its sender's display name, in capitals on iOS 26 and 27
+// ("MOBIUMAPP, now, Mobium, ..."), and carries no bundle id; the
+// application element's label is the app's display name. Notification Center and the lock screen
+// are SpringBoard's tree, whose root is no sender, so they stay hidden.
+func ownBanner(t *uitree.Tree) *uitree.Node {
+	if t == nil || t.Root == nil {
+		return nil
+	}
+	app := ""
+	for _, n := range t.Root.Children {
+		if n.Class == "XCUIElementTypeApplication" {
+			app = strings.TrimSpace(n.Label)
+			break
+		}
+	}
+	if app == "" || strings.EqualFold(app, "SpringBoard") {
+		return nil
+	}
+	for _, n := range t.Root.Children {
+		if n.TestID != iosNotificationID {
+			continue
+		}
+		sender, _, _ := strings.Cut(n.Label, ",")
+		if strings.EqualFold(strings.TrimSpace(sender), app) {
+			return n
+		}
+	}
+	return nil
+}
 
 func iosPrivateElement(el xml.StartElement) bool {
 	return uitree.AttrValue(el, "name") == iosNotificationID

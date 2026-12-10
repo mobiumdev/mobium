@@ -254,3 +254,49 @@ func TestInWebView(t *testing.T) {
 		t.Error("the WebView itself, or nothing, is not part of a page")
 	}
 }
+
+// rowSwitchDriver is iOS 27's Settings row on an iPhone: a switch whose
+// label is also a button inside it, which a text locator matches. A tap on
+// the label button left the switch as it was; only one on the switch
+// itself changed it.
+type rowSwitchDriver struct {
+	fakeDriver
+	on   bool
+	taps [][2]int
+}
+
+func (d *rowSwitchDriver) Snapshot(ctx context.Context) (*uitree.Tree, error) {
+	sw := &uitree.Node{Label: "Allow Notifications", Class: "XCUIElementTypeSwitch",
+		Bounds: uitree.Rect{X1: 120, Y1: 429, X2: 1170, Y2: 516}, Clickable: true, Checkable: true,
+		Checked: d.on, Displayed: true, Enabled: true}
+	label := &uitree.Node{Label: "Allow Notifications", Class: "XCUIElementTypeButton",
+		Bounds: uitree.Rect{X1: 120, Y1: 438, X2: 546, Y2: 504}, Displayed: true, Enabled: true}
+	root := &uitree.Node{Class: "hierarchy", Displayed: true, Children: []*uitree.Node{sw}}
+	sw.Children, sw.Parent, label.Parent = []*uitree.Node{label}, root, sw
+	return &uitree.Tree{Root: root}, nil
+}
+
+func (d *rowSwitchDriver) Tap(ctx context.Context, x, y int) error {
+	d.taps = append(d.taps, [2]int{x, y})
+	if x > 546 {
+		d.on = !d.on
+	}
+	return nil
+}
+
+func (d *rowSwitchDriver) Name() string { return "row-switch-fake" }
+
+func TestSetAimsAtTheSwitchNotItsLabel(t *testing.T) {
+	d := &rowSwitchDriver{}
+	h := NewHandlers()
+	h.implicitWait, h.settleWindow = 0, 0
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendWDA}
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	defer cancel()
+	if _, err := h.checkOn(ctx, s, map[string]interface{}{"target": `text="Allow Notifications"`}); err != nil {
+		t.Fatalf("set by its label: %v (taps %v)", err, d.taps)
+	}
+	if !d.on || len(d.taps) != 1 {
+		t.Errorf("switch on=%v after taps %v", d.on, d.taps)
+	}
+}

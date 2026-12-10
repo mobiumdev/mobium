@@ -10568,6 +10568,49 @@ On a real phone it reads one named app's toasts. A toast with a view of its
 own has no text in the queue, and is not listed. iOS has no system toasts.
 `graybox-hooks.sh` reads the hook's system toast on Android.
 
+### 498. On an iPhone, an app's own banner was hidden, and blacked out its screenshot
+
+**Found by:** reading a banner on a real iPhone after it read on a simulator.
+On an iPhone 15 Plus, iOS 27.2.1, MobiumApp's OTP screen posts its code as
+a notification, shown as a banner over the app.
+
+**What it broke:** the banner was on screen in a raw capture, and `wait`,
+`find`, `text` and `source` saw none of it, 4 times in 4. On an iOS 26.5
+simulator the same kind of banner was read 3 times in 3. Since 422 a real
+phone's notifications are blanked before any tool sees them, and that took
+the app's own banner too. Hiding a notification also hides everything that
+names its app, and MobiumApp's own root is labeled "MobiumApp", so
+`screenshot` came back all black while the banner was up.
+
+**Fixed:** a banner laid over the app it came from is the app's output, and
+is kept. Its label starts with its sender's display name ("MOBIUMAPP, now,
+…") and carries no bundle id, so the sender is matched to the app's own
+label. Any other app's banner, Notification Center and the lock screen stay
+hidden. On the same iPhone `wait` found the banner 3 times in 3, and the
+screenshot showed the app with its banner. While a banner is up,
+WebDriverAgent reads SpringBoard, which took 2.4 to 3.6s against 0.5s for
+the app, so a read then takes about 3 to 4s. `source` still blanks every
+banner on a phone. Android's heads-up banners are still hidden on a real
+phone with the rest of SystemUI.
+
+### 499. A switch set by its label on an iPhone's Settings did not move
+
+**Found by:** turning on a notification setting on a real iPhone, iOS
+27.2.1, for 498.
+
+**What it broke:** iOS 27's Settings reports a switch row as a switch, with
+its label as a button inside it and the switch drawn at its end inside it
+too. `set text="Allow Notifications"` read the state from the switch row
+but tapped the label button that the text matched, which left the switch
+as it was, and failed. `role=switch` found two on a page with one switch,
+while `map` printed one. Only the map ref worked.
+
+**Fixed:** `set` and `unset` tap the control whose state they set, not the
+label inside it that the locator matched. `role=switch` and
+`role=checkbox` drop a match inside another match. On the same iPhone `set`
+and `unset` by text each moved the switch, and `role=switch` found one
+match for each switch row.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.
