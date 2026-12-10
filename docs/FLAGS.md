@@ -343,6 +343,11 @@ command mentions them.
 | `app_timezone` | `device` | string | _global_ --device |
 | `app_timezone` | `driver` | string | _global_ --driver |
 | `app_timezone` | `timezone` | string | timezone |
+| `app_toasts` | `app` | string | toasts |
+| `app_toasts` | `device` | string | _global_ --device |
+| `app_toasts` | `driver` | string | _global_ --driver |
+| `app_toasts` | `text` | string | toasts |
+| `app_toasts` | `timeout_ms` | integer | toasts |
 | `app_trace` | `action` | string | trace |
 | `app_trace` | `device` | string | _global_ --device |
 | `app_trace` | `driver` | string | _global_ --driver |
@@ -479,6 +484,7 @@ arguments and the two global flags.
 | `text` | app_text | — | target |
 | `time` | app_time | — | — |
 | `timezone` | app_timezone | — | timezone |
+| `toasts` | app_toasts | --app --text --timeout | app, text, timeout_ms |
 | `trace` | app_trace | --name --no-maps --no-screenshots --output | action, maps, name, path, screenshots |
 | `type` | app_type | — | target, text |
 | `ui` | — | --port | — |

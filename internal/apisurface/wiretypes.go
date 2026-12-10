@@ -64,6 +64,7 @@ var GoWireTypes = map[string][2]string{
 	"MapChange":         {"internal/agent", "ChangeView"},
 	"MapDiff":           {"internal/agent", "MapDiffView"},
 	"Notification":      {"internal/device", "Notification"},
+	"Toast":             {"internal/device", "Toast"},
 	"OriginStorage":     {"internal/webview", "OriginStorage"},
 	"PageSource":        {"internal/agent", "SourceView"},
 	"Recording":         {"internal/agent", "RecordView"},

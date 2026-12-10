@@ -11,6 +11,8 @@
 #   - raiseToast: the toast the app draws says what was sent — an ASCII
 #                 message, then one that is not, which a phone's keyboard
 #                 would drop if it were typed as it is;
+#   - system:     on Android, the system toast the hook raises too, which
+#                 the screen's tree does not hold, read with app_toasts;
 #   - toasts:     five raised at once, and the screen still reads: on Android
 #                 each is also a system toast, and while one was up no read
 #                 got through, until the session turned UiAutomator2's toast
@@ -50,6 +52,15 @@ for msg in "Toast raised by test script" "Привет, café — 5 ✓"; do
   [ "$shown" = "$msg" ] || fail "the toast says \"$shown\", not \"$msg\""
 done
 row "raiseToast" "the app's toast says what was sent, ASCII and not"
+
+# On Android the hook raises a system toast too, which the screen's tree
+# does not hold: only app_toasts reads it.
+if $M toasts --app "$APP" >/dev/null 2>&1; then
+  $M hook raiseToast "System toast check" >/dev/null || fail "hook raiseToast for the system toast"
+  said=$($M toasts --app "$APP" --text "System toast check") || fail "no system toast: $said"
+  [ "$said" = "$APP — System toast check" ] || fail "toasts said $said"
+  row "system" "the system toast is read with its app and text"
+fi
 
 for i in 1 2 3 4 5; do $M hook raiseToast "queued $i" >/dev/null || fail "hook raiseToast queued $i"; done
 shown=$($M text testid=hookToast 2>&1) || fail "the screen did not read with toasts up: $shown"

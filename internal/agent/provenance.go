@@ -44,6 +44,7 @@ var deviceTextFields = map[string][]string{
 	"app_scroll_to":     {"element.label", "element.value", "element.locator.value"},
 	"app_alert":         {"text", "buttons[]", "pressed"},
 	"app_notifications": {"notifications[].title", "notifications[].text"},
+	"app_toasts":        {"toasts[].text"},
 	"app_clipboard":     {"text"},
 	"app_logs":          {"entries[].message", "entries[].text"},
 	"app_crashes":       {"crashes[].summary", "crashes[].text"},

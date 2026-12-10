@@ -18,11 +18,11 @@ differently.
 
 | | |
 | --- | --- |
-| Tools | **78** |
-| CLI commands registered | 88 |
-| …visible in `mobium --help` | 87 |
+| Tools | **79** |
+| CLI commands registered | 89 |
+| …visible in `mobium --help` | 88 |
 | …hidden | 1 (pipe) |
-| Command constructors in source | 96 (includes `daemon start`, `stop`, `status`) |
+| Command constructors in source | 97 (includes `daemon start`, `stop`, `status`) |
 | Client libraries | 5 |
 
 Those three command counts differ on purpose, and the arithmetic is asserted
@@ -105,23 +105,24 @@ been wrong twice.
 | 69 | `app_text` | `text` | `Text` | `text` | `text` | `text` |
 | 70 | `app_time` | `time` | `DeviceTime` | `device_time` | `deviceTime` | `deviceTime` |
 | 71 | `app_timezone` | `timezone` | `Timezone` | `timezone` | `timezone` | `timezone` |
-| 72 | `app_trace` | `trace` | `TraceStart` | `trace_start` | `traceStart` | `traceStart` |
-| 73 | `app_type` | `type` | `Type` | `type` | `type` | `type` |
-| 74 | `app_uninstall` | `uninstall` | `Uninstall` | `uninstall` | `uninstall` | `uninstall` |
-| 75 | `app_upload` | `upload` | `PushPath` | `upload` | `upload` | `upload` |
-| 76 | `app_verdict` | `verdict` | `Verdict` | `verdict` | `verdict` | `verdict` |
-| 77 | `app_wait_for` | `wait` | `WaitFor` | `wait_for` | `waitFor` | `waitFor` |
-| 78 | `app_zoom` | `zoom` | `Zoom` | `zoom` | `zoom` | `zoom` |
+| 72 | `app_toasts` | `toasts` | `Toasts` | `toasts` | `toasts` | `toasts` |
+| 73 | `app_trace` | `trace` | `TraceStart` | `trace_start` | `traceStart` | `traceStart` |
+| 74 | `app_type` | `type` | `Type` | `type` | `type` | `type` |
+| 75 | `app_uninstall` | `uninstall` | `Uninstall` | `uninstall` | `uninstall` | `uninstall` |
+| 76 | `app_upload` | `upload` | `PushPath` | `upload` | `upload` | `upload` |
+| 77 | `app_verdict` | `verdict` | `Verdict` | `verdict` | `verdict` | `verdict` |
+| 78 | `app_wait_for` | `wait` | `WaitFor` | `wait_for` | `waitFor` | `waitFor` |
+| 79 | `app_zoom` | `zoom` | `Zoom` | `zoom` | `zoom` | `zoom` |
 
 ## Client coverage
 
 | Client | Source | Tools reached |
 | --- | --- | --- |
-| go | [clients/go/mobium.go](../clients/go/mobium.go) | 78 / 78 |
-| python | [clients/python/mobium/_device.py](../clients/python/mobium/_device.py) | 78 / 78 |
-| javascript | [clients/javascript/index.js](../clients/javascript/index.js) | 78 / 78 |
-| java | [clients/java/src/main/java/dev/mobium/Mobium.java](../clients/java/src/main/java/dev/mobium/Mobium.java) | 78 / 78 |
-| dotnet | [clients/dotnet/Mobium/Device.cs](../clients/dotnet/Mobium/Device.cs) | 78 / 78 |
+| go | [clients/go/mobium.go](../clients/go/mobium.go) | 79 / 79 |
+| python | [clients/python/mobium/_device.py](../clients/python/mobium/_device.py) | 79 / 79 |
+| javascript | [clients/javascript/index.js](../clients/javascript/index.js) | 79 / 79 |
+| java | [clients/java/src/main/java/dev/mobium/Mobium.java](../clients/java/src/main/java/dev/mobium/Mobium.java) | 79 / 79 |
+| dotnet | [clients/dotnet/Mobium/Device.cs](../clients/dotnet/Mobium/Device.cs) | 79 / 79 |
 
 ## Commands that dispatch no tool
 

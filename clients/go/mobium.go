@@ -2612,6 +2612,50 @@ func (d *Device) NotificationsFrom(ctx context.Context, app string) ([]Notificat
 	return out.Notifications, nil
 }
 
+// Toast is one of Android's system toasts.
+type Toast struct {
+	Package string `json:"package"`
+	Text    string `json:"text"`
+}
+
+// Toasts lists Android's system toasts up now, the one on screen first. A
+// system toast is not in the screen's tree, so Text and WaitFor cannot see
+// it. app keeps only that app's, and is required on a real Android phone;
+// pass "" for every app's.
+func (d *Device) Toasts(ctx context.Context, app string) ([]Toast, error) {
+	args := map[string]any{}
+	if app != "" {
+		args["app"] = app
+	}
+	var out struct {
+		Toasts []Toast `json:"toasts"`
+	}
+	if err := d.data(ctx, "app_toasts", args, &out); err != nil {
+		return nil, err
+	}
+	return out.Toasts, nil
+}
+
+// WaitForToast waits up to timeout for a system toast whose text contains
+// text, and returns it. A toast is gone in 2 to 3.5 seconds: call this
+// straight after the action that raises one. app is as for Toasts.
+func (d *Device) WaitForToast(ctx context.Context, text, app string, timeout time.Duration) (Toast, error) {
+	args := map[string]any{"text": text, "timeout_ms": int(timeout / time.Millisecond)}
+	if app != "" {
+		args["app"] = app
+	}
+	var out struct {
+		Toasts []Toast `json:"toasts"`
+	}
+	if err := d.data(ctx, "app_toasts", args, &out); err != nil {
+		return Toast{}, err
+	}
+	if len(out.Toasts) == 0 {
+		return Toast{}, nil
+	}
+	return out.Toasts[0], nil
+}
+
 // PostNotification puts a notification in the shade as an interruption, and
 // confirms it arrived by reading the shade back.
 func (d *Device) PostNotification(ctx context.Context, title, text string) error {

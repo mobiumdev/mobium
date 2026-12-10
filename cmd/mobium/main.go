@@ -130,6 +130,7 @@ func main() {
 		newPressTapCmd(),
 		newPressDragCmd(),
 		newNotificationsCmd(),
+		newToastsCmd(),
 		newLogsCmd(),
 		newCrashesCmd(),
 		newKeyboardCmd(),

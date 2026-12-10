@@ -443,6 +443,7 @@ mobium timezone Asia/Tokyo
 mobium notifications               # what is in the shade?
 mobium notifications --post "your code is 123456"
 mobium notifications --shade open  # now the notification can be tapped
+mobium toasts --text "Saved"       # Android: wait for a system toast
 ```
 
 Every one of these can move the screen, so map again before acting.
@@ -459,6 +460,10 @@ Every one of these can move the screen, so map again before acting.
   not on screen and `map` cannot see it: `notifications --shade open`, then
   `map`, then tap it. Close the shade when finished, or every later locator
   fails against a panel covering the app.
+- **A system toast is not on the screen's tree.** `text`, `find` and `wait`
+  never see Android's `Toast`; `toasts --text` does, straight after the
+  action that raises it, since a toast is gone in 2 to 3.5 seconds. A toast
+  or snackbar the app draws itself is ordinary text. iOS has no system toasts.
 - **Back says what it did.** "it left com.example.shop" means back closed the
   app — usually a bug when the app had a screen to go back to; "still in the
   foreground" means it went somewhere inside it, and on iOS the navigation

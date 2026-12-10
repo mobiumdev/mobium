@@ -1847,6 +1847,29 @@ export class Device {
   }
 
   /**
+   * Android's system toasts up now, the one on screen first: each has package
+   * and text. A system toast is not in the screen's tree, so text and waitFor
+   * cannot see it. app keeps only that app's, and is required on a real
+   * Android phone.
+   */
+  async toasts({ app } = {}) {
+    const data = (await this.#data('app_toasts', app ? { app } : undefined)) || {}
+    return data.toasts || []
+  }
+
+  /**
+   * Waits for a system toast whose text contains text, and returns it. A
+   * toast is gone in 2 to 3.5 seconds: call this straight after the action
+   * that raises one.
+   */
+  async waitForToast(text, { app, timeoutMs = 5000 } = {}) {
+    const args = { text, timeout_ms: timeoutMs }
+    if (app) args.app = app
+    const data = (await this.#data('app_toasts', args)) || {}
+    return (data.toasts || [])[0] || null
+  }
+
+  /**
    * Puts a notification in the shade as an interruption, confirmed by reading
    * the shade back.
    */

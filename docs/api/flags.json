@@ -2672,6 +2672,48 @@
       ]
     },
     {
+      "tool": "app_toasts",
+      "arg": "app",
+      "type": "string",
+      "setBy": [
+        "toasts"
+      ]
+    },
+    {
+      "tool": "app_toasts",
+      "arg": "device",
+      "type": "string",
+      "setBy": [
+        "--device"
+      ],
+      "global": true
+    },
+    {
+      "tool": "app_toasts",
+      "arg": "driver",
+      "type": "string",
+      "setBy": [
+        "--driver"
+      ],
+      "global": true
+    },
+    {
+      "tool": "app_toasts",
+      "arg": "text",
+      "type": "string",
+      "setBy": [
+        "toasts"
+      ]
+    },
+    {
+      "tool": "app_toasts",
+      "arg": "timeout_ms",
+      "type": "integer",
+      "setBy": [
+        "toasts"
+      ]
+    },
+    {
       "tool": "app_trace",
       "arg": "action",
       "type": "string",
@@ -4047,6 +4089,22 @@
       ],
       "sends": [
         "timezone"
+      ]
+    },
+    {
+      "command": "toasts",
+      "tools": [
+        "app_toasts"
+      ],
+      "flags": [
+        "--app",
+        "--text",
+        "--timeout"
+      ],
+      "sends": [
+        "app",
+        "text",
+        "timeout_ms"
       ]
     },
     {

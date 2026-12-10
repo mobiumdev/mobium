@@ -1592,6 +1592,31 @@ class Device:
         data = self._data("app_notifications", {"app": app} if app else {}) or {}
         return list(data.get("notifications") or [])
 
+    def toasts(self, app: str | None = None) -> list[dict]:
+        """Android's system toasts up now, the one on screen first.
+
+        Each has package and text. A system toast is not in the screen's
+        tree, so ``text`` and ``wait_for`` cannot see it; a toast the app
+        draws itself is ordinary text. ``app`` keeps only that app's, and is
+        required on a real Android phone.
+        """
+        data = self._data("app_toasts", {"app": app} if app else {}) or {}
+        return list(data.get("toasts") or [])
+
+    def wait_for_toast(self, text: str, app: str | None = None, timeout_ms: int = 5000) -> dict:
+        """Wait for a system toast whose text contains ``text``, and return it.
+
+        A toast is gone in 2 to 3.5 seconds: call this straight after the
+        action that raises one. Raises a timeout error naming the toasts it
+        saw instead.
+        """
+        args: dict = {"text": text, "timeout_ms": timeout_ms}
+        if app:
+            args["app"] = app
+        data = self._data("app_toasts", args) or {}
+        found = data.get("toasts") or [{}]
+        return found[0]
+
     def post_notification(self, text: str, title: str | None = None) -> list[dict]:
         """Put a notification in the shade as an interruption.
 

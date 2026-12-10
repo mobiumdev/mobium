@@ -161,7 +161,7 @@ true for the 22 that only read — `app_map`, `app_text`, `app_state` and the
 like — and false for everything that can change the device; tools that act
 also say `destructiveHint` and `idempotentHint` where they can (section 7).
 
-67 of the 78 tools also carry an `outputSchema`: the shape of the
+68 of the 79 tools also carry an `outputSchema`: the shape of the
 `structuredContent` every successful call returns, so a client can check
 what it is handed. It is generated from the code by Go's type checker
 (`internal/apisurface/outputschema`, run by `make api`), and only for a
@@ -422,5 +422,5 @@ answered from the app's words, marked or not. `mobium mcp
 | Runs as | `mobium <command>` through the daemon | `mobium mcp`, in its own process | `mobium pipe`, spawned by the client, through the daemon |
 | Answers | text, or `--json` | `content` and `structuredContent` | typed results and exceptions |
 
-The same 78 tools behind each, checked by the build: a tool reachable from one
+The same 79 tools behind each, checked by the build: a tool reachable from one
 front door and not another fails it ([API.md](../API.md)).
