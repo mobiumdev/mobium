@@ -1298,7 +1298,8 @@ class Device:
 
         A state rather than a power-button press: power is a toggle, so asking
         twice leaves the device where it started. A device with a PIN, pattern
-        or password cannot be unlocked from outside and raises.
+        or password cannot be unlocked from outside and raises, except an
+        emulator with mobium's PIN, which mobium types.
         """
         data = self._data("app_lock", {"state": "lock" if locked else "unlock"}) or {}
         return bool(data.get("locked"))

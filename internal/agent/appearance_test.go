@@ -586,6 +586,43 @@ func TestLockIsAStateNotAToggle(t *testing.T) {
 	}
 }
 
+// pinDriver is an emulator whose screen lock may be mobium's PIN.
+type pinDriver struct {
+	*buttonDriver
+	mobiumPIN bool
+	typed     int
+}
+
+func (p *pinDriver) UnlockWithMobiumPIN(context.Context) (bool, error) {
+	if !p.mobiumPIN || !p.locked {
+		return false, nil
+	}
+	p.typed++
+	p.locked = false
+	return true, nil
+}
+
+// An emulator with mobium's PIN is unlocked by typing it, and says so; any
+// other lock goes the ordinary way.
+func TestUnlockTypesMobiumsPIN(t *testing.T) {
+	for _, mobiumPIN := range []bool{true, false} {
+		h, s, d := withButtons(t, mobiumdriver.AllButtons()...)
+		p := &pinDriver{buttonDriver: d, mobiumPIN: mobiumPIN}
+		s.driver = p
+		d.locked = true
+		res, err := callLock(h, s, map[string]interface{}{"state": "unlock"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		said := strings.Contains(textOf(res), "mobium's PIN")
+		if said != mobiumPIN || p.typed != map[bool]int{true: 1, false: 0}[mobiumPIN] ||
+			len(d.setLocked) != map[bool]int{true: 0, false: 1}[mobiumPIN] || d.locked {
+			t.Errorf("mobium's PIN %v: said %q, typed %d, set %v, locked %v", mobiumPIN, textOf(res), p.typed,
+				d.setLocked, d.locked)
+		}
+	}
+}
+
 func TestLockRejectsNonsense(t *testing.T) {
 	h, s, _ := withButtons(t, mobiumdriver.AllButtons()...)
 	if _, err := callLock(h, s, map[string]interface{}{"state": "sideways"}); err == nil {

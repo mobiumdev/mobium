@@ -1996,7 +1996,8 @@ func (d *Device) ScreenLocked(ctx context.Context) (bool, error) {
 //
 // A state rather than a power-button press: power is a toggle, so asking twice
 // leaves the device where it started. A device with a PIN, pattern or password
-// cannot be unlocked from outside and returns an error rather than pretending.
+// cannot be unlocked from outside and returns an error rather than pretending,
+// except an emulator with mobium's PIN, which mobium types.
 func (d *Device) SetScreenLocked(ctx context.Context, locked bool) error {
 	state := "unlock"
 	if locked {

@@ -62,7 +62,9 @@ func newLockCmd() *cobra.Command {
 			"for it twice leaves the device where it started and you cannot tell\n" +
 			"which way it went. Both directions are confirmed against the device.\n\n" +
 			"A device with a PIN, pattern or password cannot be unlocked from\n" +
-			"outside, and mobium says so rather than reporting success.",
+			"outside, and mobium says so rather than reporting success. An emulator\n" +
+			"with mobium's PIN, 1111, set to enroll a fingerprint, is the exception:\n" +
+			"mobium types it on the lock screen.",
 		Example: `  mobium lock            # is it locked?
   mobium lock lock
   mobium lock unlock`,

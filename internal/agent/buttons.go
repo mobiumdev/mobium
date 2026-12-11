@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
@@ -291,6 +292,17 @@ func (h *Handlers) lockOn(ctx context.Context, s *session, args map[string]inter
 		return Result(fmt.Sprintf("already %s", lockWord(locked)),
 			LockView{Locked: locked, Device: s.dev.Serial}), nil
 	}
+	if u, ok := s.driver.(mobiumdriver.MobiumPINUnlocker); ok && !locked {
+		typed, err := u.UnlockWithMobiumPIN(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if typed {
+			delete(h.refs, s.dev.Serial)
+			return Result("unlocked with mobium's PIN "+device.MobiumPIN+" (was locked)",
+				LockView{Locked: false, Previous: &before, PIN: true, Device: s.dev.Serial}), nil
+		}
+	}
 	if err := ctrl.SetScreenLocked(ctx, locked); err != nil {
 		return nil, err
 	}
@@ -312,6 +324,7 @@ func lockWord(locked bool) string {
 type LockView struct {
 	Locked   bool   `json:"locked"`
 	Previous *bool  `json:"previous,omitempty"`
+	PIN      bool   `json:"pin,omitempty"` // unlocked by typing mobium's PIN
 	Device   string `json:"device"`
 }
 

@@ -1573,7 +1573,8 @@ export class Device {
    *
    * A state rather than a power-button press: power is a toggle, so asking
    * twice leaves the device where it started. A device with a PIN, pattern or
-   * password cannot be unlocked from outside and throws.
+   * password cannot be unlocked from outside and throws, except an emulator
+   * with mobium's PIN, which mobium types.
    */
   async setScreenLocked(locked) {
     const data = (await this.#data('app_lock', { state: locked ? 'lock' : 'unlock' })) || {}

@@ -473,3 +473,60 @@ func (a *ADB) EnsureStorageUnlocked(ctx context.Context) (bool, error) {
 		"Android keeps apps' storage locked until the screen lock is entered once, and the UiAutomator2 "+
 		"server cannot start before then").WithRemedy(remedy)
 }
+
+// pinPadWait is how long the lock screen takes to show its PIN pad after
+// dismiss-keyguard: typed 0.7 s after, the PIN unlocked the Android 17
+// emulator from a cold boot and from sleep.
+const pinPadWait = 700 * time.Millisecond
+
+// UnlockWithMobiumPIN unlocks an emulator whose screen lock is mobium's PIN
+// by typing it on the lock screen, and confirms it. The first unlock after a
+// boot needs the PIN typed: no finger counts until then. It reports false
+// and does nothing on a phone, whose PIN is never guessed, on an emulator
+// with no screen lock or another's, and on a device already unlocked.
+func (a *ADB) UnlockWithMobiumPIN(ctx context.Context) (bool, error) {
+	if !a.IsEmulator(ctx) {
+		return false, nil
+	}
+	if locked, err := a.ScreenLocked(ctx); err != nil || !locked {
+		return false, err
+	}
+	if lock, err := a.ScreenLock(ctx); err != nil || lock != LockMobium {
+		return false, err
+	}
+	if err := a.PressKey(ctx, "KEYCODE_WAKEUP"); err != nil {
+		return false, err
+	}
+	if _, err := a.Shell(ctx, "wm", "dismiss-keyguard"); err != nil {
+		return false, err
+	}
+	select {
+	case <-ctx.Done():
+		return false, ctx.Err()
+	case <-time.After(pinPadWait):
+	}
+	if _, err := a.Shell(ctx, "input", "text", MobiumPIN); err != nil {
+		return false, err
+	}
+	if err := a.PressKey(ctx, "KEYCODE_ENTER"); err != nil {
+		return false, err
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; {
+		locked, err := a.ScreenLocked(ctx)
+		if err != nil {
+			return false, err
+		}
+		if !locked {
+			return true, nil
+		}
+		if time.Now().After(deadline) {
+			return false, mobiumerr.New(mobiumerr.NotConfirmed, "typed mobium's PIN %s on the emulator's lock "+
+				"screen, and after 5s it is still locked", MobiumPIN)
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}

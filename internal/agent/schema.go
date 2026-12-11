@@ -1607,7 +1607,8 @@ func GetToolSchemas() []Tool {
 				"leaves the device where it started and you cannot tell which way it went. " +
 				"Both directions are confirmed by reading the device back. A device with a " +
 				"PIN, pattern or password cannot be unlocked from outside and says so rather " +
-				"than reporting success. Locking discards the refs from the last app_map.",
+				"than reporting success, except an emulator with mobium's PIN, which mobium types " +
+				"on its lock screen, as the first unlock after a boot needs. Locking discards the refs from the last app_map.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
 				"properties": withDevice(map[string]interface{}{
