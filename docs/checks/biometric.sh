@@ -73,15 +73,49 @@ says() {
 }
 signin() { $M tap testid=bioSignIn >/dev/null; sleep 1.5; }
 
-was=$($M biometric)
-$M biometric unenroll >/dev/null
-restore() {
-  case "$was" in
-    "no "*) $M biometric unenroll >/dev/null 2>&1 || true ;;
-    *) $M biometric enroll >/dev/null 2>&1 || true ;;
+# enrolled <status>: yes, no, or what status said instead.
+enrolled() {
+  case "$1" in
+    "no "*" enrolled"*) echo no ;;
+    "a "*" enrolled"*) echo yes ;;
+    *) echo "$1" ;;
   esac
 }
+# unlock: by the button, by the enrolled finger or face, or on an emulator by
+# typing mobium's PIN, which the first unlock after a boot needs: no finger
+# counts until then. Settings' enrollment and the app need it unlocked.
+unlock() {
+  [ "$($M lock 2>/dev/null)" = locked ] || return 0
+  $M lock unlock >/dev/null 2>&1 || $M biometric match >/dev/null 2>&1 || true
+  if [ "$($M lock 2>/dev/null)" = locked ] && [ "$KIND" = emulator ] &&
+    adb -s "$DEV" shell cmd lock_settings verify --old 1111 | grep -q "verified successfully"; then
+    adb -s "$DEV" shell input keyevent KEYCODE_WAKEUP
+    adb -s "$DEV" shell input keyevent KEYCODE_MENU
+    adb -s "$DEV" shell input text 1111
+    adb -s "$DEV" shell input keyevent KEYCODE_ENTER
+    sleep 2
+  fi
+  [ "$($M lock 2>/dev/null)" = unlocked ]
+}
+
+unlock || fail "the device is locked, and neither mobium lock unlock, the enrolled finger nor PIN 1111 opened it: unlock it, then run the check again"
+was=$($M biometric)
+case "$(enrolled "$was")" in yes|no) ;; *) fail "status: $was" ;; esac
+# restore puts the enrollment back as it was, and reads it back. A run that
+# failed may have left the device on its lock screen.
+restore() {
+  unlock || true
+  case "$(enrolled "$was")" in
+    no) $M biometric unenroll >/dev/null 2>&1 || true ;;
+    yes) [ "$(enrolled "$($M biometric 2>&1)")" = yes ] || $M biometric enroll >/dev/null 2>&1 || true ;;
+  esac
+  now=$($M biometric 2>&1)
+  [ "$(enrolled "$now")" = "$(enrolled "$was")" ] && return 0
+  echo "NOT PUT BACK: $DEV was \"$was\" and is \"$now\"" >&2
+  return 1
+}
 at_exit restore
+$M biometric unenroll >/dev/null
 
 $M terminate $APP >/dev/null 2>&1 || true
 $M launch $APP >/dev/null
@@ -232,11 +266,8 @@ else
 fi
 
 at_exit_clear
-restore
-case "$was" in
-  "no "*) now=$($M biometric); case "$now" in "no "*) ;; *) fail "not put back: $now" ;; esac
-          row "put back" "unenrolled, as it was" ;;
-  *) row "put back" "enrolled, as it was" ;;
-esac
+restore || fail "the enrollment was not put back"
+state=enrolled; [ "$(enrolled "$was")" = no ] && state=unenrolled
+row "put back" "$state, as it was, read back"
 $M terminate $APP >/dev/null 2>&1 || true
 echo PASS
