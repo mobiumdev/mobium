@@ -16,12 +16,16 @@ import (
 // fakeSensor stands in for an emulator's fingerprint service: each touch
 // moves the counters as answer says.
 type fakeSensor struct {
-	emulator bool
-	counts   device.Fingerprints
-	answer   func(finger int, c *device.Fingerprints)
-	touched  []int
-	lock     string
-	cleared  bool
+	emulator    bool
+	lockedAfter *bool // the lock the touch leaves, when it changes it
+	counts      device.Fingerprints
+	answer      func(finger int, c *device.Fingerprints)
+	touched     []int
+	lock        string
+	cleared     bool
+	// promptUp is an app's prompt waiting; noRoot an image without su.
+	promptUp, noRoot, locked bool
+	restarts                 int
 }
 
 func (f *fakeSensor) IsEmulator(context.Context) bool { return f.emulator }
@@ -30,6 +34,9 @@ func (f *fakeSensor) Fingerprints(context.Context) (device.Fingerprints, error) 
 }
 func (f *fakeSensor) FingerTouch(_ context.Context, finger int) error {
 	f.touched = append(f.touched, finger)
+	if f.lockedAfter != nil {
+		f.locked = *f.lockedAfter
+	}
 	if f.answer != nil {
 		f.answer(finger, &f.counts)
 	}
@@ -43,6 +50,15 @@ func (f *fakeSensor) ClearMobiumPIN(context.Context) error {
 }
 func (f *fakeSensor) Shell(context.Context, ...string) ([]byte, error) { return nil, nil }
 func (f *fakeSensor) LaunchApp(context.Context, string) error          { return nil }
+func (f *fakeSensor) BiometricPromptUp(context.Context) (bool, error)  { return f.promptUp, nil }
+func (f *fakeSensor) ScreenLocked(context.Context) (bool, error)       { return f.locked, nil }
+func (f *fakeSensor) RestartFingerprintHAL(context.Context) error {
+	if f.noRoot {
+		return device.ErrNoRoot
+	}
+	f.restarts++
+	return nil
+}
 
 // enrolledOne answers as the emulator does with finger 1 enrolled and a
 // prompt up: finger 1 accepted, any other rejected.
@@ -218,5 +234,98 @@ func TestLocalAuthenticationPromptIsRead(t *testing.T) {
 func TestAPhoneRefusalIsToldApart(t *testing.T) {
 	if err := phoneBiometricRefusal("an iPhone"); !errors.Is(err, ErrRealPhoneBiometric) {
 		t.Errorf("the refusal does not wrap ErrRealPhoneBiometric: %v", err)
+	}
+}
+
+// Reset restarts the driver with no prompt up, keeps the enrollment, and says
+// what it did; it reports a device left locked.
+func TestBiometricResetRestartsTheDriver(t *testing.T) {
+	emu := &fakeSensor{emulator: true, counts: device.Fingerprints{Enrolled: 1}, locked: true}
+	st, err := androidBiometric(context.Background(), nil, emu, BioReset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if emu.restarts != 1 || !st.Enrolled || len(emu.touched) != 0 {
+		t.Errorf("restarts %d, enrolled %v, touched %v", emu.restarts, st.Enrolled, emu.touched)
+	}
+	if !strings.Contains(st.Note, "restarted the emulator's fingerprint driver") || !strings.Contains(st.Note, "locked") {
+		t.Errorf("note: %q", st.Note)
+	}
+}
+
+// Reset says whether it cleared Android's count of failures in a row, which
+// only a sign-in or the screen lock does: mobium's PIN, checked, does.
+func TestBiometricResetChecksMobiumsPIN(t *testing.T) {
+	for lock, want := range map[string]string{
+		device.LockMobium: "checked PIN " + device.MobiumPIN,
+		device.LockOther:  "mobium did not set",
+	} {
+		emu := &fakeSensor{emulator: true, counts: device.Fingerprints{Enrolled: 1}, lock: lock}
+		st, err := androidBiometric(context.Background(), nil, emu, BioReset)
+		if err != nil || !strings.Contains(st.Note, want) {
+			t.Errorf("%s: %v, note %q", lock, err, st.Note)
+		}
+	}
+}
+
+// A touch says when the lock screen took it, and when a stranger locked the
+// device, which ends the app's sign-in (CHALLENGES 501).
+func TestATouchSaysWhoTookIt(t *testing.T) {
+	defer func(d time.Duration) { unlockSettle = d }(unlockSettle)
+	unlockSettle = 100 * time.Millisecond
+	yes, no := true, false
+	for _, c := range []struct {
+		name                string
+		lockedBefore, match bool
+		after               *bool
+		want                string
+	}{
+		{"stranger locks it", false, false, &yes, "the device locked"},
+		{"lock screen unlocks", true, true, &no, "the lock screen took it, and the device unlocked"},
+		{"lock screen stays", true, false, nil, "the lock screen took it"},
+		{"app takes it", false, true, nil, ""},
+	} {
+		emu := &fakeSensor{emulator: true, counts: device.Fingerprints{Enrolled: 1}, locked: c.lockedBefore,
+			lockedAfter: c.after, answer: func(finger int, f *device.Fingerprints) {
+				if finger == 1 {
+					f.Accepted++
+				} else {
+					f.Rejected++
+				}
+			}}
+		action := BioNoMatch
+		if c.match {
+			action = BioMatch
+		}
+		st, err := androidBiometric(context.Background(), nil, emu, action)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if c.want == "" && strings.Contains(st.Note, "lock") || c.want != "" && !strings.Contains(st.Note, c.want) {
+			t.Errorf("%s: note %q", c.name, st.Note)
+		}
+	}
+}
+
+// Reset is refused while an app's prompt is up, since the restart would end
+// its sign-in, and on an image without root; a phone is refused as for
+// every action.
+func TestBiometricResetRefusals(t *testing.T) {
+	up := &fakeSensor{emulator: true, counts: device.Fingerprints{Enrolled: 1}, promptUp: true}
+	_, err := androidBiometric(context.Background(), nil, up, BioReset)
+	if mobiumerr.CodeOf(err) != mobiumerr.DeviceNotReady || up.restarts != 0 {
+		t.Errorf("prompt up: %v, restarts %d", err, up.restarts)
+	}
+	play := &fakeSensor{emulator: true, noRoot: true}
+	_, err = androidBiometric(context.Background(), nil, play, BioReset)
+	if mobiumerr.CodeOf(err) != mobiumerr.Unsupported || !strings.Contains(err.Error(), "Google APIs") {
+		t.Errorf("no root: %v", err)
+	}
+	if e, ok := mobiumerr.As(err); !ok || !strings.Contains(e.Remedy, "mobium boot") {
+		t.Errorf("no root, remedy: %v", err)
+	}
+	phone := &fakeSensor{}
+	if _, err := androidBiometric(context.Background(), nil, phone, BioReset); mobiumerr.CodeOf(err) != mobiumerr.Unsupported || phone.restarts != 0 {
+		t.Errorf("a phone: %v", err)
 	}
 }

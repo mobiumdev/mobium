@@ -2267,6 +2267,10 @@ func GetToolSchemas() []Tool {
 				"model, by its device type; an Android emulator has a fingerprint, and enrolling " +
 				"walks Settings' own enrollment — setting a PIN of 1111 first when the emulator has " +
 				"no screen lock, since Android enrolls none without one; unenroll removes both. " +
+				"reset restarts an emulator's fingerprint driver, which counts failed touches and " +
+				"lengthens the cooldown after each until it restarts, and checks mobium's PIN, which " +
+				"clears Android's count of failures in a row (the fifth locks the device); it is refused while an app's " +
+				"prompt is up, and needs root (a Google APIs image). A simulator has no count to reset. " +
 				"match and nomatch report what the device made of it, read back: accepted, not " +
 				"recognized, failed (the prompt gave up) or locked out — and are refused when no prompt or lock screen is " +
 				"asking, rather than sent to nothing. Whether the app signed in is the app's to " +
@@ -2281,9 +2285,9 @@ func GetToolSchemas() []Tool {
 				"properties": withDevice(map[string]interface{}{
 					"action": map[string]interface{}{
 						"type": "string",
-						"enum": []string{"status", "enroll", "unenroll", "match", "nomatch", "cancel"},
+						"enum": []string{"status", "enroll", "unenroll", "reset", "match", "nomatch", "cancel"},
 						"description": "status (the default) reads; enroll and unenroll set the " +
-							"enrollment; match and nomatch present a face or finger to the prompt; " +
+							"enrollment; reset gives an emulator's sensor fresh counts of failures; match and nomatch present a face or finger to the prompt; " +
 							"cancel ends a gray-box sign-in on a phone as its Cancel button would",
 					},
 				}),

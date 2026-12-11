@@ -322,7 +322,7 @@ export class Device {
   /** Shakes an emulator or simulator; a real phone refuses. */
   shake(): Promise<void>
   /** Enroll, read or present a face or finger on an emulator or simulator. */
-  biometric(action?: 'status' | 'enroll' | 'unenroll' | 'match' | 'nomatch' | 'cancel'): Promise<Data>
+  biometric(action?: 'status' | 'enroll' | 'unenroll' | 'reset' | 'match' | 'nomatch' | 'cancel'): Promise<Data>
   /** Whether a tap on the target would reach it, by UIKit's hit test (iOS simulators). */
   hitTest(target: string): Promise<Data>
   hook(name: string, ...args: string[]): Promise<unknown>

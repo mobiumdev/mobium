@@ -1250,6 +1250,7 @@ type BiometricStatus struct {
 
 // Biometric reads or sets the enrollment of an emulator's fingerprint or a
 // simulator's face or finger — action "status", "enroll" or "unenroll" —
+// gives an emulator's sensor a fresh count of failed touches ("reset"),
 // or presents a matching ("match") or a stranger's ("nomatch") one to the
 // prompt that is up. With no prompt up it returns an error rather than
 // sending to nothing. A real phone returns an error, except to an app's gray

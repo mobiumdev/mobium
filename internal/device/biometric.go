@@ -165,6 +165,100 @@ func (a *ADB) ClearMobiumPIN(ctx context.Context) error {
 	return nil
 }
 
+// The emulator's fingerprint driver, its process and its init service, the
+// same on the Android 15 and 17 emulators. The service is oneshot: init never
+// brings it back by itself once it stops.
+const (
+	fingerprintHALProcess = "android.hardware.biometrics.fingerprint-service.ranchu"
+	fingerprintHALService = "vendor.biometrics.fingerprint-service.ranchu"
+)
+
+// fingerprintHALStart bounds the wait for the driver to run again.
+const fingerprintHALStart = 5 * time.Second
+
+// currentSession is the line `dumpsys biometric` gives an app's biometric
+// prompt: "CurrentSession: null" with none up. The lock screen listens for a
+// finger without one.
+var currentSession = regexp.MustCompile(`(?m)^CurrentSession: (\S+)`)
+
+// BiometricPromptUp reports an app's biometric prompt waiting for an answer,
+// read from the biometric service rather than from the screen.
+func (a *ADB) BiometricPromptUp(ctx context.Context) (bool, error) {
+	out, err := a.Shell(ctx, "dumpsys", "biometric")
+	if err != nil {
+		return false, err
+	}
+	m := currentSession.FindSubmatch(out)
+	if m == nil {
+		return false, mobiumerr.New(mobiumerr.DeviceServer, "could not read whether a biometric prompt is up: "+
+			"`dumpsys biometric` names no current session")
+	}
+	return string(m[1]) != "null", nil
+}
+
+// ErrNoRoot is the cause when su gives no root: a Google Play emulator image,
+// which is a user build.
+var ErrNoRoot = mobiumerr.New(mobiumerr.Unsupported, "su gives no root here")
+
+// lockScreenListening is the lock screen's own sign-in, the current
+// operation while the device is locked.
+var lockScreenListening = regexp.MustCompile(`(?m)^Current operation: \{.*AuthenticationClient.*owner=com\.android\.systemui`)
+
+// RestartFingerprintHAL stops the emulator's fingerprint driver and starts it
+// again, as root. The driver keeps a count of failed touches, and the
+// cooldown after each, until it restarts (CHALLENGES 445). It returns once a
+// new process runs, and on a locked device once the lock screen listens
+// again: a touch 0.3 s after the restart reached nothing, one at 0.8 s was
+// counted. An app's prompt reconnects by itself when it opens.
+func (a *ADB) RestartFingerprintHAL(ctx context.Context) error {
+	if !a.CanShape(ctx) {
+		return ErrNoRoot
+	}
+	before := a.pidof(ctx, fingerprintHALProcess)
+	if before == "" {
+		return mobiumerr.New(mobiumerr.Unsupported, "this emulator runs no %s, the driver Mobium restarts",
+			fingerprintHALProcess)
+	}
+	locked, err := a.ScreenLocked(ctx)
+	if err != nil {
+		return err
+	}
+	if err := a.asRoot(ctx, "restart the fingerprint driver", "stop "+fingerprintHALService+
+		" && start "+fingerprintHALService); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(fingerprintHALStart)
+	for {
+		after := a.pidof(ctx, fingerprintHALProcess)
+		listening := true
+		if locked {
+			out, err := a.Shell(ctx, "dumpsys", "fingerprint")
+			if err != nil {
+				return err
+			}
+			listening = lockScreenListening.Match(out)
+		}
+		if after != "" && after != before && listening {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return mobiumerr.New(mobiumerr.NotConfirmed, "restarted the fingerprint driver, and after %s its "+
+				"process is %q (was %q), with the lock screen listening: %v", fingerprintHALStart, after, before,
+				listening)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
+func (a *ADB) pidof(ctx context.Context, process string) string {
+	out, _ := a.Shell(ctx, "pidof", process)
+	return strings.TrimSpace(string(out))
+}
+
 // A simulator's biometrics are Darwin notifications, the ones its Features
 // menu posts. Enrollment is a notification's state, which reads back.
 const (

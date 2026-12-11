@@ -641,8 +641,9 @@ namespace Mobium
 
         /// <summary>
         /// Biometrics on an emulator or simulator: <c>status</c>,
-        /// <c>enroll</c> or <c>unenroll</c>, or <c>match</c> / <c>nomatch</c>
-        /// to present a matching or a stranger's face or finger to the prompt
+        /// <c>enroll</c> or <c>unenroll</c>, <c>reset</c> to give an
+        /// emulator's sensor a fresh count of failed touches, or
+        /// <c>match</c> / <c>nomatch</c> to present a matching or a stranger's face or finger to the prompt
         /// that is up. The answer has <c>kind</c> (face or fingerprint),
         /// <c>enrolled</c>, and for a match or non-match the <c>outcome</c>
         /// read back: accepted, not recognized, failed (the prompt gave up) or

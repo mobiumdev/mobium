@@ -290,13 +290,13 @@ const routeSettle = 15 * time.Second
 // emulator's Google APIs image — has and a phone's user build does not.
 // Through su rather than `adb root`, which restarts adbd and with it every
 // forward and instrumentation a session holds.
-func (a *ADB) asRoot(ctx context.Context, script string) error {
+func (a *ADB) asRoot(ctx context.Context, what, script string) error {
 	out, diag, err := a.ShellDiagnostics(ctx, "su 0 sh -c "+shellQuote(script+" && echo mobium-ok"))
 	if err != nil {
 		return err
 	}
 	if !strings.Contains(string(out), "mobium-ok") {
-		return mobiumerr.New(mobiumerr.DeviceServer, "shaping the network failed: %s",
+		return mobiumerr.New(mobiumerr.DeviceServer, "%s failed: %s", what,
 			firstLine(strings.TrimSpace(string(out)+" "+string(diag))))
 	}
 	return nil
@@ -354,7 +354,7 @@ func (a *ADB) Shape(ctx context.Context, latencyMs, downloadKbps, uploadKbps int
 		}
 	}
 	if len(steps) > 0 {
-		if err := a.asRoot(ctx, strings.Join(steps, " && ")); err != nil {
+		if err := a.asRoot(ctx, "shaping the network", strings.Join(steps, " && ")); err != nil {
 			_ = a.Unshape(ctx)
 			return NetworkConditions{}, err
 		}
@@ -437,5 +437,5 @@ func (a *ADB) Unshape(ctx context.Context) error {
 		"tc qdisc show dev %s | grep -q tbf && tc qdisc del dev %s root; "+
 		"ip link set %s down; true",
 		shapeRootHandle, shapeFilterPref, shapeIngressDev, shapeIngressDev, shapeIngressDev)
-	return a.asRoot(ctx, script)
+	return a.asRoot(ctx, "shaping the network", script)
 }

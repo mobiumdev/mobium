@@ -1098,7 +1098,8 @@ public final class Mobium implements AutoCloseable {
 
     /**
      * Biometrics on an emulator or simulator: {@code status}, {@code enroll}
-     * or {@code unenroll}, or {@code match} / {@code nomatch} to present a
+     * or {@code unenroll}, {@code reset} to give an emulator's sensor a fresh
+     * count of failed touches, or {@code match} / {@code nomatch} to present a
      * matching or a stranger's face or finger to the prompt that is up. The
      * answer has {@code kind} (face or fingerprint), {@code enrolled}, and
      * for a match or non-match the {@code outcome} read back: accepted, not
@@ -1109,7 +1110,7 @@ public final class Mobium implements AutoCloseable {
      * {@code cancel} answer the app's {@code GrayBox.authenticate}, and
      * {@code through} is {@code gray box}.
      *
-     * @param action status, enroll, unenroll, match, nomatch or cancel
+     * @param action status, enroll, unenroll, reset, match, nomatch or cancel
      * @return what was found or done
      */
     public Map<String, Object> biometric(String action) {
