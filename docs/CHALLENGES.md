@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-501 defects, 381 were found only by running against a real device. Forty-two
+502 defects, 382 were found only by running against a real device. Forty-two
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 493 and 494 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10660,6 +10660,27 @@ now says when the lock screen took it, and when a stranger locked the
 device. The lock screen goes some time after it accepts: still up when read
 at once, gone 3 s later, so a touch on it waits up to 3 s to report the
 unlock. The check passes on both emulators.
+
+### 502. After a cold boot, an emulator with a PIN timed out every call and pointed at the wrong driver
+
+**Found by:** booting the Android 17 emulator with `mobium boot` to rerun a
+demo. It still had the PIN 1111 that enrolling a fingerprint sets.
+
+**What it broke:** every call waited 45 s and failed with "the UiAutomator2
+server did not become ready", then advised `--driver uiautomator`. Android
+keeps apps' storage locked until the screen lock is entered once after a
+boot: `dumpsys user` read `RUNNING_LOCKED`, and the server's process never
+started. Typing the PIN over adb fixed it at once. Mobium sets that PIN
+itself, and `mobium boot` always cold-boots, so its own enroll led here.
+
+**Fixed:** before the server starts, Mobium reads the current user's state.
+On an emulator with mobium's PIN it checks the PIN, which unlocked the
+storage and left the lock screen up, and says so. Measured on the Android 15
+and 17 emulators: the first call after a cold boot took 4.1 to 4.4 s and
+answered. With another PIN (2222) the call is refused in 0.14 s, and the
+remedy it gives, `cmd lock_settings verify --old <PIN>`, worked. A phone's
+PIN is never tried, since a wrong one counts against its owner; that refusal
+was not measured on a phone.
 
 ## Findings that were not defects
 
