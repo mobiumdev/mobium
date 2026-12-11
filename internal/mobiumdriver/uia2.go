@@ -84,6 +84,14 @@ func (u *UIA2) Start(ctx context.Context, progress func(string)) error {
 		return nil
 	}
 
+	unlocked, err := u.adb.EnsureStorageUnlocked(ctx)
+	if err != nil {
+		return err
+	}
+	if unlocked && progress != nil {
+		progress("unlocked the emulator's storage with mobium's PIN " + device.MobiumPIN +
+			", which it had not been since it started; its lock screen stays up")
+	}
 	if err := u.adb.EnsureUIA2Installed(ctx, progress); err != nil {
 		return err
 	}

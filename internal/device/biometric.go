@@ -401,3 +401,75 @@ func (s *Simctl) PresentBiometric(ctx context.Context, kind string, match bool) 
 	_, err := s.Run(ctx, "spawn", s.UDID, "notifyutil", "-p", name)
 	return err
 }
+
+var (
+	currentUser  = regexp.MustCompile(`(?m)^Current user: (\d+)`)
+	startedUsers = regexp.MustCompile(`(?m)^\s*Started users state: \[([^\]]*)\]`)
+)
+
+// userState is the current user's state in `dumpsys user`: RUNNING_LOCKED
+// until the screen lock is entered once after a boot, RUNNING_UNLOCKED after.
+// Empty when the dump does not say.
+func userState(dump []byte) string {
+	cur := currentUser.FindSubmatch(dump)
+	started := startedUsers.FindSubmatch(dump)
+	if cur == nil || started == nil {
+		return ""
+	}
+	for _, s := range strings.Split(string(started[1]), ",") {
+		if id, state, ok := strings.Cut(strings.TrimSpace(s), "="); ok && id == string(cur[1]) {
+			return state
+		}
+	}
+	return ""
+}
+
+// storageUnlockWait bounds the wait for a user's storage to unlock after
+// mobium's PIN is checked: it was unlocked when read 2 s after.
+const storageUnlockWait = 5 * time.Second
+
+// EnsureStorageUnlocked makes sure the user's storage has been unlocked
+// since the device booted. Until it has, no app can start, the UiAutomator2
+// server included (CHALLENGES 502). On an emulator with mobium's PIN it
+// checks the PIN, which unlocks the storage and leaves the lock screen up,
+// and reports true. A phone's PIN is never guessed: a wrong one counts
+// against its owner.
+func (a *ADB) EnsureStorageUnlocked(ctx context.Context) (bool, error) {
+	out, err := a.Shell(ctx, "dumpsys", "user")
+	if err != nil {
+		return false, err
+	}
+	if state := userState(out); state != "RUNNING_LOCKED" && state != "BOOTING" {
+		return false, nil
+	}
+	remedy := "unlock the device once with its PIN, pattern or password, then run the command again"
+	if a.IsEmulator(ctx) {
+		lock, err := a.ScreenLock(ctx)
+		if err != nil {
+			return false, err
+		}
+		if lock == LockMobium {
+			for deadline := time.Now().Add(storageUnlockWait); time.Now().Before(deadline); {
+				select {
+				case <-ctx.Done():
+					return false, ctx.Err()
+				case <-time.After(200 * time.Millisecond):
+				}
+				out, err := a.Shell(ctx, "dumpsys", "user")
+				if err != nil {
+					return false, err
+				}
+				if userState(out) == "RUNNING_UNLOCKED" {
+					return true, nil
+				}
+			}
+			return false, mobiumerr.New(mobiumerr.NotConfirmed, "checked mobium's PIN %s on the emulator, and after %s "+
+				"its storage is still locked", MobiumPIN, storageUnlockWait)
+		}
+		remedy = "unlock the emulator once with its screen lock, or check its PIN with " +
+			"`adb shell cmd lock_settings verify --old <PIN>`, which leaves the lock screen up, then run the command again"
+	}
+	return false, mobiumerr.New(mobiumerr.DeviceNotReady, "the device has not been unlocked since it started: "+
+		"Android keeps apps' storage locked until the screen lock is entered once, and the UiAutomator2 "+
+		"server cannot start before then").WithRemedy(remedy)
+}

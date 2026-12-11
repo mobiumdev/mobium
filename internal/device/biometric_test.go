@@ -78,3 +78,26 @@ func TestRestartMarkers(t *testing.T) {
 		t.Error("lock screen's sign-in misread")
 	}
 }
+
+// The current user's state, from `dumpsys user` in the shape the Android 15
+// and 17 emulators gave it: locked after a cold boot, unlocked after the PIN.
+func TestUserState(t *testing.T) {
+	dump := func(cur, started string) []byte {
+		return []byte("Current user: " + cur + "\nUsers:\n  UserInfo{0:null:4c13} serialNo=0\n    State: X\n" +
+			"  Started users state: [" + started + "]\n  Current user id: " + cur + "\n")
+	}
+	for _, c := range []struct {
+		dump []byte
+		want string
+	}{
+		{dump("0", "0=RUNNING_LOCKED"), "RUNNING_LOCKED"},
+		{dump("0", "0=RUNNING_UNLOCKED"), "RUNNING_UNLOCKED"},
+		{dump("10", "0=RUNNING_UNLOCKED, 10=RUNNING_LOCKED"), "RUNNING_LOCKED"},
+		{dump("0", "0=RUNNING_UNLOCKED, 10=RUNNING_LOCKED"), "RUNNING_UNLOCKED"},
+		{[]byte("Users:\n"), ""},
+	} {
+		if got := userState(c.dump); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.dump, got, c.want)
+		}
+	}
+}
