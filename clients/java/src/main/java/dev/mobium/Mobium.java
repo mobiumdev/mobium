@@ -1799,7 +1799,8 @@ public final class Mobium implements AutoCloseable {
      * Locks or unlocks the screen, confirmed against the device. A state
      * rather than a power-button press: power is a toggle, so asking twice
      * leaves the device where it started. A device with a PIN, pattern or
-     * password cannot be unlocked from outside and throws.
+     * password cannot be unlocked from outside and throws, except an
+     * emulator with mobium's PIN, which mobium types.
      *
      * @param locked true to lock, false to unlock
      * @return whether the screen is locked now, as read back

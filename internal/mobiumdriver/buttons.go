@@ -75,6 +75,13 @@ type ScreenLock interface {
 	SetScreenLocked(ctx context.Context, locked bool) error
 }
 
+// MobiumPINUnlocker unlocks an emulator whose screen lock is mobium's PIN by
+// typing it, reporting false when it does not apply. Only Android: mobium
+// sets a PIN only there, to enroll a fingerprint.
+type MobiumPINUnlocker interface {
+	UnlockWithMobiumPIN(ctx context.Context) (bool, error)
+}
+
 // ScreenSleeper reports a screen that is off, which a touch cannot reach. Only
 // Android: an iOS lock screen stays on, and takes touches.
 type ScreenSleeper interface {
@@ -158,6 +165,11 @@ func (a *Android) ScreenAsleep(ctx context.Context) (bool, error) {
 	return a.adb.ScreenAsleep(ctx)
 }
 
+// UnlockWithMobiumPIN types mobium's PIN on an emulator's lock screen.
+func (a *Android) UnlockWithMobiumPIN(ctx context.Context) (bool, error) {
+	return a.adb.UnlockWithMobiumPIN(ctx)
+}
+
 // SetScreenLocked locks or unlocks the screen and confirms it.
 func (a *Android) SetScreenLocked(ctx context.Context, locked bool) error {
 	return a.adb.SetScreenLocked(ctx, locked)
@@ -179,6 +191,11 @@ func (u *UIA2) ScreenLocked(ctx context.Context) (bool, error) {
 // ScreenAsleep reports the screen off.
 func (u *UIA2) ScreenAsleep(ctx context.Context) (bool, error) {
 	return u.adb.ScreenAsleep(ctx)
+}
+
+// UnlockWithMobiumPIN types mobium's PIN on an emulator's lock screen.
+func (u *UIA2) UnlockWithMobiumPIN(ctx context.Context) (bool, error) {
+	return u.adb.UnlockWithMobiumPIN(ctx)
 }
 
 // SetScreenLocked locks or unlocks the screen and confirms it.

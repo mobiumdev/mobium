@@ -81,24 +81,16 @@ enrolled() {
     *) echo "$1" ;;
   esac
 }
-# unlock: by the button, by the enrolled finger or face, or on an emulator by
-# typing mobium's PIN, which the first unlock after a boot needs: no finger
-# counts until then. Settings' enrollment and the app need it unlocked.
+# unlock: by the button, which types mobium's PIN on an emulator that has it
+# (the first unlock after a boot needs it typed), or by the enrolled finger
+# or face. Settings' enrollment and the app need the device unlocked.
 unlock() {
   [ "$($M lock 2>/dev/null)" = locked ] || return 0
   $M lock unlock >/dev/null 2>&1 || $M biometric match >/dev/null 2>&1 || true
-  if [ "$($M lock 2>/dev/null)" = locked ] && [ "$KIND" = emulator ] &&
-    adb -s "$DEV" shell cmd lock_settings verify --old 1111 | grep -q "verified successfully"; then
-    adb -s "$DEV" shell input keyevent KEYCODE_WAKEUP
-    adb -s "$DEV" shell input keyevent KEYCODE_MENU
-    adb -s "$DEV" shell input text 1111
-    adb -s "$DEV" shell input keyevent KEYCODE_ENTER
-    sleep 2
-  fi
   [ "$($M lock 2>/dev/null)" = unlocked ]
 }
 
-unlock || fail "the device is locked, and neither mobium lock unlock, the enrolled finger nor PIN 1111 opened it: unlock it, then run the check again"
+unlock || fail "the device is locked, and neither mobium lock unlock nor the enrolled finger opened it: unlock it, then run the check again"
 was=$($M biometric)
 case "$(enrolled "$was")" in yes|no) ;; *) fail "status: $was" ;; esac
 # restore puts the enrollment back as it was, and reads it back. A run that
