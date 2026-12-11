@@ -1098,7 +1098,8 @@ export class Device {
 
   /**
    * Biometrics on an emulator or simulator. `action` is `status`, `enroll`
-   * or `unenroll`, or `match` / `nomatch` to present a matching or a
+   * or `unenroll`, `reset` to give an emulator's sensor a fresh count of
+   * failed touches, or `match` / `nomatch` to present a matching or a
    * stranger's face or finger to the prompt that is up. Resolves to `kind`
    * (face or fingerprint), `enrolled`, and for a match or non-match the
    * `outcome` read back: accepted, not recognized, failed (the prompt gave

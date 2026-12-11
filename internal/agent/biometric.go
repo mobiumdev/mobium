@@ -42,11 +42,11 @@ func (h *Handlers) biometric(ctx context.Context, args map[string]interface{}) (
 		action = mobiumdriver.BioStatus
 	}
 	switch action {
-	case mobiumdriver.BioStatus, mobiumdriver.BioEnroll, mobiumdriver.BioUnenroll,
+	case mobiumdriver.BioStatus, mobiumdriver.BioEnroll, mobiumdriver.BioUnenroll, mobiumdriver.BioReset,
 		mobiumdriver.BioMatch, mobiumdriver.BioNoMatch, mobiumdriver.BioCancel:
 	default:
-		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "action must be status, enroll, unenroll, match, "+
-			"nomatch or cancel, not %q", action)
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "action must be status, enroll, unenroll, reset, "+
+			"match, nomatch or cancel, not %q", action)
 	}
 	s, err := h.sessionFor(ctx, args)
 	if err != nil {
@@ -70,8 +70,9 @@ func (h *Handlers) biometric(ctx context.Context, args map[string]interface{}) (
 		if res, ok, gerr := h.grayBoxBiometric(ctx, s, action, err); ok {
 			return res, gerr
 		}
-		// Enrollment stays the owner's; a sign-in can go through the gray box.
-		if e, ok := mobiumerr.As(err); ok && action != mobiumdriver.BioEnroll && action != mobiumdriver.BioUnenroll {
+		// Enrollment and the sensor stay the owner's; a sign-in can go
+		// through the gray box.
+		if e, ok := mobiumerr.As(err); ok && !ownersAction(action) {
 			err = e.WithRemedy(mobiumdriver.GrayBoxBiometricRemedy)
 		}
 	}
@@ -130,7 +131,7 @@ func (h *Handlers) grayBoxBiometric(ctx context.Context, s *session, action stri
 	if g == nil || !g.On() {
 		return nil, false, nil
 	}
-	if action == mobiumdriver.BioEnroll || action == mobiumdriver.BioUnenroll {
+	if ownersAction(action) {
 		return nil, true, refusal
 	}
 	wait := grayBoxBiometricWait
@@ -204,3 +205,9 @@ var grayBoxOutcomes = map[string]string{
 }
 
 func boolPtr(b bool) *bool { return &b }
+
+// ownersAction is an action on a phone's own sensor or enrollment, which
+// stays its owner's: no gray box takes it.
+func ownersAction(action string) bool {
+	return action == mobiumdriver.BioEnroll || action == mobiumdriver.BioUnenroll || action == mobiumdriver.BioReset
+}

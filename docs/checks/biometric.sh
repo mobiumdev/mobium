@@ -18,7 +18,10 @@
 # fresh emulator and sooner after earlier failures, which carry over between
 # prompts; on Android 17 on the second. Android 15's app hears lockout;
 # Android 17's prompt asks for the PIN instead, and backing out of it reaches
-# the app as a cancel. The enrollment is put back as it was: an
+# the app as a cancel. reset restarts the emulator's fingerprint driver: a
+# stranger and the enrolled finger a second later meet a cooldown before it
+# and are accepted at once after it; with a prompt up it is refused. It
+# needs su, a Google APIs image. The enrollment is put back as it was: an
 # emulator that had none ends with none and no PIN.
 #
 # Face ID simulator: a second stranger to the Not Recognized alert is refused,
@@ -180,6 +183,52 @@ else
   sleep 15
   signs_in
   row "after" "the enrolled finger accepted once the lockout ended"
+
+  # reset: the driver's count of failures lengthens each cooldown until it
+  # restarts (CHALLENGES 445). From a reset, three strangers counted in one
+  # sign-in, each after the last one's cooldown; then, in the next, a
+  # stranger and the enrolled finger a second later meet a cooldown. After
+  # another reset the same pair is accepted at once. A reset with the
+  # prompt up is refused.
+  to_app() {
+    i=0
+    until [ "$($M current)" = "$APP" ]; do
+      i=$((i + 1)); [ $i -lt 4 ] || fail "could not get back to the app: $($M current)"
+      $M press back >/dev/null; sleep 1
+    done
+  }
+  pair() {
+    signin
+    $M biometric nomatch | grep -q "not recognized" || fail "a stranger was not reported as not recognized"
+    sleep 1
+    $M biometric match 2>&1 || true
+  }
+  sleep 11; to_app
+  $M biometric reset >/dev/null
+  attempt=$((attempt + 1)); signin
+  for n in 1 2 3; do
+    [ $n = 1 ] || sleep 0.7
+    $M biometric nomatch | grep -q "not recognized" || fail "stranger $n of three was not counted"
+  done
+  $M press back >/dev/null; sleep 4; to_app
+  attempt=$((attempt + 1)); out=$(pair)
+  # Android 15's prompt ends as lockout when the finger meets the cooldown;
+  # Android 17's goes over to the PIN pad.
+  echo "$out" | grep -q "waited\|PIN pad\|locked out" || $M text | grep -q "failed (lockout)" ||
+    fail "no cooldown after three strangers: $out"
+  sleep 11; to_app
+  row "cooldown" "after three strangers, the finger a second after a fourth met a cooldown"
+  signin
+  expect 3 "prompt is up" $M biometric reset
+  $M press back >/dev/null; sleep 1; to_app
+  attempt=$((attempt + 1))
+  row "reset, up" "refused while the app's prompt is up"
+  out=$($M biometric reset)
+  echo "$out" | grep -q "restarted the emulator's fingerprint driver" || fail "reset: $out"
+  attempt=$((attempt + 1)); out=$(pair)
+  [ "$out" = "presented a fingerprint: accepted" ] || fail "after a reset, the finger a second after a stranger: $out"
+  says ": success"
+  row "reset" "the same pair after a reset: accepted at once, and the app signed in"
 fi
 
 at_exit_clear

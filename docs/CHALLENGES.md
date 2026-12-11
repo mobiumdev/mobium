@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-500 defects, 380 were found only by running against a real device. Forty-two
+501 defects, 381 were found only by running against a real device. Forty-two
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 493 and 494 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-three — 4, 5, 6, 14, 23,
@@ -10634,6 +10634,32 @@ the wait found the new code 5 of 5, in 0.23 to 0.26s, each the code on the
 app's screen. With `since_ms` taken after the send it timed out; without
 `since_ms` an older code matched in 0.29s. iOS gives no post time, so
 there `since_ms` is refused.
+
+### 501. Five strangers in a row locked the device, and the app's sign-in read as canceled by the user
+
+**Found by:** the new reset step of `docs/checks/biometric.sh`, on the
+Android 15 and 17 emulators. After a reset, a stranger and then the
+enrolled finger were answered "not recognized" and "accepted", yet the app
+said "failed (user_cancel)". By hand the same steps signed in every time.
+
+**What it broke:** Android keeps its own count of failures in a row, apart
+from the driver's (445). The fifth locks the device. Measured on the
+Android 17 emulator with the driver restarted before each stranger, so no
+cooldown applied: strangers one to four left it unlocked, the fifth locked
+it, in two runs. A success between rounds of four cleared the count, and so
+did checking the PIN with `lock_settings verify` before the fifth. The lock
+screen's sign-in replaced the app's, which heard "Fingerprint operation
+canceled", and the next finger went to the lock screen. Mobium said only
+"accepted", and Android reported no lockout (`permanentLockout=false,
+timedLockout=false`). The check's earlier steps had left four failures, so
+its last stranger was the fifth.
+
+**Fixed:** `biometric reset` also checks mobium's PIN, which clears the
+count, and says so. On another screen lock it says the count stands. A touch
+now says when the lock screen took it, and when a stranger locked the
+device. The lock screen goes some time after it accepts: still up when read
+at once, gone 3 s later, so a touch on it waits up to 3 s to report the
+unlock. The check passes on both emulators.
 
 ## Findings that were not defects
 

@@ -2,6 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,8 +17,12 @@ const (
 	BioStatus   = "status"
 	BioEnroll   = "enroll"
 	BioUnenroll = "unenroll"
-	BioMatch    = "match"
-	BioNoMatch  = "nomatch"
+	// BioReset gives an emulator's sensor a fresh start: its driver keeps a
+	// count of failed touches, and lengthens the cooldown after each, until
+	// it restarts (CHALLENGES 445).
+	BioReset   = "reset"
+	BioMatch   = "match"
+	BioNoMatch = "nomatch"
 	// BioCancel answers an app's gray-box sign-in as a person pressing
 	// Cancel would. Only the gray box takes it: on a virtual device, the
 	// prompt's own Cancel button is the way.
@@ -100,6 +105,9 @@ type fingerprintADB interface {
 	ClearMobiumPIN(context.Context) error
 	Shell(ctx context.Context, rest ...string) ([]byte, error)
 	LaunchApp(ctx context.Context, pkg string) error
+	BiometricPromptUp(context.Context) (bool, error)
+	RestartFingerprintHAL(context.Context) error
+	ScreenLocked(context.Context) (bool, error)
 }
 
 // The emulator's console takes a finger by number. Enrolling uses
@@ -134,8 +142,14 @@ func androidBiometric(ctx context.Context, d Driver, adb fingerprintADB, action 
 		return enrollFingerprint(ctx, d, adb, before)
 	case BioUnenroll:
 		return unenrollFingerprint(ctx, adb, state)
+	case BioReset:
+		return resetFingerprint(ctx, adb, state)
 	case BioMatch, BioNoMatch:
+		lockedBefore, _ := adb.ScreenLocked(ctx)
 		got, err := presentFingerprint(ctx, adb, state, before, action == BioMatch)
+		if err == nil {
+			got = whoTookIt(ctx, adb, got, lockedBefore)
+		}
 		// A finger nothing counted, with the PIN pad up, went to a prompt
 		// that had given the fingerprint up (CHALLENGES 446).
 		if err != nil && strings.Contains(err.Error(), "nothing was asking") && pinPadUp(ctx, d) {
@@ -146,6 +160,51 @@ func androidBiometric(ctx context.Context, d Driver, adb fingerprintADB, action 
 	}
 	return state, mobiumerr.New(mobiumerr.InvalidArgument, "unknown biometric action %q", action)
 }
+
+// whoTookIt says when the lock screen, not an app, took a finger, and when a
+// stranger locked the device: Android locks it on the fifth failure in a
+// row, ending the app's sign-in, and the lock screen then takes the next
+// finger (CHALLENGES 501).
+func whoTookIt(ctx context.Context, adb fingerprintADB, got BiometricState, lockedBefore bool) BiometricState {
+	lockedAfter, err := adb.ScreenLocked(ctx)
+	if err != nil {
+		return got
+	}
+	// The lock screen goes some time after it takes the finger: still up
+	// when read at once on the Android 17 emulator, gone 3 s later.
+	for deadline := time.Now().Add(unlockSettle); lockedBefore && lockedAfter && got.Outcome == BioAccepted &&
+		time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return got
+		case <-time.After(250 * time.Millisecond):
+		}
+		if lockedAfter, err = adb.ScreenLocked(ctx); err != nil {
+			return got
+		}
+	}
+	note := ""
+	switch {
+	case lockedBefore && !lockedAfter:
+		note = "the lock screen took it, and the device unlocked"
+	case lockedBefore:
+		note = "the lock screen took it"
+	case lockedAfter && got.Outcome == BioNotRecognized:
+		note = "and the device locked: Android locks it on the fifth failure in a row, which ended the app's " +
+			"sign-in, and the lock screen takes the next finger"
+	}
+	if note != "" {
+		if got.Note != "" {
+			note = got.Note + "; " + note
+		}
+		got.Note = note
+	}
+	return got
+}
+
+// unlockSettle bounds the wait for the lock screen to go after it accepts a
+// finger. A variable so the tests need not wait it out.
+var unlockSettle = 3 * time.Second
 
 // presentFingerprint touches the sensor with the enrolled finger or a
 // stranger's, and reads the fingerprint service's counters to say what it
@@ -478,6 +537,62 @@ func unenrollFingerprint(ctx context.Context, adb fingerprintADB, state Biometri
 	return state, nil
 }
 
+// resetFingerprint clears the two counts of failures an emulator keeps. The
+// fingerprint driver's lengthens each cooldown until it restarts (CHALLENGES
+// 445). Android's own, of failures in a row, locks the device on the fifth,
+// and a success or the screen lock clears it (CHALLENGES 501): checking
+// mobium's PIN does. A prompt that is up would end with the restart: the app
+// hears "hardware not available", measured on the Android 17 emulator. The
+// lock screen listens without a prompt, and takes a finger again after.
+func resetFingerprint(ctx context.Context, adb fingerprintADB, state BiometricState) (BiometricState, error) {
+	up, err := adb.BiometricPromptUp(ctx)
+	if err != nil {
+		return state, err
+	}
+	if up {
+		return state, mobiumerr.New(mobiumerr.DeviceNotReady, "an app's biometric prompt is up, and restarting "+
+			"the fingerprint driver would end its sign-in as hardware not available").
+			WithRemedy("cancel the prompt or let it finish, then reset")
+	}
+	// ScreenLock checks mobium's PIN, which clears Android's count.
+	lock, err := adb.ScreenLock(ctx)
+	if err != nil {
+		return state, err
+	}
+	if err := adb.RestartFingerprintHAL(ctx); err != nil {
+		if errors.Is(err, device.ErrNoRoot) {
+			return state, mobiumerr.Wrap(mobiumerr.Unsupported, err, "restarting the fingerprint driver needs "+
+				"root, which su gives on a Google APIs emulator image and not on a Google Play one").
+				WithRemedy("shut the emulator down and start it with mobium boot, which never loads a " +
+					"snapshot, so its fingerprint driver starts afresh")
+		}
+		return state, err
+	}
+	after, err := adb.Fingerprints(ctx)
+	if err != nil {
+		return state, err
+	}
+	state.Enrolled, state.LockedOut = after.Enrolled > 0, after.LockedOut
+	state.Note = "restarted the emulator's fingerprint driver: its count of failed touches, and the " +
+		"cooldowns it lengthens, start again"
+	switch lock {
+	case device.LockMobium:
+		state.Note += "; checked PIN " + device.MobiumPIN + ", which clears Android's count of failures in a row " +
+			"(the fifth locks the device)"
+	case device.LockOther:
+		state.Note += "; Android's count of failures in a row, which locks the device on the fifth, is " +
+			"cleared only by a sign-in or by this emulator's screen lock, which mobium did not set"
+	}
+	if state.LockedOut {
+		state.Note += "; Android still holds the sensor locked out — a timed lockout ends by itself, a " +
+			"permanent one with the screen lock"
+	}
+	if locked, err := adb.ScreenLocked(ctx); err == nil && locked {
+		state.Note += "; the device is locked"
+	}
+	return state, nil
+}
+
 // The simulator's LocalAuthentication prompt, as WebDriverAgent reads it,
 // in SpringBoard's tree. Face ID waits for a face as an element named
 // authentication_ui, and after one that did not match becomes an alert
@@ -538,6 +653,9 @@ func (w *WDA) Biometric(ctx context.Context, action string) (BiometricState, err
 	state := BiometricState{Kind: kind, Enrolled: enrolled}
 	switch action {
 	case BioStatus:
+		return state, nil
+	case BioReset:
+		state.Note = "a simulator keeps no count of failures between sign-ins, so there is nothing to reset"
 		return state, nil
 	case BioEnroll, BioUnenroll:
 		on := action == BioEnroll

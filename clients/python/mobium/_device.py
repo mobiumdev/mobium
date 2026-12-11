@@ -846,7 +846,8 @@ class Device:
 
     def biometric(self, action: str = "status") -> dict:
         """Biometrics on an emulator or simulator. ``action`` is ``status``,
-        ``enroll`` or ``unenroll``, or ``match`` / ``nomatch`` to present a
+        ``enroll`` or ``unenroll``, ``reset`` to give an emulator's sensor a
+        fresh count of failed touches, or ``match`` / ``nomatch`` to present a
         matching or a stranger's face or finger to the prompt that is up.
         Returns ``kind`` (face or fingerprint), ``enrolled``, and for a match
         or non-match the ``outcome`` read back: accepted, not recognized,

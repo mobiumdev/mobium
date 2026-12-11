@@ -83,7 +83,11 @@ session changed.
   is up and say what the device made of it (accepted, not recognized,
   failed, locked out). Emulators and simulators only; an emulator gets PIN
   1111 to enroll, which `unenroll` removes. With no prompt up it refuses —
-  start the app's sign-in first
+  start the app's sign-in first. `reset` restarts an emulator's fingerprint
+  driver, whose count of failed touches lengthens each cooldown until it
+  restarts, and checks PIN 1111, which clears Android's count of failures in
+  a row: the fifth locks the device. Run it with no prompt up, before a test
+  of the strangers' path
 - `mobium hit-test <target>` — on an iOS simulator, whether UIKit would give
   a tap there to the target, and if not, to what; the one way to see an
   overlay hidden from accessibility. Takes about three seconds: use it when

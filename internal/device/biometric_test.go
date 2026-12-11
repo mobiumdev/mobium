@@ -49,3 +49,32 @@ func TestParseFingerprintsWithNoSensor(t *testing.T) {
 		t.Errorf("no sensor: %v", err)
 	}
 }
+
+// The session line of `dumpsys biometric`, as the Android 17 emulator gave
+// it with an app's prompt up, and with none (the lock screen listens with
+// none, too).
+func TestCurrentSession(t *testing.T) {
+	for in, want := range map[string]string{
+		"Sensors:\nCurrentSession: State: 3, isCrypto: false\n": "State:",
+		" ID(0), modality 2\nCurrentSession: null\n":            "null",
+	} {
+		m := currentSession.FindStringSubmatch(in)
+		if m == nil || m[1] != want {
+			t.Errorf("%q: %v, want %s", in, m, want)
+		}
+	}
+	if currentSession.MatchString("no session line\n") {
+		t.Error("matched a dump without the line")
+	}
+}
+
+// The lock screen's sign-in, as the Android 15 emulator gave it after a
+// restart on the lock screen, and an app's, which is not it.
+func TestRestartMarkers(t *testing.T) {
+	on := "Current operation: {[54] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintAuthenticationClient, proto=3, owner=com.android.systemui, cookie=0, requestId=15, userId=0}, State: 2\n"
+	app := "Current operation: {[22] com.android.server.biometrics.sensors.fingerprint.aidl.FingerprintAuthenticationClient, proto=3, owner=dev.mobium.mobiumapp, cookie=944353408}, State: 2\n"
+	if !lockScreenListening.MatchString(on) || lockScreenListening.MatchString("Current operation: null\n") ||
+		lockScreenListening.MatchString(app) {
+		t.Error("lock screen's sign-in misread")
+	}
+}
