@@ -29,6 +29,8 @@ const (
 	BackendWDA Backend = "wda"
 	// BackendMac is Accessibility on the Mac mobium runs on.
 	BackendMac Backend = "macos"
+	// BackendWindows is UI Automation on the Windows computer mobium runs on.
+	BackendWindows Backend = "windows"
 )
 
 // DefaultBackend is UiAutomator2, on the same reasoning as vibium downloading
@@ -39,7 +41,7 @@ const DefaultBackend = BackendUIA2
 // builtinBackends is every backend compiled into this binary. Any other name
 // is looked for on PATH as `mobium-driver-<name>`, which is how a third party
 // adds a platform without forking — see examples/drivers/PROTOCOL.md.
-var builtinBackends = []Backend{BackendUIA2, BackendDump, BackendWDA, BackendMac}
+var builtinBackends = []Backend{BackendUIA2, BackendDump, BackendWDA, BackendMac, BackendWindows}
 
 // ParseBackend validates a backend name.
 //
@@ -73,8 +75,8 @@ func ParseBackend(s string) (Backend, error) {
 		return "", mobiumerr.New(mobiumerr.InvalidArgument, "the iOS driver is called %q (WebDriverAgent)", BackendWDA)
 	}
 	if strings.ContainsAny(string(name), " /\\") {
-		return "", mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a driver name (want %q, %q, %q, %q, or the name of a "+
-			"driver installed as mobium-driver-<name>)", s, BackendUIA2, BackendDump, BackendWDA, BackendMac)
+		return "", mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a driver name (want %q, %q, %q, %q, %q, or the name of a "+
+			"driver installed as mobium-driver-<name>)", s, BackendUIA2, BackendDump, BackendWDA, BackendMac, BackendWindows)
 	}
 	return name, nil
 }
@@ -368,6 +370,9 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 	if backend == BackendMac || serial == macSerial {
 		return h.macSessionFor(ctx)
 	}
+	if backend == BackendWindows || serial == windowsSerial {
+		return h.windowsSessionFor(ctx)
+	}
 	if !backend.isBuiltin() {
 		// Before adb: an external driver may be for a platform adb has never
 		// heard of, and requiring a connected Android device to use one would
@@ -395,6 +400,9 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 		}
 		if ms, mok, merr := h.onlyMac(ctx, args, serial); mok {
 			return ms, merr
+		}
+		if ws, wok, werr := h.onlyWindows(ctx, args, serial, err); wok {
+			return ws, werr
 		}
 		return nil, onOtherPlatform(ctx, serial, err, true)
 	}
@@ -546,6 +554,27 @@ func (h *Handlers) macSessionFor(ctx context.Context) (*session, error) {
 	return s, nil
 }
 
+// windowsSerial is the device name of the Windows computer mobium runs on.
+const windowsSerial = "windows"
+
+// windowsSessionFor opens the session for this Windows computer's apps.
+func (h *Handlers) windowsSessionFor(ctx context.Context) (*session, error) {
+	if s, ok := h.sessions[windowsSerial]; ok && s.healthy(ctx) {
+		return s, nil
+	}
+	d := mobiumdriver.NewWindows()
+	if err := d.Start(ctx, h.progress); err != nil {
+		return nil, err
+	}
+	s := &session{
+		dev:     &device.Device{Serial: windowsSerial, Model: "Windows PC"},
+		driver:  d,
+		backend: BackendWindows,
+	}
+	h.adopt(windowsSerial, s)
+	return s, nil
+}
+
 // closeSessions tears down every cached driver.
 func (h *Handlers) closeSessions() {
 	for serial, s := range h.sessions {
@@ -671,6 +700,20 @@ func (h *Handlers) onlyMac(ctx context.Context, args map[string]interface{}, ser
 		return nil, false, nil
 	}
 	s, err := h.macSessionFor(ctx)
+	return s, true, err
+}
+
+// onlyWindows opens this computer's session when nothing was named and no
+// Android device is connected, as onlyMac does on a Mac.
+func (h *Handlers) onlyWindows(ctx context.Context, args map[string]interface{}, serial string, androidErr error) (*session, bool, error) {
+	if serial != "" || stringArg(args, "driver") != "" || h.backend != DefaultBackend || runtime.GOOS != "windows" ||
+		mobiumerr.CodeOf(androidErr) != mobiumerr.NoDevice {
+		return nil, false, nil
+	}
+	if state, _ := mobiumdriver.WindowsState(); state != "ready" {
+		return nil, false, nil
+	}
+	s, err := h.windowsSessionFor(ctx)
 	return s, true, err
 }
 

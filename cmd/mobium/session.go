@@ -45,7 +45,7 @@ func newSessionCmd() *cobra.Command {
 			return runTool("app_session", call)
 		},
 	}
-	cmd.Flags().String("platform", "", `"android", "ios" or "macos"; with start, "ios" picks wda and "macos" picks macos`)
+	cmd.Flags().String("platform", "", `"android", "ios", "macos" or "windows"; with start, "ios" picks wda, and "macos" and "windows" their own drivers`)
 	cmd.Flags().String("app", "", "with start: a package name or bundle id to launch once the session is up")
 	return cmd
 }

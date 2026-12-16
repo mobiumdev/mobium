@@ -422,6 +422,9 @@ func hasNamedRole(n *Node, role string, clickableFallback bool) bool {
 	if IsMac(n) {
 		return macHasRole(n, role)
 	}
+	if IsUIA(n) {
+		return uiaHasRole(n, role)
+	}
 
 	if IsIOS(n) {
 		// iOS types are exact, not a hierarchy of subclasses, so the type

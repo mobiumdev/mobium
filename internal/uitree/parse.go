@@ -551,6 +551,9 @@ func (n *Node) ShortClass() string {
 	if s, ok := strings.CutPrefix(n.Class, "AX"); ok && s != "" {
 		return s
 	}
+	if s, ok := strings.CutPrefix(n.Class, uiaPrefix); ok && s != "" {
+		return s
+	}
 	if i := strings.LastIndexByte(n.Class, '.'); i >= 0 {
 		return n.Class[i+1:]
 	}

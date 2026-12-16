@@ -148,6 +148,8 @@ func platformOf(s *session) string {
 		return "ios"
 	case BackendMac:
 		return "macos"
+	case BackendWindows:
+		return "windows"
 	}
 	return "android"
 }
