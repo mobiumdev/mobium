@@ -348,6 +348,13 @@ func (m *Mac) Swipe(_ context.Context, x1, y1, x2, y2 int, d time.Duration) erro
 	return m.sys.Wheel(float64(x1)/s, float64(y1)/s, wheelSign*dx, wheelSign*dy, d)
 }
 
+// pointerMoved is the refusal of a scroll the pointer did not stay for.
+func pointerMoved() error {
+	return mobiumerr.New(mobiumerr.ElementNotReachable, "the pointer moved away during the scroll, so the wheel may have "+
+		"turned something else: somebody is using this computer").
+		WithRemedy("leave the mouse and keyboard alone while mobium drives an app here, then try again")
+}
+
 // LongPress holds the left button.
 func (m *Mac) LongPress(_ context.Context, x, y int, d time.Duration) error {
 	s := m.sys.Scale()
