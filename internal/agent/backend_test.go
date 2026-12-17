@@ -337,3 +337,16 @@ func TestNoAndroidDeviceFallsToTheOnlyIOSOne(t *testing.T) {
 		t.Error("a server started with another default was overridden")
 	}
 }
+
+func TestNoAdbNamesTheDesktopToo(t *testing.T) {
+	noAdb := mobiumerr.New(mobiumerr.ToolchainMissing, "adb not found")
+	err := orNameTheDesktop("darwin", "", noAdb)
+	if mobiumerr.CodeOf(err) != mobiumerr.ToolchainMissing || !strings.Contains(err.Error(), `name device "macos"`) {
+		t.Errorf("no adb on a Mac: %v", err)
+	}
+	for _, same := range []error{orNameTheDesktop("linux", "", noAdb), orNameTheDesktop("darwin", "emulator-5554", noAdb)} {
+		if same != error(noAdb) {
+			t.Errorf("no desktop to name, or a device named: %v", same)
+		}
+	}
+}

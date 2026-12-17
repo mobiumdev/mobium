@@ -393,11 +393,7 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 		if s, ok, ierr := h.onlyIOS(ctx, args, serial, err); ok {
 			return s, ierr
 		}
-		if serial == "" && runtime.GOOS == "windows" && mobiumerr.CodeOf(err) == mobiumerr.NoDevice {
-			// Named, never taken, as a Mac is (CHALLENGES 503).
-			return nil, mobiumerr.New(mobiumerr.NoDevice, "%v; for an app on this computer, name device \"windows\"", err)
-		}
-		return nil, onOtherPlatform(ctx, serial, err, true)
+		return nil, orNameTheDesktop(runtime.GOOS, serial, onOtherPlatform(ctx, serial, err, true))
 	}
 
 	// A cached session is reused only when it is both the backend asked for
@@ -688,6 +684,18 @@ var selectIOSDevice = device.SelectIOS
 // iosKindOf is iosKind, replaceable in tests, which have no simulators or
 // phones to list.
 var iosKindOf = iosKind
+
+// orNameTheDesktop adds to a refusal of a call that named no device how to
+// drive an app on this computer. Without adb, a call meant for a Mac app was
+// told only to install Android's tools.
+func orNameTheDesktop(goos, serial string, err error) error {
+	name := map[string]string{"darwin": macSerial, "windows": windowsSerial}[goos]
+	code := mobiumerr.CodeOf(err)
+	if name == "" || serial != "" || (code != mobiumerr.NoDevice && code != mobiumerr.ToolchainMissing) {
+		return err
+	}
+	return mobiumerr.New(code, "%v; for an app on this computer, name device %q", err, name)
+}
 
 // onOtherPlatform replaces "no such device" with the remedy that works when
 // the device exists and the backend is for the other platform.
