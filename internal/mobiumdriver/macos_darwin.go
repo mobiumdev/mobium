@@ -785,3 +785,10 @@ func (d *darwinMac) Quit(bundle string) error {
 	}
 	return nil
 }
+
+// pointerMoved is the refusal of a scroll the pointer did not stay for.
+func pointerMoved() error {
+	return mobiumerr.New(mobiumerr.ElementNotReachable, "the pointer moved away during the scroll, so the wheel may have "+
+		"turned something else: somebody is using this computer").
+		WithRemedy("leave the mouse and keyboard alone while mobium drives an app here, then try again")
+}
