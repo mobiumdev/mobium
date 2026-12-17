@@ -10682,6 +10682,20 @@ remedy it gives, `cmd lock_settings verify --old <PIN>`, worked. A phone's
 PIN is never tried, since a wrong one counts against its owner; that refusal
 was not measured on a phone.
 
+### 503. A call that named no device could take the Mac
+
+**Found by:** dropping the rule that the macOS driver runs only in a virtual
+machine, and reading what else relied on it. With no phone, emulator or
+simulator there, a call that named no device took the Mac. On a person's Mac
+only that rule stopped it.
+
+**What it would have broken:** unplug a phone during a run, and the next
+`tap` would have moved the pointer of whoever sits at the Mac.
+
+**Fixed:** the Mac is driven only when the call names it, with device
+"macos", driver "macos" or platform "macos". With no device the error says
+so.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.

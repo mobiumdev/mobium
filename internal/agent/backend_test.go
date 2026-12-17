@@ -325,6 +325,11 @@ func TestNoAndroidDeviceFallsToTheOnlyIOSOne(t *testing.T) {
 	if !handled || mobiumerr.CodeOf(err) != mobiumerr.NoDevice || !strings.Contains(msg, "emulator") || !strings.Contains(msg, "simulator") {
 		t.Errorf("no device on either platform: %v", err)
 	}
+	// This Mac is named, never taken: a call meant for a phone that came
+	// unplugged would move its user's pointer.
+	if !strings.Contains(msg, `name device "macos"`) {
+		t.Errorf("no phone anywhere: %v, want the Mac's own name in it", err)
+	}
 
 	other := NewHandlers()
 	other.backend = BackendDump

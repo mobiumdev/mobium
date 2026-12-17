@@ -386,15 +386,7 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 			return h.iosSessionFor(ctx, serial)
 		}
 		if s, ok, ierr := h.onlyIOS(ctx, args, serial, err); ok {
-			if mobiumerr.CodeOf(ierr) == mobiumerr.NoDevice {
-				if ms, mok, merr := h.onlyMac(ctx, args, serial); mok {
-					return ms, merr
-				}
-			}
 			return s, ierr
-		}
-		if ms, mok, merr := h.onlyMac(ctx, args, serial); mok {
-			return ms, merr
 		}
 		return nil, onOtherPlatform(ctx, serial, err, true)
 	}
@@ -651,31 +643,13 @@ func (h *Handlers) onlyIOS(ctx context.Context, args map[string]interface{}, ser
 	case mobiumerr.CodeOf(err) == mobiumerr.NoDevice:
 		return nil, true, mobiumerr.New(mobiumerr.NoDevice, "no device is connected: no Android device or emulator is "+
 			"running, no iOS simulator is booted and no iPhone is connected — start an emulator (`emulator -avd "+
-			"<name>`), boot a simulator (`xcrun simctl boot <udid>`), or connect a phone, then see `mobium devices`")
+			"<name>`), boot a simulator (`xcrun simctl boot <udid>`), or connect a phone, then see `mobium devices`; "+
+			"for an app on this Mac, name device \"macos\"")
 	default:
 		// Several iOS devices, and nothing to choose between them by.
 		return nil, true, err
 	}
 }
-
-// onlyMac opens this Mac's session when nothing was named and the Mac is the
-// only device: in a macOS virtual machine there is no adb and no simulator.
-func (h *Handlers) onlyMac(ctx context.Context, args map[string]interface{}, serial string) (*session, bool, error) {
-	if serial != "" || stringArg(args, "driver") != "" || h.backend != DefaultBackend || runtime.GOOS != "darwin" {
-		return nil, false, nil
-	}
-	if state, _ := macState(); state != "ready" {
-		return nil, false, nil
-	}
-	if _, err := selectIOSDevice(ctx, ""); mobiumerr.CodeOf(err) != mobiumerr.NoDevice {
-		return nil, false, nil
-	}
-	s, err := h.macSessionFor(ctx)
-	return s, true, err
-}
-
-// macState is mobiumdriver.MacState, replaceable in tests.
-var macState = mobiumdriver.MacState
 
 // selectIOSDevice is device.SelectIOS, replaceable in tests, which have no
 // simulators or phones to list.

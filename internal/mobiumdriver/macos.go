@@ -2,23 +2,17 @@ package mobiumdriver
 
 import (
 	"context"
-	"os"
+	"runtime"
 	"time"
 
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
-// HostOptIn names the environment variable that lets the macOS driver act on
-// a Mac that is not a virtual machine. Driving a desktop moves the real
-// pointer and keyboard of whoever sits at it.
-const HostOptIn = "MOBIUM_DESKTOP_HOST"
-
 // macSystem is what the macOS driver needs from the platform. The darwin build
 // talks to Accessibility and Quartz; every other build refuses.
 type macSystem interface {
 	Trusted() bool
-	InVM() (bool, error)
 	// Front is the app with keyboard focus.
 	Front() (pid int32, bundle string, err error)
 	Tree(pid int32) (*uitree.AXElement, error)
@@ -65,18 +59,8 @@ func NewMac() *Mac { return &Mac{sys: newMacSystem()} }
 // Name identifies the backend.
 func (m *Mac) Name() string { return "macos" }
 
-// Start refuses a Mac that is not a virtual machine unless HostOptIn is set,
-// and a process without the Accessibility grant.
+// Start refuses a process without the Accessibility grant.
 func (m *Mac) Start(_ context.Context, _ func(string)) error {
-	vm, err := m.sys.InVM()
-	if err != nil {
-		return err
-	}
-	if !vm && os.Getenv(HostOptIn) != "1" {
-		return mobiumerr.New(mobiumerr.NotPermitted, "this Mac is not a virtual machine, and the macOS driver "+
-			"moves its real pointer and keyboard").
-			WithRemedy("run mobium inside a macOS virtual machine, or set " + HostOptIn + "=1 to drive this Mac")
-	}
 	if !m.sys.Trusted() {
 		return mobiumerr.New(mobiumerr.NotPermitted, "this process has no Accessibility permission, so it "+
 			"cannot read or drive other apps").
@@ -323,19 +307,13 @@ func (m *Mac) Install(context.Context, string) error {
 // OpenURL opens a URL with its default app.
 func (m *Mac) OpenURL(_ context.Context, url string) error { return m.sys.Open(url) }
 
-// MacState says how the device list shows this Mac: "ready", "refused" (not
-// a virtual machine and no opt-in) or "no accessibility". listed is false off
-// macOS.
+// MacState says how the device list shows this Mac: "ready" or "no
+// accessibility". listed is false off macOS.
 func MacState() (state string, listed bool) {
-	sys := newMacSystem()
-	vm, err := sys.InVM()
-	if err != nil {
+	if runtime.GOOS != "darwin" {
 		return "", false
 	}
-	switch {
-	case !vm && os.Getenv(HostOptIn) != "1":
-		return "refused", true
-	case !sys.Trusted():
+	if !newMacSystem().Trusted() {
 		return "no accessibility", true
 	}
 	return "ready", true
