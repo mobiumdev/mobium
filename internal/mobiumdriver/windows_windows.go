@@ -359,19 +359,40 @@ func windowsOf(match func(pid uint32) bool) []uintptr {
 
 func isPid(pid uint32) func(uint32) bool { return func(p uint32) bool { return p == pid } }
 
-// eachElement walks a process's windows as UI Automation caches them.
-func (w *realWin) roots(pid uint32, f func(*comObject) error) error {
-	for _, h := range windowsOf(isPid(pid)) {
+// answerWait is how long a window that gives no answer is asked again. A menu
+// or a tip that is closing stops answering while it is still on screen.
+const answerWait = 700 * time.Millisecond
+
+// element reads a window as UI Automation caches it. It is nil for a window
+// that closed since it was listed.
+func (w *realWin) element(h uintptr, pid uint32) (*comObject, error) {
+	for deadline := time.Now().Add(answerWait); ; time.Sleep(40 * time.Millisecond) {
 		var e *comObject
-		if err := w.uia.call(uiaElementFromHandleCache, h, uintptr(unsafe.Pointer(w.req)),
-			uintptr(unsafe.Pointer(&e))); err != nil || e == nil {
-			if !windows.IsWindow(windows.HWND(h)) {
-				continue // closed since it was listed
-			}
-			return mobiumerr.New(mobiumerr.DeviceNotReady, "%s does not answer UI Automation: %v", winAppOf(pid), err).
+		err := w.uia.call(uiaElementFromHandleCache, h, uintptr(unsafe.Pointer(w.req)), uintptr(unsafe.Pointer(&e)))
+		if err == nil && e != nil {
+			return e, nil
+		}
+		if !windows.IsWindow(windows.HWND(h)) || !windows.IsWindowVisible(windows.HWND(h)) {
+			return nil, nil
+		}
+		if time.Now().After(deadline) {
+			return nil, mobiumerr.New(mobiumerr.DeviceNotReady, "%s does not answer UI Automation: %v", winAppOf(pid), err).
 				WithRemedy("app_terminate it and app_launch it again")
 		}
-		err := f(e)
+	}
+}
+
+// roots walks a process's windows, front first.
+func (w *realWin) roots(pid uint32, f func(*comObject) error) error {
+	for _, h := range windowsOf(isPid(pid)) {
+		e, err := w.element(h, pid)
+		if err != nil {
+			return err
+		}
+		if e == nil {
+			continue
+		}
+		err = f(e)
 		e.release()
 		if err != nil {
 			return err

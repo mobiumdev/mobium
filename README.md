@@ -242,6 +242,14 @@ needs Accessibility and, for screenshots, Screen Recording. Not yet: Electron
 apps, or any app but the check's own
 ([docs/SETUP.md](docs/SETUP.md#a-mac)).
 
+**Windows apps** are driven through UI Automation, since 2026-12-16 on a WPF
+app on Windows 11 on ARM, in a virtual machine (the same
+[docs/checks/desktop.sh](docs/checks/desktop.sh)), with the commands a Mac
+app takes: `--device windows`. Run Mobium on the signed-in user's unlocked
+desktop, and leave the mouse and keyboard alone during a run. Not yet:
+Electron apps, or a run on an Intel or AMD PC
+([docs/SETUP.md](docs/SETUP.md#a-windows-pc)).
+
 **Windows is not declared supported yet.** Everything that
 needs no device, the named-pipe daemon transport included, passes in CI on a
 Windows runner; since 2026-10-22 an Android emulator and a phone have been

@@ -67,7 +67,7 @@ func ParseUIA(windows []*UIAElement, app string, screen Rect) *Tree {
 		w := windows[len(windows)-1-i]
 		n := uiaNodeFrom(w, root, i, app, screen)
 		if uiaIsMenu(w) {
-			n.Class, n.Label = uiaOpenMenu, menu
+			n.Class, n.MenuTitle = uiaOpenMenu, menu
 		}
 		root.Children = append(root.Children, n)
 	}

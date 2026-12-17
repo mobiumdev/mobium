@@ -136,4 +136,11 @@ func TestWinKey(t *testing.T) {
 	if got := winAppName(`C:\Apps\Store`); got != "Store.exe" {
 		t.Errorf("winAppName = %q", got)
 	}
+	w := &Windows{sys: &fakeWin{}}
+	if got := w.AppName("STORE"); got != "store.exe" {
+		t.Errorf("AppName(STORE) = %q with store.exe in front", got)
+	}
+	if got := w.AppName("Other.exe"); got != "Other.exe" {
+		t.Errorf("AppName(Other.exe) = %q with store.exe in front", got)
+	}
 }

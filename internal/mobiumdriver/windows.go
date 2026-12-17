@@ -350,8 +350,15 @@ type AppNamer interface {
 	AppName(appID string) string
 }
 
-// AppName is the id an app launched by appID reads as.
-func (w *Windows) AppName(appID string) string { return winAppName(appID) }
+// AppName is the id an app launched by appID reads as: its program's file
+// name, spelled as Windows spells it when the app is in front.
+func (w *Windows) AppName(appID string) string {
+	name := winAppName(appID)
+	if _, app, err := w.sys.Front(); err == nil && strings.EqualFold(app, name) {
+		return app
+	}
+	return name
+}
 
 // winAppName is the program's file name in a path to it, with ".exe".
 func winAppName(appID string) string {

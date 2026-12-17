@@ -744,6 +744,26 @@ does not ask, because the prompt would take the front of the screen
 (CHALLENGES 416). [checks/desktop.sh](checks/desktop.sh) also needs `swiftc`,
 from Xcode or its command-line tools, to build the app it drives.
 
+## A Windows PC
+
+Mobium drives the apps of the Windows computer it runs on, through UI
+Automation:
+
+```sh
+mobium --device windows launch notepad.exe
+mobium --device windows map
+```
+
+- **Run it on the desktop you are signed in to, unlocked.** A service or an
+  SSH session has no desktop to click on, and is refused.
+- **An app is named by its program's file name**, `notepad.exe`, or a path to
+  it for `launch`.
+- **An app running as administrator** takes no input from a Mobium that is
+  not, and is refused by name.
+- **Leave the mouse and keyboard alone during a run**, name the computer, and
+  fence an agent with `--apps`, as on [a Mac](#a-mac). A notification can
+  take the keyboard, so turn on Do not disturb.
+
 ## Parallel runs
 
 **Give each run that drives a device at the same time as another its own

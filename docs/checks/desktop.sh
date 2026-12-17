@@ -38,8 +38,8 @@ if [ -z "$DEV" ]; then echo "usage: $0 macos|windows" >&2; exit 2; fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/docs/checks/lib.sh"
 case "$DEV" in
-  windows) APP=MobiumDesk.exe KEYS=ctrl+shift+r PASSWORD="Password (password" ;;
-  *) APP=dev.mobium.desk KEYS=cmd+shift+r PASSWORD="password (password" ;;
+  windows) APP=MobiumDesk.exe KEYS=ctrl+shift+r ;;
+  *) APP=dev.mobium.desk KEYS=cmd+shift+r ;;
 esac
 case "$DEV" in macos|windows) ;; *) check_platform macos "$DEV" ;; esac
 check_lock "$DEV"
@@ -97,7 +97,7 @@ $M wait 'testid=username' --timeout 15s >/dev/null || fail "MobiumDesk did not s
 $($M map 2>&1)"
 
 out=$($M map) || fail "map: $out"
-for want in "Username (input" "$PASSWORD" "Sign In (button)" "Close (button)" "Row 1 (button)"; do
+for want in "Username (input" "password (password" "Sign In (button)" "Close (button)" "Row 1 (button)"; do
   echo "$out" | grep -qF "$want" || fail "map has no \"$want\":
 $out"
 done

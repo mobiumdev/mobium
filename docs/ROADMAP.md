@@ -14,14 +14,15 @@ this is what is not.
      both ways.
   2. ~~Menus~~ done 2026-11-27: the menu bar's menus (CHALLENGES 418), a
      context menu by `tap --button right`, and keys and shortcuts by
-     `press` (`escape`, `cmd+shift+r`). Left: hover. Recording as code
+     `press` (`escape`, `cmd+shift+r`). Hover done 2026-12-16. Recording as code
      writes neither a right-click nor several fingers yet: it emits a tap.
   3. Electron apps, through the CDP path WebViews use: launch with a
      debugging port, read over CDP, click natively.
   4. A third-party native app and a third-party Electron app.
-  5. Gestures: drag and double click. Refused until built.
+  5. ~~Gestures: drag and double click.~~ Done 2026-12-16.
   6. `doctor` naming the Accessibility and Screen Recording grants.
-  7. Windows, through UI Automation, on the Windows laptop and the ARM VM.
+  7. Windows, through UI Automation. `desktop.sh` passes on the ARM VM since
+     2026-12-16; left is the Windows laptop, an Intel or AMD PC.
   Unexplained, each seen and not reproduced: in the probe before the driver,
   the first three clicks of a session landed nowhere (15 later clicks all
   did); and a launch of MobiumDesk answered no accessibility (417, twice).
