@@ -18,11 +18,11 @@ differently.
 
 | | |
 | --- | --- |
-| Tools | **79** |
-| CLI commands registered | 89 |
-| …visible in `mobium --help` | 88 |
+| Tools | **80** |
+| CLI commands registered | 91 |
+| …visible in `mobium --help` | 90 |
 | …hidden | 1 (pipe) |
-| Command constructors in source | 97 (includes `daemon start`, `stop`, `status`) |
+| Command constructors in source | 99 (includes `daemon start`, `stop`, `status`) |
 | Client libraries | 5 |
 
 Those three command counts differ on purpose, and the arithmetic is asserted
@@ -65,64 +65,65 @@ been wrong twice.
 | 29 | `app_grant` | `grant` | `Grant` | `grant` | `grant` | `grant` |
 | 30 | `app_hit_test` | `hit-test` | `HitTest` | `hit_test` | `hitTest` | `hitTest` |
 | 31 | `app_hook` | `hook` | `Hook` | `hook` | `hook` | `hook` |
-| 32 | `app_install` | `install` | `Install` | `install` | `install` | `install` |
-| 33 | `app_keyboard` | `keyboard` | `Keyboard` | `keyboard` | `keyboard` | `keyboard` |
-| 34 | `app_launch` | `launch` | `Launch` | `launch` | `launch` | `launch` |
-| 35 | `app_list_apps` | `apps` | `Apps` | `apps` | `apps` | `apps` |
-| 36 | `app_locale` | `locale` | `AppLocale` | `app_locale` | `appLocale` | `appLocale` |
-| 37 | `app_location` | `location` | `Location` | `location` | `location` | `location` |
-| 38 | `app_lock` | `lock` | `ScreenLocked` | `screen_locked` | `screenLocked` | `screenLocked` |
-| 39 | `app_logs` | `logs` | `Logs` | `logs` | `logs` | `logs` |
-| 40 | `app_long_press` | `long-press` | `LongPress` | `long_press` | `longPress` | `longPress` |
-| 41 | `app_map` | `map` | `Map` | `map` | `map` | `map` |
-| 42 | `app_network` | `network` | `ResetNetwork` | `network` | `network` | `network` |
-| 43 | `app_notifications` | `notifications` | `Notifications` | `notifications` | `notifications` | `notifications` |
-| 44 | `app_open_url` | `open` | `OpenURL` | `open_url` | `openUrl` | `openUrl` |
-| 45 | `app_orientation` | `orientation` | `Orientation` | `orientation` | `orientation` | `orientation` |
-| 46 | `app_press` | `press` | `Press` | `press` | `press` | `press` |
-| 47 | `app_press_drag` | `press-drag` | `PressDrag` | `press_drag` | `pressDrag` | `pressDrag` |
-| 48 | `app_press_tap` | `press-tap` | `PressTap` | `press_tap` | `pressTap` | `pressTap` |
-| 49 | `app_record` | `record` | `Record` | `record` | `record` | `record` |
-| 50 | `app_recording` | `recording` | `Recording` | `recording` | `recording` | `recording` |
-| 51 | `app_reset_permissions` | `reset-permissions` | `ResetPermissions` | `reset_permissions` | `resetPermissions` | `resetPermissions` |
-| 52 | `app_revoke` | `revoke` | `Revoke` | `revoke` | `revoke` | `revoke` |
-| 53 | `app_rotate` | `rotate` | `Rotate` | `rotate` | `rotate` | `rotate` |
-| 54 | `app_screen` | `screen` | `Screen` | `screen` | `screen` | `screen` |
-| 55 | `app_screenshot` | `screenshot` | `ScreenshotWith` | `screenshot` | `screenshot` | `screenshot` |
-| 56 | `app_scroll_to` | `scroll-to` | `ScrollTo` | `scroll_to` | `scrollTo` | `scrollTo` |
-| 57 | `app_session` | `session` | `Start` | `start` | `start` | `start` |
-| 58 | `app_set` | `set, unset` | `Set` | `set` | `set` | `set` |
-| 59 | `app_shake` | `shake` | `Shake` | `shake` | `shake` | `shake` |
-| 60 | `app_shutdown` | `shutdown` | `Shutdown` | `shutdown` | `shutdown` | `shutdown` |
-| 61 | `app_sms` | `sms` | `SendSMS` | `sms` | `sms` | `sms` |
-| 62 | `app_source` | `source` | `Source` | `source` | `source` | `source` |
-| 63 | `app_speech` | `speech` | `Speech` | `speech` | `speech` | `speech` |
-| 64 | `app_state` | `state` | `AppState` | `app_state` | `appState` | `appState` |
-| 65 | `app_storage` | `storage` | `Storage` | `storage` | `storage` | `storage` |
-| 66 | `app_swipe` | `swipe` | `Swipe` | `swipe` | `swipe` | `swipe` |
-| 67 | `app_tap` | `tap, double-tap` | `Tap` | `tap` | `tap` | `tap` |
-| 68 | `app_terminate` | `terminate` | `Terminate` | `terminate` | `terminate` | `terminate` |
-| 69 | `app_text` | `text` | `Text` | `text` | `text` | `text` |
-| 70 | `app_time` | `time` | `DeviceTime` | `device_time` | `deviceTime` | `deviceTime` |
-| 71 | `app_timezone` | `timezone` | `Timezone` | `timezone` | `timezone` | `timezone` |
-| 72 | `app_toasts` | `toasts` | `Toasts` | `toasts` | `toasts` | `toasts` |
-| 73 | `app_trace` | `trace` | `TraceStart` | `trace_start` | `traceStart` | `traceStart` |
-| 74 | `app_type` | `type` | `Type` | `type` | `type` | `type` |
-| 75 | `app_uninstall` | `uninstall` | `Uninstall` | `uninstall` | `uninstall` | `uninstall` |
-| 76 | `app_upload` | `upload` | `PushPath` | `upload` | `upload` | `upload` |
-| 77 | `app_verdict` | `verdict` | `Verdict` | `verdict` | `verdict` | `verdict` |
-| 78 | `app_wait_for` | `wait` | `WaitFor` | `wait_for` | `waitFor` | `waitFor` |
-| 79 | `app_zoom` | `zoom` | `Zoom` | `zoom` | `zoom` | `zoom` |
+| 32 | `app_hover` | `hover` | `Hover` | `hover` | `hover` | `hover` |
+| 33 | `app_install` | `install` | `Install` | `install` | `install` | `install` |
+| 34 | `app_keyboard` | `keyboard` | `Keyboard` | `keyboard` | `keyboard` | `keyboard` |
+| 35 | `app_launch` | `launch` | `Launch` | `launch` | `launch` | `launch` |
+| 36 | `app_list_apps` | `apps` | `Apps` | `apps` | `apps` | `apps` |
+| 37 | `app_locale` | `locale` | `AppLocale` | `app_locale` | `appLocale` | `appLocale` |
+| 38 | `app_location` | `location` | `Location` | `location` | `location` | `location` |
+| 39 | `app_lock` | `lock` | `ScreenLocked` | `screen_locked` | `screenLocked` | `screenLocked` |
+| 40 | `app_logs` | `logs` | `Logs` | `logs` | `logs` | `logs` |
+| 41 | `app_long_press` | `long-press` | `LongPress` | `long_press` | `longPress` | `longPress` |
+| 42 | `app_map` | `map` | `Map` | `map` | `map` | `map` |
+| 43 | `app_network` | `network` | `ResetNetwork` | `network` | `network` | `network` |
+| 44 | `app_notifications` | `notifications` | `Notifications` | `notifications` | `notifications` | `notifications` |
+| 45 | `app_open_url` | `open` | `OpenURL` | `open_url` | `openUrl` | `openUrl` |
+| 46 | `app_orientation` | `orientation` | `Orientation` | `orientation` | `orientation` | `orientation` |
+| 47 | `app_press` | `press` | `Press` | `press` | `press` | `press` |
+| 48 | `app_press_drag` | `press-drag` | `PressDrag` | `press_drag` | `pressDrag` | `pressDrag` |
+| 49 | `app_press_tap` | `press-tap` | `PressTap` | `press_tap` | `pressTap` | `pressTap` |
+| 50 | `app_record` | `record` | `Record` | `record` | `record` | `record` |
+| 51 | `app_recording` | `recording` | `Recording` | `recording` | `recording` | `recording` |
+| 52 | `app_reset_permissions` | `reset-permissions` | `ResetPermissions` | `reset_permissions` | `resetPermissions` | `resetPermissions` |
+| 53 | `app_revoke` | `revoke` | `Revoke` | `revoke` | `revoke` | `revoke` |
+| 54 | `app_rotate` | `rotate` | `Rotate` | `rotate` | `rotate` | `rotate` |
+| 55 | `app_screen` | `screen` | `Screen` | `screen` | `screen` | `screen` |
+| 56 | `app_screenshot` | `screenshot` | `ScreenshotWith` | `screenshot` | `screenshot` | `screenshot` |
+| 57 | `app_scroll_to` | `scroll-to` | `ScrollTo` | `scroll_to` | `scrollTo` | `scrollTo` |
+| 58 | `app_session` | `session` | `Start` | `start` | `start` | `start` |
+| 59 | `app_set` | `set, unset` | `Set` | `set` | `set` | `set` |
+| 60 | `app_shake` | `shake` | `Shake` | `shake` | `shake` | `shake` |
+| 61 | `app_shutdown` | `shutdown` | `Shutdown` | `shutdown` | `shutdown` | `shutdown` |
+| 62 | `app_sms` | `sms` | `SendSMS` | `sms` | `sms` | `sms` |
+| 63 | `app_source` | `source` | `Source` | `source` | `source` | `source` |
+| 64 | `app_speech` | `speech` | `Speech` | `speech` | `speech` | `speech` |
+| 65 | `app_state` | `state` | `AppState` | `app_state` | `appState` | `appState` |
+| 66 | `app_storage` | `storage` | `Storage` | `storage` | `storage` | `storage` |
+| 67 | `app_swipe` | `swipe` | `Swipe` | `swipe` | `swipe` | `swipe` |
+| 68 | `app_tap` | `tap, double-tap, click` | `Tap` | `tap` | `tap` | `tap` |
+| 69 | `app_terminate` | `terminate` | `Terminate` | `terminate` | `terminate` | `terminate` |
+| 70 | `app_text` | `text` | `Text` | `text` | `text` | `text` |
+| 71 | `app_time` | `time` | `DeviceTime` | `device_time` | `deviceTime` | `deviceTime` |
+| 72 | `app_timezone` | `timezone` | `Timezone` | `timezone` | `timezone` | `timezone` |
+| 73 | `app_toasts` | `toasts` | `Toasts` | `toasts` | `toasts` | `toasts` |
+| 74 | `app_trace` | `trace` | `TraceStart` | `trace_start` | `traceStart` | `traceStart` |
+| 75 | `app_type` | `type` | `Type` | `type` | `type` | `type` |
+| 76 | `app_uninstall` | `uninstall` | `Uninstall` | `uninstall` | `uninstall` | `uninstall` |
+| 77 | `app_upload` | `upload` | `PushPath` | `upload` | `upload` | `upload` |
+| 78 | `app_verdict` | `verdict` | `Verdict` | `verdict` | `verdict` | `verdict` |
+| 79 | `app_wait_for` | `wait` | `WaitFor` | `wait_for` | `waitFor` | `waitFor` |
+| 80 | `app_zoom` | `zoom` | `Zoom` | `zoom` | `zoom` | `zoom` |
 
 ## Client coverage
 
 | Client | Source | Tools reached |
 | --- | --- | --- |
-| go | [clients/go/mobium.go](../clients/go/mobium.go) | 79 / 79 |
-| python | [clients/python/mobium/_device.py](../clients/python/mobium/_device.py) | 79 / 79 |
-| javascript | [clients/javascript/index.js](../clients/javascript/index.js) | 79 / 79 |
-| java | [clients/java/src/main/java/dev/mobium/Mobium.java](../clients/java/src/main/java/dev/mobium/Mobium.java) | 79 / 79 |
-| dotnet | [clients/dotnet/Mobium/Device.cs](../clients/dotnet/Mobium/Device.cs) | 79 / 79 |
+| go | [clients/go/mobium.go](../clients/go/mobium.go) | 80 / 80 |
+| python | [clients/python/mobium/_device.py](../clients/python/mobium/_device.py) | 80 / 80 |
+| javascript | [clients/javascript/index.js](../clients/javascript/index.js) | 80 / 80 |
+| java | [clients/java/src/main/java/dev/mobium/Mobium.java](../clients/java/src/main/java/dev/mobium/Mobium.java) | 80 / 80 |
+| dotnet | [clients/dotnet/Mobium/Device.cs](../clients/dotnet/Mobium/Device.cs) | 80 / 80 |
 
 ## Commands that dispatch no tool
 

@@ -18,8 +18,14 @@ type macSystem interface {
 	Tree(pid int32) (*uitree.AXElement, error)
 	// ElementAt is the process and role of what a click at a point would reach.
 	ElementAt(x, y float64) (pid int32, role string, err error)
-	Click(x, y float64) error
+	// Click presses the left button count times, as one gesture.
+	Click(x, y float64, count int) error
 	RightClick(x, y float64) error
+	// Move takes the pointer to a point and leaves it there.
+	Move(x, y float64) error
+	// Drag presses at the first point, holds, travels to the second over
+	// move, holds and releases.
+	Drag(x1, y1, x2, y2 float64, hold, move time.Duration) error
 	// Wheel scrolls at a point by dx, dy points, in steps over d.
 	Wheel(x, y, dx, dy float64, d time.Duration) error
 	// Press holds the left button at a point for d.
@@ -117,7 +123,41 @@ func (m *Mac) Tap(_ context.Context, x, y int) error {
 	if err != nil {
 		return err
 	}
-	return m.sys.Click(px, py)
+	return m.sys.Click(px, py, 1)
+}
+
+// DoubleTap is a double click: the second press says it is the second, which
+// is what an app reads, and not how soon it came.
+func (m *Mac) DoubleTap(_ context.Context, x, y int) error {
+	px, py, err := m.reach(x, y)
+	if err != nil {
+		return err
+	}
+	return m.sys.Click(px, py, 2)
+}
+
+// Hover rests the pointer on a point. What it brings up stays until the
+// pointer moves again.
+func (m *Mac) Hover(_ context.Context, x, y int) error {
+	px, py, err := m.reach(x, y)
+	if err != nil {
+		return err
+	}
+	return m.sys.Move(px, py)
+}
+
+// Drag carries what is at the first point to the second. Both ends must be
+// the front app's: a drop on another app's window is that app's to take.
+func (m *Mac) Drag(_ context.Context, x1, y1, x2, y2 int, hold, move time.Duration) error {
+	ax, ay, err := m.reach(x1, y1)
+	if err != nil {
+		return err
+	}
+	bx, by, err := m.reach(x2, y2)
+	if err != nil {
+		return err
+	}
+	return m.sys.Drag(ax, ay, bx, by, hold, move)
 }
 
 // RightTap is a secondary click, which opens a context menu.
@@ -348,17 +388,21 @@ func (m *Mac) Swipe(_ context.Context, x1, y1, x2, y2 int, d time.Duration) erro
 	return m.sys.Wheel(float64(x1)/s, float64(y1)/s, wheelSign*dx, wheelSign*dy, d)
 }
 
-// pointerMoved is the refusal of a scroll the pointer did not stay for.
-func pointerMoved() error {
-	return mobiumerr.New(mobiumerr.ElementNotReachable, "the pointer moved away during the scroll, so the wheel may have "+
-		"turned something else: somebody is using this computer").
+// pointerMoved is the refusal of an action the pointer did not stay for:
+// which one, and what came of it.
+func pointerMoved(during string) error {
+	return mobiumerr.New(mobiumerr.ElementNotReachable, "the pointer moved away during %s: "+
+		"somebody is using this computer", during).
 		WithRemedy("leave the mouse and keyboard alone while mobium drives an app here, then try again")
 }
 
 // LongPress holds the left button.
 func (m *Mac) LongPress(_ context.Context, x, y int, d time.Duration) error {
-	s := m.sys.Scale()
-	return m.sys.Press(float64(x)/s, float64(y)/s, d)
+	px, py, err := m.reach(x, y)
+	if err != nil {
+		return err
+	}
+	return m.sys.Press(px, py, d)
 }
 
 // PressKeys presses a key, with its modifiers held as keys of their own.

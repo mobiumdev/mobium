@@ -251,6 +251,34 @@ namespace Mobium
             Act("app_tap", Args("x", x, "y", y, "double", true));
 
         /// <summary>
+        /// Clicks a ref or a locator: <see cref="Tap(string)"/>, under a mouse's
+        /// name for it. Either works on either kind of device.
+        /// </summary>
+        public void Click(string target) => Tap(target);
+
+        /// <summary>Clicks a point in device pixels.</summary>
+        public void Click(int x, int y) => Tap(x, y);
+
+        /// <summary>
+        /// Clicks twice, as one gesture: <see cref="DoubleTap(string)"/>, under
+        /// a mouse's name for it.
+        /// </summary>
+        public void DoubleClick(string target) => DoubleTap(target);
+
+        /// <summary>Double-clicks a point in device pixels.</summary>
+        public void DoubleClick(int x, int y) => DoubleTap(x, y);
+
+        /// <summary>
+        /// Rests the pointer on an element without clicking, on a Mac. What the
+        /// app shows for it stays until the pointer moves, so call Map next to
+        /// see it. A phone has no pointer, and throws.
+        /// </summary>
+        public void Hover(string target) => Act("app_hover", Args("target", target));
+
+        /// <summary>Rests the pointer on a point in device pixels, on a Mac.</summary>
+        public void Hover(int x, int y) => Act("app_hover", Args("x", x, "y", y));
+
+        /// <summary>
         /// Picks one element up, carries it onto another, and drops it. Not a
         /// swipe with two targets: a swipe has no hold at either end, so
         /// pointed at a reorderable row it scrolls the list instead of moving

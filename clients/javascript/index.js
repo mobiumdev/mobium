@@ -728,6 +728,37 @@ export class Device {
   }
 
   /**
+   * Click a ref, a locator, or a point: tap, under a mouse's name for it.
+   * Either works on either kind of device. `{ button: 'right' }` is a
+   * right-click, which opens a context menu on a Mac; a phone throws.
+   */
+  async click(target, { button } = {}) {
+    return this.tap(target, { button })
+  }
+
+  /** Click twice, as one gesture: doubleTap, under a mouse's name for it. */
+  async doubleClick(target) {
+    return this.doubleTap(target)
+  }
+
+  /**
+   * Rest the pointer on an element without clicking, on a Mac.
+   *
+   * What the app shows for it stays until the pointer moves, so call map()
+   * next to see it. A phone has no pointer, and throws.
+   */
+  async hover(target) {
+    if (typeof target === 'string') {
+      return void (await this.#text('app_hover', { target }))
+    }
+    if (target && typeof target === 'object') {
+      const { x, y } = target
+      return void (await this.#text('app_hover', { x, y }))
+    }
+    throw new MobiumError('hover needs a target, or {x, y}')
+  }
+
+  /**
    * Pick one element up, carry it onto another, and drop it.
    *
    * Not swipe with two targets: a swipe has no hold at either end, so pointed

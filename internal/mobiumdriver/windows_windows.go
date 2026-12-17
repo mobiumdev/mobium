@@ -36,6 +36,8 @@ var (
 	procWindowFromPoint  = user32.NewProc("WindowFromPoint")
 	procGetSystemMetrics = user32.NewProc("GetSystemMetrics")
 	procSendInput        = user32.NewProc("SendInput")
+	procGetCursorPos     = user32.NewProc("GetCursorPos")
+	procDoubleClickTime  = user32.NewProc("GetDoubleClickTime")
 	procShowWindow       = user32.NewProc("ShowWindow")
 	procIsIconic         = user32.NewProc("IsIconic")
 	procPostMessage      = user32.NewProc("PostMessageW")
@@ -145,12 +147,11 @@ type variant struct {
 }
 
 type safeArray struct {
-	dims, features uint16
-	elemSize       uint32
-	locks          uint32
-	data           unsafe.Pointer
-	elements       uint32
-	lower          int32
+	_, _     uint16 // dimensions, features
+	_, _     uint32 // the size of an element, and the locks held
+	data     unsafe.Pointer
+	elements uint32
+	_        int32 // the first index
 }
 
 const (
@@ -198,6 +199,8 @@ type realWin struct {
 	err  error
 	uia  *comObject
 	req  *comObject
+	// clicked is when the last click ended.
+	clicked time.Time
 }
 
 func newWinSystem() winSystem { return &realWin{} }
@@ -629,8 +632,45 @@ func clickNow(x, y int, down, up uint32, hold time.Duration) error {
 	return err
 }
 
-func (w *realWin) Click(x, y int) error {
-	return w.press(x, y, mouseLeftDown, mouseLeftUp, 50*time.Millisecond)
+// Click waits out the double-click time after the last one: Windows tells a
+// double click by time and place alone, so a second single click sent soon
+// after the first would open what it was only meant to select.
+func (w *realWin) Click(x, y, count int) error {
+	return w.do(func() error {
+		ms, _, _ := procDoubleClickTime.Call()
+		if wait := time.Until(w.clicked.Add(time.Duration(ms)*time.Millisecond + 20*time.Millisecond)); wait > 0 {
+			time.Sleep(wait)
+		}
+		defer func() { w.clicked = time.Now() }()
+		for i := 0; i < count; i++ {
+			if err := clickNow(x, y, mouseLeftDown, mouseLeftUp, 50*time.Millisecond); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (w *realWin) Move(x, y int) error { return w.do(func() error { return winMoveTo(x, y) }) }
+
+func (w *realWin) Pointer() (x, y int, err error) {
+	err = w.do(func() error {
+		var p struct{ x, y int32 }
+		if ok, _, err := procGetCursorPos.Call(uintptr(unsafe.Pointer(&p))); ok == 0 {
+			return err
+		}
+		x, y = int(p.x), int(p.y)
+		return nil
+	})
+	return x, y, err
+}
+
+func (w *realWin) LeftButton(down bool) error {
+	flag := uint32(mouseLeftUp)
+	if down {
+		flag = mouseLeftDown
+	}
+	return w.do(func() error { return send(unsafe.Pointer(&winInput{flags: flag})) })
 }
 
 func (w *realWin) RightClick(x, y int) error {

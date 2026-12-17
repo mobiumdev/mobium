@@ -598,6 +598,40 @@ func (d *Device) DoubleTapPoint(ctx context.Context, x, y int) error {
 	return d.act(ctx, "app_tap", map[string]any{"x": x, "y": y, "double": true})
 }
 
+// Click clicks a ref or a locator: Tap, under a mouse's name for it. Either
+// works on either kind of device.
+func (d *Device) Click(ctx context.Context, target string) error {
+	return d.Tap(ctx, target)
+}
+
+// ClickPoint clicks a point in device pixels.
+func (d *Device) ClickPoint(ctx context.Context, x, y int) error {
+	return d.TapPoint(ctx, x, y)
+}
+
+// DoubleClick clicks an element twice, as one gesture: DoubleTap, under a
+// mouse's name for it.
+func (d *Device) DoubleClick(ctx context.Context, target string) error {
+	return d.DoubleTap(ctx, target)
+}
+
+// DoubleClickPoint double-clicks a point in device pixels.
+func (d *Device) DoubleClickPoint(ctx context.Context, x, y int) error {
+	return d.DoubleTapPoint(ctx, x, y)
+}
+
+// Hover rests the pointer on an element without clicking, on a Mac. What the
+// app shows for it stays until the pointer moves, so call Map next to see it.
+// A phone has no pointer, and returns an error.
+func (d *Device) Hover(ctx context.Context, target string) error {
+	return d.act(ctx, "app_hover", map[string]any{"target": target})
+}
+
+// HoverPoint rests the pointer on a point in device pixels, on a Mac.
+func (d *Device) HoverPoint(ctx context.Context, x, y int) error {
+	return d.act(ctx, "app_hover", map[string]any{"x": x, "y": y})
+}
+
 // Drag picks one element up, carries it onto another, and drops it.
 //
 // Not Swipe with two targets: a swipe has no hold at either end, so pointed at

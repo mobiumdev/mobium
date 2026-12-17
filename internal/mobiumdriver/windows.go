@@ -25,9 +25,16 @@ type winSystem interface {
 	WindowAt(x, y int) (pid uint32, app string, err error)
 	// MayDrive refuses a process whose input Windows would drop.
 	MayDrive(pid uint32) error
-	Click(x, y int) error
+	// Click presses the left button count times. A single click is never
+	// taken for the second half of a double click.
+	Click(x, y, count int) error
 	RightClick(x, y int) error
 	Press(x, y int, d time.Duration) error
+	// Move puts the pointer at a point, and Pointer reads where it is.
+	Move(x, y int) error
+	Pointer() (x, y int, err error)
+	// LeftButton presses the left button where the pointer is, or lets it go.
+	LeftButton(down bool) error
 	Wheel(x, y, dx, dy int, d time.Duration) error
 	Key(code uint16, mods []uint16) error
 	Text(s string) error
@@ -102,7 +109,96 @@ func (w *Windows) Tap(_ context.Context, x, y int) error {
 	if err := w.reach(x, y); err != nil {
 		return err
 	}
-	return w.sys.Click(x, y)
+	return w.sys.Click(x, y, 1)
+}
+
+// DoubleTap is a double click.
+func (w *Windows) DoubleTap(_ context.Context, x, y int) error {
+	if err := w.reach(x, y); err != nil {
+		return err
+	}
+	return w.sys.Click(x, y, 2)
+}
+
+// Hover rests the pointer on a point. It arrives in a few steps, since a view
+// that watches the pointer is told of it entering and then of it moving.
+func (w *Windows) Hover(_ context.Context, x, y int) error {
+	if err := w.reach(x, y); err != nil {
+		return err
+	}
+	for _, off := range []int{4, 2, 0} {
+		if err := w.sys.Move(x-off, y); err != nil {
+			return err
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	time.Sleep(120 * time.Millisecond)
+	if !w.pointerNear([2]int{x, y}) {
+		return pointerMoved("the hover, so it is not resting where it was put")
+	}
+	return nil
+}
+
+// Drag carries what is at the first point to the second. Both ends must be
+// the front app's: a drop on another app's window is that app's to take. A
+// pointer a hand took is carried back and let go where the drag began.
+func (w *Windows) Drag(_ context.Context, x1, y1, x2, y2 int, hold, move time.Duration) (err error) {
+	if err := w.reach(x1, y1); err != nil {
+		return err
+	}
+	if err := w.reach(x2, y2); err != nil {
+		return err
+	}
+	if err := w.sys.Move(x1, y1); err != nil {
+		return err
+	}
+	time.Sleep(30 * time.Millisecond)
+	if err := w.sys.LeftButton(true); err != nil {
+		return err
+	}
+	dropped := false
+	defer func() {
+		if dropped {
+			return
+		}
+		// Whatever stopped the drag, the button is not left down.
+		_ = w.sys.Move(x1, y1)
+		time.Sleep(50 * time.Millisecond)
+		if e := w.sys.LeftButton(false); err == nil {
+			err = e
+		}
+	}()
+	moved := func() error { return pointerMoved("the drag, so it was let go where it began") }
+	time.Sleep(hold)
+	const step = 16 * time.Millisecond
+	steps := max(int(move/step), 10)
+	at := [2]int{x1, y1}
+	for i := 1; i <= steps; i++ {
+		if !w.pointerNear(at) {
+			return moved()
+		}
+		at = [2]int{x1 + (x2-x1)*i/steps, y1 + (y2-y1)*i/steps}
+		if err := w.sys.Move(at[0], at[1]); err != nil {
+			return err
+		}
+		time.Sleep(move / time.Duration(steps))
+	}
+	time.Sleep(hold)
+	if !w.pointerNear(at) {
+		return moved()
+	}
+	if err := w.sys.LeftButton(false); err != nil {
+		return err
+	}
+	dropped = true
+	return nil
+}
+
+// pointerNear reports whether the pointer is within four pixels of a point.
+// One that cannot be read counts as there.
+func (w *Windows) pointerNear(p [2]int) bool {
+	x, y, err := w.sys.Pointer()
+	return err != nil || x-p[0] <= 4 && p[0]-x <= 4 && y-p[1] <= 4 && p[1]-y <= 4
 }
 
 // RightTap is a secondary click, which opens a context menu.
@@ -310,7 +406,13 @@ func (w *Windows) Swipe(_ context.Context, x1, y1, x2, y2 int, d time.Duration) 
 	if err := w.reach(x1, y1); err != nil {
 		return err
 	}
-	return w.sys.Wheel(x1, y1, x2-x1, y2-y1, d)
+	if err := w.sys.Wheel(x1, y1, x2-x1, y2-y1, d); err != nil {
+		return err
+	}
+	if !w.pointerNear([2]int{x1, y1}) {
+		return pointerMoved("the scroll, so the wheel may have turned something else")
+	}
+	return nil
 }
 
 // LongPress holds the left button.

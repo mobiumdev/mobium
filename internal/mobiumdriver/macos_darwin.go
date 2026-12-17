@@ -394,7 +394,14 @@ func (d *darwinMac) post(ev uintptr) {
 	d.cfRelease(ev)
 }
 
-func (d *darwinMac) Click(x, y float64) error {
+// left sends one left-button event: 1 is down, 2 is up, 6 is dragged.
+func (d *darwinMac) left(typ uint32, p cgPoint, click int) {
+	ev := d.cgEventCreateMouseEvent(0, typ, p, 0)
+	d.cgEventSetIntegerValueField(ev, 1, int64(click)) // kCGMouseEventClickState
+	d.post(ev)
+}
+
+func (d *darwinMac) Click(x, y float64, count int) error {
 	if err := d.lock(); err != nil {
 		return err
 	}
@@ -402,12 +409,89 @@ func (d *darwinMac) Click(x, y float64) error {
 	p := cgPoint{x, y}
 	d.post(d.cgEventCreateMouseEvent(0, 5, p, 0)) // mouseMoved
 	time.Sleep(30 * time.Millisecond)
-	for _, t := range []uint32{1, 2} { // leftMouseDown, leftMouseUp
-		ev := d.cgEventCreateMouseEvent(0, t, p, 0)
-		d.cgEventSetIntegerValueField(ev, 1, 1) // kCGMouseEventClickState
-		d.post(ev)
-		time.Sleep(50 * time.Millisecond)
+	for n := 1; n <= count; n++ {
+		for _, t := range []uint32{1, 2} {
+			d.left(t, p, n)
+			time.Sleep(50 * time.Millisecond)
+		}
 	}
+	return nil
+}
+
+// pointerNear reports whether the pointer is at one of the points, within
+// three points. A pointer that cannot be read counts as there.
+func (d *darwinMac) pointerNear(points ...cgPoint) bool {
+	ev := d.cgEventCreate(0)
+	if ev == 0 {
+		return true
+	}
+	at := d.cgEventGetLocation(ev)
+	d.cfRelease(ev)
+	for _, p := range points {
+		if math.Abs(at.X-p.X) <= 3 && math.Abs(at.Y-p.Y) <= 3 {
+			return true
+		}
+	}
+	return false
+}
+
+// Move takes the pointer to a point in a few steps, since a view that
+// watches the pointer is told of it entering and then of it moving, and rests
+// there long enough to be noticed.
+func (d *darwinMac) Move(x, y float64) error {
+	if err := d.lock(); err != nil {
+		return err
+	}
+	defer d.mu.Unlock()
+	for _, off := range []float64{4, 2, 0} {
+		d.post(d.cgEventCreateMouseEvent(0, 5, cgPoint{x - off, y}, 0)) // mouseMoved
+		time.Sleep(30 * time.Millisecond)
+	}
+	time.Sleep(120 * time.Millisecond)
+	if !d.pointerNear(cgPoint{x, y}) {
+		return pointerMoved("the hover, so it is not resting where it was put")
+	}
+	return nil
+}
+
+// Drag presses, holds, travels in small steps, holds and releases. A pointer
+// a hand took is carried back and let go where the drag began: released
+// where the hand left it, it could drop something there.
+func (d *darwinMac) Drag(x1, y1, x2, y2 float64, hold, move time.Duration) error {
+	if err := d.lock(); err != nil {
+		return err
+	}
+	defer d.mu.Unlock()
+	from, to := cgPoint{x1, y1}, cgPoint{x2, y2}
+	d.post(d.cgEventCreateMouseEvent(0, 5, from, 0)) // mouseMoved
+	time.Sleep(30 * time.Millisecond)
+	d.left(1, from, 1)
+	time.Sleep(hold)
+	const step = 16 * time.Millisecond
+	steps := max(int(move/step), 10)
+	// The pointer is read a step or two behind the events that move it.
+	last := [3]cgPoint{from, from, from}
+	giveBack := func() error {
+		d.left(6, from, 1)
+		time.Sleep(50 * time.Millisecond)
+		d.left(2, from, 1)
+		return pointerMoved("the drag, so it was let go where it began")
+	}
+	for i := 1; i <= steps; i++ {
+		if !d.pointerNear(last[:]...) {
+			return giveBack()
+		}
+		f := float64(i) / float64(steps)
+		p := cgPoint{x1 + (x2-x1)*f, y1 + (y2-y1)*f}
+		d.left(6, p, 1)
+		last = [3]cgPoint{last[1], last[2], p}
+		time.Sleep(move / time.Duration(steps))
+	}
+	time.Sleep(hold)
+	if !d.pointerNear(to) {
+		return giveBack()
+	}
+	d.left(2, to, 1)
 	return nil
 }
 
@@ -464,14 +548,8 @@ func (d *darwinMac) Wheel(x, y, dx, dy float64, dur time.Duration) error {
 	// The wheel turns what is under the pointer. Moved by a hand, it scrolled
 	// another place, and scroll-to took the still list for its end
 	// (CHALLENGES 504).
-	ev := d.cgEventCreate(0)
-	if ev == 0 {
-		return nil
-	}
-	at := d.cgEventGetLocation(ev)
-	d.cfRelease(ev)
-	if math.Abs(at.X-x) > 3 || math.Abs(at.Y-y) > 3 {
-		return pointerMoved()
+	if !d.pointerNear(cgPoint{x, y}) {
+		return pointerMoved("the scroll, so the wheel may have turned something else")
 	}
 	return nil
 }
@@ -485,13 +563,9 @@ func (d *darwinMac) Press(x, y float64, dur time.Duration) error {
 	p := cgPoint{x, y}
 	d.post(d.cgEventCreateMouseEvent(0, 5, p, 0))
 	time.Sleep(30 * time.Millisecond)
-	down := d.cgEventCreateMouseEvent(0, 1, p, 0)
-	d.cgEventSetIntegerValueField(down, 1, 1)
-	d.post(down)
+	d.left(1, p, 1)
 	time.Sleep(dur)
-	up := d.cgEventCreateMouseEvent(0, 2, p, 0)
-	d.cgEventSetIntegerValueField(up, 1, 1)
-	d.post(up)
+	d.left(2, p, 1)
 	return nil
 }
 

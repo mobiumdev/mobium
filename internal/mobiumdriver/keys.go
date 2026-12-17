@@ -21,6 +21,12 @@ type RightTapper interface {
 	RightTap(ctx context.Context, x, y int) error
 }
 
+// Hoverer is implemented by backends with a pointer that can rest on
+// something without pressing it: a Mac. A touch screen has none.
+type Hoverer interface {
+	Hover(ctx context.Context, x, y int) error
+}
+
 // KeyCombo is a parsed chord: its modifiers and the one key they modify.
 type KeyCombo struct {
 	Mods []string // "cmd", "shift", "option", "ctrl", in that order

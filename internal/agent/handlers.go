@@ -439,6 +439,8 @@ func (h *Handlers) dispatch(ctx context.Context, name string, args map[string]in
 		return h.longPress(ctx, args)
 	case "app_drag":
 		return h.drag(ctx, args)
+	case "app_hover":
+		return h.hover(ctx, args)
 	case "app_contexts":
 		return h.contexts(ctx, args)
 	case "app_context":
@@ -954,6 +956,9 @@ func (h *Handlers) tapOn(ctx context.Context, s *session, args map[string]interf
 	name := ""
 	touch := func(ctx context.Context, x, y int) error { return h.touch(ctx, s, x, y, name) }
 	verb, action := "tapped", "tap"
+	if hasMouse(driver) {
+		verb, action = "clicked", "click"
+	}
 	if boolArg(args, "double") {
 		dt, ok := mobiumdriver.AsDoubleTapper(driver)
 		if !ok && !s.backend.isBuiltin() {
@@ -968,12 +973,15 @@ func (h *Handlers) tapOn(ctx context.Context, s *session, args map[string]interf
 		}
 		touch = dt.DoubleTap
 		verb, action = "double-tapped", "double_tap"
+		if hasMouse(driver) {
+			verb, action = "double-clicked", "double_click"
+		}
 	}
 
 	if button == "right" {
 		rt, ok := driver.(mobiumdriver.RightTapper)
 		if !ok {
-			return nil, mobiumerr.New(mobiumerr.Unsupported, "a right-click is a Mac's: a touch screen has one "+
+			return nil, mobiumerr.New(mobiumerr.Unsupported, "a right-click is a desktop's: a touch screen has one "+
 				"kind of touch, and holds it for a context menu").
 				WithRemedy("app_long_press opens a context menu on a phone")
 		}

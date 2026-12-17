@@ -16,6 +16,10 @@ type fakeWin struct {
 	typed   string
 	deaf    bool
 	elevate bool
+	// The pointer; a hand moves it once handAt moves were made.
+	x, y, moves, handAt int
+	down                bool
+	letGo               [][2]int
 }
 
 func (f *fakeWin) Desktop() error                 { return nil }
@@ -32,7 +36,21 @@ func (f *fakeWin) MayDrive(uint32) error {
 	}
 	return nil
 }
-func (f *fakeWin) Click(int, int) error          { f.clicks++; return nil }
+func (f *fakeWin) Click(_, _, count int) error { f.clicks += count; return nil }
+func (f *fakeWin) Move(x, y int) error         { f.x, f.y = x, y; f.moves++; return nil }
+func (f *fakeWin) Pointer() (int, int, error) {
+	if f.handAt > 0 && f.moves >= f.handAt {
+		return f.x + 200, f.y, nil
+	}
+	return f.x, f.y, nil
+}
+func (f *fakeWin) LeftButton(down bool) error {
+	f.down = down
+	if !down {
+		f.letGo = append(f.letGo, [2]int{f.x, f.y})
+	}
+	return nil
+}
 func (f *fakeWin) Focus(uint32, uiaTarget) error { return nil }
 func (f *fakeWin) Key(uint16, []uint16) error    { return nil }
 func (f *fakeWin) Text(s string) error           { f.typed = s; return nil }
@@ -59,6 +77,44 @@ func TestWindowsRefusesAClickThatWouldMiss(t *testing.T) {
 	f.elevate = false
 	if err := w.Tap(context.Background(), 10, 10); err != nil || f.clicks != 1 {
 		t.Errorf("on the app: err = %v, %d clicks, want one", err, f.clicks)
+	}
+}
+
+func TestWindowsDragAndHover(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeWin{}
+	w := &Windows{sys: f}
+	if err := w.Drag(ctx, 10, 10, 200, 10, 0, 0); err != nil || f.down || len(f.letGo) != 1 || f.letGo[0] != [2]int{200, 10} {
+		t.Errorf("a drag: err = %v, let go at %v, button down %v; want one drop at 200,10", err, f.letGo, f.down)
+	}
+	if err := w.DoubleTap(ctx, 10, 10); err != nil || f.clicks != 2 {
+		t.Errorf("a double click: err = %v, %d clicks, want 2", err, f.clicks)
+	}
+	if err := w.Hover(ctx, 50, 10); err != nil || f.x != 50 {
+		t.Errorf("a hover: err = %v, pointer at %d, want 50", err, f.x)
+	}
+
+	f = &fakeWin{handAt: 5}
+	w = &Windows{sys: f}
+	err := w.Drag(ctx, 10, 10, 200, 10, 0, 0)
+	if mobiumerr.CodeOf(err) != mobiumerr.ElementNotReachable || f.down || len(f.letGo) != 1 || f.letGo[0] != [2]int{10, 10} {
+		t.Errorf("a drag a hand took: err = %v, let go at %v, button down %v; want a refusal, let go at 10,10", err, f.letGo, f.down)
+	}
+
+	f = &fakeWin{}
+	w = &Windows{sys: f}
+	for name, err := range map[string]error{
+		"a drag onto":       w.Drag(ctx, 10, 10, 600, 10, 0, 0),
+		"a drag from":       w.Drag(ctx, 600, 10, 10, 10, 0, 0),
+		"a hover over":      w.Hover(ctx, 600, 10),
+		"a double click on": w.DoubleTap(ctx, 600, 10),
+	} {
+		if mobiumerr.CodeOf(err) != mobiumerr.ElementNotReachable {
+			t.Errorf("%s another app's window: err = %v, want element_not_reachable", name, err)
+		}
+	}
+	if f.moves != 0 || f.clicks != 0 || len(f.letGo) != 0 {
+		t.Errorf("refused actions still reached the mouse: %d moves, %d clicks, let go at %v", f.moves, f.clicks, f.letGo)
 	}
 }
 
