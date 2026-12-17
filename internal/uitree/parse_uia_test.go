@@ -70,3 +70,38 @@ func TestParseUIAModalWindowHidesTheRest(t *testing.T) {
 		t.Error("the modal window's own button is hidden")
 	}
 }
+
+func TestParseUIAOpenMenu(t *testing.T) {
+	title := uiaEl("MenuItem", "Store", "", Rect{X1: 0, Y1: 30, X2: 60, Y2: 60},
+		uiaEl("MenuItem", "Cart", "", Rect{X1: 0, Y1: 60, X2: 200, Y2: 90}))
+	title.Expanded = true
+	// As MorphoMarket's WPF menu reads, on Windows 11 build 26300.
+	tree := ParseUIA([]*UIAElement{
+		uiaEl("Window", "", "", Rect{X1: 0, Y1: 60, X2: 200, Y2: 200},
+			uiaEl("MenuItem", "Cart", "", Rect{X1: 0, Y1: 60, X2: 200, Y2: 90})),
+		uiaEl("Window", "Store", "", Rect{X2: 500, Y2: 500},
+			uiaEl("Menu", "", "", Rect{X1: 0, Y1: 30, X2: 500, Y2: 60}, title),
+			uiaEl("Button", "Buy", "buy", Rect{X1: 10, Y1: 300, X2: 60, Y2: 340})),
+	}, "store.exe", uiaScreen)
+	m := tree.OpenMenu()
+	if m == nil || m.Label != "Store" {
+		t.Fatalf("OpenMenu() = %+v, want Store's", m)
+	}
+	carts, shownTitle := 0, false
+	tree.Walk(func(n *Node) bool {
+		if n.Label == "Cart" && n.Displayed {
+			carts++
+		}
+		shownTitle = shownTitle || n.Label == "Store" && n.Class == "UIAMenuItem" && n.Displayed
+		return true
+	})
+	if carts != 1 || !shownTitle {
+		t.Errorf("Cart is shown %d times and the title %v, want once and true", carts, shownTitle)
+	}
+	if find(tree, "UIAButton", "buy").Displayed {
+		t.Error("a button outside the open menu is shown, and a click on it only closes the menu")
+	}
+	if d := tree.Dialog(); d != nil {
+		t.Errorf("Dialog() = %+v: a menu is not a dialog", d)
+	}
+}

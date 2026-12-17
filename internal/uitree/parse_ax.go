@@ -63,12 +63,12 @@ func ParseMac(app *AXElement, bundle string, scale float64, screen Rect) *Tree {
 	return tree
 }
 
-// OpenMenu is a Mac menu that is open, or nil. A closed menu's frame has no
+// OpenMenu is a Mac or Windows menu that is open, or nil. A closed menu's frame has no
 // size; an open one's does.
 func (t *Tree) OpenMenu() *Node {
 	var open *Node
 	t.Walk(func(n *Node) bool {
-		if open == nil && n.Class == "AXMenu" && n.Displayed && !n.Bounds.Empty() {
+		if open == nil && (n.Class == "AXMenu" || n.Class == uiaOpenMenu) && n.Displayed && !n.Bounds.Empty() {
 			open = n
 		}
 		return open == nil
@@ -76,10 +76,15 @@ func (t *Tree) OpenMenu() *Node {
 	return open
 }
 
+// isMenuBar tells an app's menu bar: on Windows, a menu not itself open.
+func isMenuBar(n *Node) bool {
+	return n.Class == "AXMenuBar" || n.Class == uiaPrefix+"Menu" && n.Parent != nil && n.Parent.Class != uiaOpenMenu
+}
+
 // InMenuBar reports whether n is the menu bar or inside it.
 func InMenuBar(n *Node) bool {
 	for p := n; p != nil; p = p.Parent {
-		if p.Class == "AXMenuBar" {
+		if isMenuBar(p) {
 			return true
 		}
 	}
@@ -90,7 +95,7 @@ func InMenuBar(n *Node) bool {
 // outside it and the menu bar only closes it (CHALLENGES 418). A context
 // menu is open outside the menu bar.
 func hideOutsideMenuBar(n, open *Node) {
-	if n.Class == "AXMenuBar" || n == open {
+	if isMenuBar(n) || n == open {
 		return
 	}
 	if n.Class != "hierarchy" && n.Class != "AXApplication" && !open.Within(n) {

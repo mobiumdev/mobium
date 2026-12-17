@@ -47,13 +47,29 @@ var uiaClickable = map[string]bool{
 
 var uiaInput = map[string]bool{"Edit": true, "Document": true}
 
-// ParseUIA turns a Windows app's top-level windows into a Tree. app is the
-// program's file name, set as every node's Package.
+// uiaOpenMenu is the class of the window an open menu is drawn in.
+const uiaOpenMenu = uiaPrefix + "OpenMenu"
+
+// ParseUIA turns a Windows app's top-level windows, front first, into a Tree.
+// app is the program's file name, set as every node's Package.
 func ParseUIA(windows []*UIAElement, app string, screen Rect) *Tree {
 	root := &Node{Class: "hierarchy", Enabled: true, Displayed: true, Bounds: screen}
 	tree := &Tree{Root: root, Screen: screen}
-	for i, w := range windows {
-		root.Children = append(root.Children, uiaNodeFrom(w, root, i, app, screen))
+	menu := ""
+	for _, w := range windows {
+		if uiaIsMenu(w) {
+			menu = uiaTakeExpanded(windows)
+			break
+		}
+	}
+	// The tree's later windows are over its earlier ones.
+	for i := range windows {
+		w := windows[len(windows)-1-i]
+		n := uiaNodeFrom(w, root, i, app, screen)
+		if uiaIsMenu(w) {
+			n.Class, n.Label = uiaOpenMenu, menu
+		}
+		root.Children = append(root.Children, n)
 	}
 	if d := uiaDialog(root); d != nil {
 		hideOutsideUIA(root, d)
@@ -126,9 +142,47 @@ func uiaNodeFrom(e *UIAElement, parent *Node, sibling int, app string, clip Rect
 		n.Clickable = false
 	}
 	for i, c := range e.Children {
+		// The menu behind a window's icon, not the app's.
+		if e.Type == "TitleBar" && c.Type == "MenuBar" {
+			continue
+		}
 		n.Children = append(n.Children, uiaNodeFrom(c, n, i, app, clip))
 	}
 	return n
+}
+
+// uiaIsMenu tells the window an open menu is drawn in: it has no name, and
+// holds menu items and no title bar.
+func uiaIsMenu(w *UIAElement) bool {
+	if w.Type == "Menu" {
+		return true
+	}
+	return w.Type == "Window" && w.Name == "" && uiaHolds(w, "MenuItem") && !uiaHolds(w, "TitleBar")
+}
+
+func uiaHolds(e *UIAElement, kind string) bool {
+	for _, c := range e.Children {
+		if c.Type == kind || uiaHolds(c, kind) {
+			return true
+		}
+	}
+	return false
+}
+
+// uiaTakeExpanded removes the items a menu bar's open title holds, which WPF
+// lists there and again in the menu's own window, and returns the title's
+// name. It is empty for a context menu.
+func uiaTakeExpanded(es []*UIAElement) string {
+	for _, e := range es {
+		if e.Type == "MenuItem" && e.Expanded {
+			e.Children = nil
+			return e.Name
+		}
+		if name := uiaTakeExpanded(e.Children); name != "" {
+			return name
+		}
+	}
+	return ""
 }
 
 // uiaDialog is the innermost modal window shown.

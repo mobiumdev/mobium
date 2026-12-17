@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,6 +63,8 @@ const (
 	uiaElementFromHandleCache = 10
 	uiaControlViewCondition   = 18
 	uiaCreateCacheRequest     = 20
+	uiaPutConnectTimeout      = 61 // IUIAutomation2, Windows 8
+	uiaPutAnswerTimeout       = 63
 
 	elSetFocus        = 3
 	elCurrentProperty = 10
@@ -112,10 +115,10 @@ var uiaTypes = []string{"Button", "Calendar", "CheckBox", "ComboBox", "Edit", "H
 	"TitleBar", "Separator", "SemanticZoom", "AppBar"}
 
 var (
-	clsidUIA = windows.GUID{Data1: 0xff48dba4, Data2: 0x60ef, Data3: 0x4201,
-		Data4: [8]byte{0xaa, 0x87, 0x54, 0x10, 0x3e, 0xef, 0x59, 0x4e}}
-	iidUIA = windows.GUID{Data1: 0x30cbe57d, Data2: 0xd9d0, Data3: 0x452a,
-		Data4: [8]byte{0xab, 0x13, 0x7a, 0xc5, 0xac, 0x48, 0x25, 0xee}}
+	clsidUIA = windows.GUID{Data1: 0xe22ad333, Data2: 0xb25f, Data3: 0x460c,
+		Data4: [8]byte{0x83, 0xd0, 0x05, 0x81, 0x10, 0x73, 0x95, 0xc9}}
+	iidUIA = windows.GUID{Data1: 0x34723aff, Data2: 0x0c9d, Data3: 0x49d0,
+		Data4: [8]byte{0x98, 0x96, 0x7a, 0xb5, 0x2d, 0xf8, 0xcd, 0x8a}}
 )
 
 type comObject struct{ vtbl *[64]uintptr }
@@ -234,6 +237,12 @@ func (w *realWin) load() error {
 		uintptr(unsafe.Pointer(&iidUIA)), uintptr(unsafe.Pointer(&w.uia))); int32(r) < 0 {
 		return fail("start", syscall.Errno(uint32(r)))
 	}
+	// An app that has stopped answering fails the read; it does not hold it.
+	for _, slot := range []int{uiaPutConnectTimeout, uiaPutAnswerTimeout} {
+		if err := w.uia.call(slot, 5000); err != nil {
+			return fail("set a time limit", err)
+		}
+	}
 	if err := w.uia.call(uiaCreateCacheRequest, uintptr(unsafe.Pointer(&w.req))); err != nil {
 		return fail("make a cache request", err)
 	}
@@ -347,6 +356,11 @@ func windowsOf(match func(pid uint32) bool) []uintptr {
 	_ = windows.EnumWindows(enumCB, nil)
 	all := enumInto
 	enumMu.Unlock()
+	// EnumWindows leaves out the shell's own and some modern apps' windows,
+	// a notification among them, even while one has the keyboard.
+	if front, _, _ := procGetForeground.Call(); front != 0 && !slices.Contains(all, front) {
+		all = append([]uintptr{front}, all...)
+	}
 	var out []uintptr
 	for _, h := range all {
 		if !windows.IsWindowVisible(windows.HWND(h)) || !match(ownerOf(h)) {
@@ -620,19 +634,21 @@ func winMoveTo(x, y int) error {
 }
 
 func (w *realWin) press(x, y int, down, up uint32, hold time.Duration) error {
-	return w.do(func() error {
-		if err := winMoveTo(x, y); err != nil {
-			return err
-		}
-		time.Sleep(30 * time.Millisecond)
-		if err := send(unsafe.Pointer(&winInput{flags: down})); err != nil {
-			return err
-		}
-		time.Sleep(hold)
-		err := send(unsafe.Pointer(&winInput{flags: up}))
-		time.Sleep(50 * time.Millisecond)
+	return w.do(func() error { return clickNow(x, y, down, up, hold) })
+}
+
+func clickNow(x, y int, down, up uint32, hold time.Duration) error {
+	if err := winMoveTo(x, y); err != nil {
 		return err
-	})
+	}
+	time.Sleep(30 * time.Millisecond)
+	if err := send(unsafe.Pointer(&winInput{flags: down})); err != nil {
+		return err
+	}
+	time.Sleep(hold)
+	err := send(unsafe.Pointer(&winInput{flags: up}))
+	time.Sleep(50 * time.Millisecond)
+	return err
 }
 
 func (w *realWin) Click(x, y int) error {
@@ -830,7 +846,27 @@ func shellOpen(what string) error {
 	return nil
 }
 
-func (w *realWin) Launch(app string) error  { return w.do(func() error { return shellOpen(app) }) }
+// Launch starts a program by its path, or by a name it registered as the Run
+// box knows it. The registered path is read here: ShellExecute did not find a
+// name under the user's own App Paths.
+func (w *realWin) Launch(app string) error {
+	path := app
+	if !strings.ContainsAny(app, `\/`) {
+		for _, root := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
+			k, err := registry.OpenKey(root, `Software\Microsoft\Windows\CurrentVersion\App Paths\`+winAppName(app), registry.QUERY_VALUE)
+			if err != nil {
+				continue
+			}
+			p, _, err := k.GetStringValue("")
+			_ = k.Close()
+			if err == nil && p != "" {
+				path = strings.Trim(p, `"`)
+				break
+			}
+		}
+	}
+	return w.do(func() error { return shellOpen(path) })
+}
 func (w *realWin) OpenURL(url string) error { return w.do(func() error { return shellOpen(url) }) }
 
 // pidsOf lists this session's processes of a program.
@@ -872,8 +908,29 @@ func (w *realWin) Activate(app string) error {
 			return err
 		}
 		_, _, _ = procSetForeground.Call(hs[0])
-		return nil
+		front, _, _ := procGetForeground.Call()
+		if front == hs[0] || front == 0 {
+			return nil
+		}
+		// A notification that has the keyboard keeps it from a window that
+		// asks, and gives it to one that is clicked: OneDrive's did.
+		return clickTitle(hs[0])
 	})
+}
+
+// clickTitle clicks a window's title bar, left of its buttons and where
+// nothing else is over it.
+func clickTitle(hwnd uintptr) error {
+	var r struct{ Left, Top, Right, Bottom int32 }
+	_, _, _ = procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+	y := int(r.Top) + 14
+	for x := int(r.Left) + 80; x < int(r.Right)-200; x += 40 {
+		if h, _, _ := procWindowFromPoint.Call(uintptr(uint64(uint32(x)) | uint64(uint32(y))<<32)); h != hwnd {
+			continue
+		}
+		return clickNow(x, y, mouseLeftDown, mouseLeftUp, 50*time.Millisecond)
+	}
+	return nil
 }
 
 // Quit asks a program's windows to close, and ends it when it has not gone

@@ -1489,6 +1489,10 @@ func menuOver(loc uitree.Locator, menu *uitree.Node) error {
 		title = menu.Parent.Label
 		what = fmt.Sprintf("the %q menu is open", title)
 	}
+	if uitree.IsUIA(menu) && menu.Label != "" {
+		title = menu.Label
+		what = fmt.Sprintf("the %q menu is open", title)
+	}
 	remedy := "app_tap one of the menu's items from app_map, or app_press keys escape to close it"
 	if title != "" {
 		remedy += fmt.Sprintf(", or app_tap label=%q", title)

@@ -261,6 +261,15 @@ func (w *Windows) Terminate(ctx context.Context, appID string) error {
 	return nil
 }
 
+// AppNamer is implemented by backends that launch an app by more than its id:
+// on Windows, by a path to its program, whose file name is the id.
+type AppNamer interface {
+	AppName(appID string) string
+}
+
+// AppName is the id an app launched by appID reads as.
+func (w *Windows) AppName(appID string) string { return winAppName(appID) }
+
 // winAppName is the program's file name in a path to it, with ".exe".
 func winAppName(appID string) string {
 	if i := strings.LastIndexAny(appID, `\/`); i >= 0 {
