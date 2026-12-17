@@ -10696,6 +10696,20 @@ only that rule stopped it.
 "macos", driver "macos" or platform "macos". With no device the error says
 so.
 
+### 504. A hand on the mouse ended a scroll at "the end of the list"
+
+**Found by:** `scroll-to` failing once in demo 12's script on a Mac somebody
+was using. 25 runs with nobody at it passed, with every core busy too. With
+the pointer moved out of the window every 0.4 s, 3 runs in 4 failed, two of
+them with the same message: "scrolled down to the end of the list".
+
+**What it broke:** the wheel turns what is under the pointer. Away from the
+list it scrolled nothing there, and a list that does not move is read as one
+at its end.
+
+**Fixed:** after the wheel the driver reads where the pointer is, and more
+than 3 points off refuses, saying that somebody is using the computer.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.
