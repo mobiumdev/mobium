@@ -112,7 +112,7 @@ func GetToolSchemas() []Tool {
 		},
 		{
 			Name: "app_tap",
-			Description: "Tap an element. Give a ref from app_map (\"@e5\"), a locator " +
+			Description: "Tap an element, or click it on a Mac. Give a ref from app_map (\"@e5\"), a locator " +
 				"(\"text=Sign In\", \"testid=submit\", \"label=Email\", \"role=button\"), or " +
 				"x and y in device pixels. The element is re-resolved immediately before the " +
 				"tap, so a ref from a screen that has since changed fails rather than tapping " +
@@ -134,7 +134,7 @@ func GetToolSchemas() []Tool {
 					},
 					"double": map[string]interface{}{
 						"type": "boolean",
-						"description": "Tap twice, close enough together that the platform " +
+						"description": "Tap twice, or double-click on a Mac: close enough together that the platform " +
 							"reads one gesture rather than two taps. Everything else is " +
 							"identical, including how the target is resolved. The " +
 							"uiautomator dump driver refuses this: it taps one adb call " +
@@ -156,6 +156,31 @@ func GetToolSchemas() []Tool {
 							"context menu: a Mac only. A phone refuses it; app_long_press " +
 							"opens a context menu there. Defaults to \"left\". Not with " +
 							"double or fingers.",
+					},
+				}),
+				"additionalProperties": false,
+			},
+		},
+		{
+			Name: "app_hover",
+			Description: "Rest the pointer on an element without pressing it, to bring up what an " +
+				"app shows on hover: a Mac only, since a touch screen has no pointer. The " +
+				"element is resolved as app_tap resolves it. What appears stays until the " +
+				"pointer moves, so call app_map next to see it.",
+			InputSchema: map[string]interface{}{
+				"type": "object",
+				"properties": withDevice(map[string]interface{}{
+					"target": map[string]interface{}{
+						"type":        "string",
+						"description": "A ref from app_map (\"@e5\") or a locator (\"text=Help\").",
+					},
+					"x": map[string]interface{}{
+						"type":        "integer",
+						"description": "X coordinate in device pixels. Use with y, instead of target.",
+					},
+					"y": map[string]interface{}{
+						"type":        "integer",
+						"description": "Y coordinate in device pixels. Use with x, instead of target.",
 					},
 				}),
 				"additionalProperties": false,

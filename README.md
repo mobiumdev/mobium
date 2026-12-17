@@ -231,15 +231,15 @@ real headset, and not immersive apps, which publish no accessibility tree
 
 **Mac apps** are driven through Accessibility, from Go with no cgo, since
 2026-11-27 on a SwiftUI app in a macOS 26.6.2 virtual machine
-([docs/checks/desktop.sh](docs/checks/desktop.sh)): `map`, taps, typing
-read back, a sheet treated as a dialog, scrolling with the wheel, the menu
-bar's menus, a context menu by `tap --button right`, keys and shortcuts by
-`press` (`press escape`, `press cmd+shift+r`), and the front window's
-screenshot.
+([docs/checks/desktop.sh](docs/checks/desktop.sh)): `map`, `click` (with
+`--double` and `--button right`), `drag`, `hover`, typing read back, a sheet
+treated as a dialog, scrolling with the wheel, the menu bar's menus, keys
+and shortcuts by `press` (`press escape`, `press cmd+shift+r`), and the front
+window's screenshot.
 Name the Mac Mobium runs on with `--device macos`. It moves the real pointer
 and keyboard, so leave the Mac alone during a run. The process that runs it
-needs Accessibility and, for screenshots, Screen Recording. Not yet: hover,
-drag and double click, Electron apps, or any app but the check's own
+needs Accessibility and, for screenshots, Screen Recording. Not yet: Electron
+apps, or any app but the check's own
 ([docs/SETUP.md](docs/SETUP.md#a-mac)).
 
 **Windows is not declared supported yet.** Everything that

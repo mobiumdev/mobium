@@ -88,6 +88,8 @@ func main() {
 		newMapCmd(),
 		newTapCmd(),
 		newDoubleTapCmd(),
+		newClickCmd(),
+		newHoverCmd(),
 		newTextCmd(),
 		newDialogsCmd(),
 		newSourceCmd(),

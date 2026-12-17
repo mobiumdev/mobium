@@ -259,7 +259,7 @@ var systemUI = map[string]bool{
 // name: under an app list, the app in front must be one of them.
 var screenActions = map[string]bool{
 	"app_tap": true, "app_type": true, "app_fill": true, "app_swipe": true, "app_long_press": true,
-	"app_drag": true, "app_scroll_to": true, "app_set": true, "app_zoom": true, "app_rotate": true,
+	"app_drag": true, "app_hover": true, "app_scroll_to": true, "app_set": true, "app_zoom": true, "app_rotate": true,
 	"app_press_tap": true, "app_press_drag": true, "app_eval": true, "app_cookies": true, "app_storage": true,
 	"app_hook": true, "app_keyboard": true, "app_alert": true, "app_dialogs": true, "app_clipboard": true,
 }

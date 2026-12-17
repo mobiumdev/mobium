@@ -295,6 +295,9 @@ passed to `type`.
 - `mobium swipe 540 1800 540 600` — exact drag
 - `mobium long-press @e4` — open a context menu
 - `mobium double-tap @e4` — two taps the platform reads as one gesture
+- On a Mac: `mobium click @e5`, with `--double` or `--button right`, and
+  `mobium hover @e5`, which rests the pointer there; run `map` next to see
+  what it brought up. `click` is `tap` under a mouse's name for it
 - `mobium set testid=terms` / `mobium unset testid=terms` — a checkbox or
   switch to a known state, confirmed by reading it back. `tap` flips
   whatever is there; `set` on a checked box does nothing and says so

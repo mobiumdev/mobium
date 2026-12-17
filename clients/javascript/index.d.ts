@@ -265,6 +265,12 @@ export class Device {
   tap(target: string, options?: { fingers?: number; button?: 'right' }): Promise<void>
   tap(point: Point, options?: { fingers?: number; button?: 'right' }): Promise<void>
   doubleTap(target: string | Point): Promise<void>
+  /** tap, under a mouse's name for it. */
+  click(target: string | Point, options?: { button?: 'right' }): Promise<void>
+  /** doubleTap, under a mouse's name for it. */
+  doubleClick(target: string | Point): Promise<void>
+  /** Rests the pointer on an element without clicking, on a Mac. */
+  hover(target: string | Point): Promise<void>
   drag(from: string, to: string, options?: { holdMs?: number }): Promise<Data>
   pressTap(hold: string, tap: string, options?: { leadMs?: number }): Promise<Data>
   pressDrag(hold: string, from: string, to: string, options?: { leadMs?: number }): Promise<Data>

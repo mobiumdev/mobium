@@ -146,6 +146,15 @@ func (h *Handlers) dragOn(ctx context.Context, s *session, args map[string]inter
 		return nil, err
 	}
 	sx, sy := src.Bounds.Center()
+	if hasMouse(s.driver) {
+		// Behind an open menu or a sheet a press reaches nothing, as a click
+		// does, so the source must be clickable.
+		_, aim, err := h.resolveAim(ctx, s, from)
+		if err != nil {
+			return nil, err
+		}
+		sx, sy = aim.X, aim.Y
+	}
 	dx, dy := dst.Bounds.Center()
 	if sx == dx && sy == dy {
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "from and to are both at (%d, %d), so nothing would move — "+

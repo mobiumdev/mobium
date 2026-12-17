@@ -462,6 +462,41 @@ class Device:
         else:
             raise MobiumError("double_tap needs a target, or both x and y")
 
+    def click(
+        self,
+        target: str | None = None,
+        x: int | None = None,
+        y: int | None = None,
+        button: str | None = None,
+    ) -> None:
+        """Click a ref, a locator, or a point: tap, under a mouse's name for it.
+
+        Either works on either kind of device. button="right" is a
+        right-click, which opens a context menu on a Mac; a phone raises.
+        """
+        self.tap(target, x, y, button=button)
+
+    def double_click(
+        self, target: str | None = None, x: int | None = None, y: int | None = None
+    ) -> None:
+        """Click twice, as one gesture: double_tap, under a mouse's name for it."""
+        self.double_tap(target, x, y)
+
+    def hover(
+        self, target: str | None = None, x: int | None = None, y: int | None = None
+    ) -> None:
+        """Rest the pointer on an element without clicking, on a Mac.
+
+        What the app shows for it stays until the pointer moves, so call map()
+        next to see it. A phone has no pointer, and raises.
+        """
+        if target is not None:
+            self._call("app_hover", {"target": target})
+        elif x is not None and y is not None:
+            self._call("app_hover", {"x": x, "y": y})
+        else:
+            raise MobiumError("hover needs a target, or both x and y")
+
     def drag(self, source: str, target: str, hold_ms: int | None = None) -> dict:
         """Pick one element up, carry it onto another, and drop it.
 
