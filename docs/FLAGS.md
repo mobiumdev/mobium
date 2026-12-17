@@ -140,6 +140,11 @@ command mentions them.
 | `app_hook` | `driver` | string | _global_ --driver |
 | `app_hook` | `hook` | string | hook |
 | `app_hook` | `timeout_ms` | integer | hook |
+| `app_hover` | `device` | string | _global_ --device |
+| `app_hover` | `driver` | string | _global_ --driver |
+| `app_hover` | `target` | string | hover |
+| `app_hover` | `x` | integer | hover |
+| `app_hover` | `y` | integer | hover |
 | `app_install` | `content` | string | — |
 | `app_install` | `device` | string | _global_ --device |
 | `app_install` | `driver` | string | _global_ --driver |
@@ -327,14 +332,14 @@ command mentions them.
 | `app_swipe` | `x2` | integer | swipe |
 | `app_swipe` | `y1` | integer | swipe |
 | `app_swipe` | `y2` | integer | swipe |
-| `app_tap` | `button` | string | tap |
+| `app_tap` | `button` | string | click, tap |
 | `app_tap` | `device` | string | _global_ --device |
-| `app_tap` | `double` | boolean | double-tap |
+| `app_tap` | `double` | boolean | click, double-tap |
 | `app_tap` | `driver` | string | _global_ --driver |
 | `app_tap` | `fingers` | integer | tap |
-| `app_tap` | `target` | string | double-tap, tap |
-| `app_tap` | `x` | integer | double-tap, tap |
-| `app_tap` | `y` | integer | double-tap, tap |
+| `app_tap` | `target` | string | click, double-tap, tap |
+| `app_tap` | `x` | integer | click, double-tap, tap |
+| `app_tap` | `y` | integer | click, double-tap, tap |
 | `app_terminate` | `app` | string | terminate |
 | `app_terminate` | `device` | string | _global_ --device |
 | `app_terminate` | `driver` | string | _global_ --driver |
@@ -416,6 +421,7 @@ arguments and the two global flags.
 | `call` | app_call | --number | action, number |
 | `check` | app_check | --input --model | claim, model, record |
 | `clear-data` | app_clear_data | --bundle | app, path |
+| `click` | app_tap | --button --double | button, double, target, x, y |
 | `clipboard` | app_clipboard | — | text |
 | `context` | app_context | — | context |
 | `contexts` | app_contexts | — | — |
@@ -426,7 +432,7 @@ arguments and the two global flags.
 | `devices` | app_devices | — | — |
 | `dialogs` | app_dialogs | --clear --press --when | clear, press, when |
 | `doctor` | app_doctor | — | — |
-| `double-tap` | app_tap, app_tap | — | double, target, x, y |
+| `double-tap` | app_tap | — | double, target, x, y |
 | `download` | app_download, app_download | --app --device-path --output | app, device_path, name, path |
 | `drag` | app_drag | --duration-ms --hold-ms | duration_ms, from, hold_ms, to, x1, x2, y1, y2 |
 | `eval` | app_eval | — | expression |
@@ -436,6 +442,7 @@ arguments and the two global flags.
 | `grid` | — | --holder --want | — |
 | `hit-test` | app_hit_test | — | target |
 | `hook` | app_hook | --timeout-ms | args, hook, timeout_ms |
+| `hover` | app_hover | — | target, x, y |
 | `inspect` | — | --open --port --record | darwin, windows |
 | `install` | app_install | --no-grant | grant, path |
 | `install` | — | --dir --user | — |
@@ -481,7 +488,7 @@ arguments and the two global flags.
 | `stop` | — | — | status |
 | `storage` | app_storage, app_storage, app_storage | --output | action, state |
 | `swipe` | app_swipe | --duration | direction, duration_ms, target, x1, x2, y1, y2 |
-| `tap` | app_tap, app_tap | --button --fingers | button, fingers, target, x, y |
+| `tap` | app_tap | --button --fingers | button, fingers, target, x, y |
 | `terminate` | app_terminate | — | app |
 | `test` | — | --config --debug --grep --last-failed --list --no-screenshots --open --output --project --reporter --retries --timeout --trace --ui --ui-port --workers | list |
 | `text` | app_text | — | target |

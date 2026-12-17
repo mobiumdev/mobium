@@ -24,7 +24,9 @@ func (otherMac) Front() (int32, string, error)                                 {
 func (otherMac) Tree(int32) (*uitree.AXElement, error)                         { return nil, errNotMac() }
 func (otherMac) ElementAt(float64, float64) (int32, string, error)             { return 0, "", errNotMac() }
 func (otherMac) RightClick(float64, float64) error                             { return errNotMac() }
-func (otherMac) Click(float64, float64) error                                  { return errNotMac() }
+func (otherMac) Click(float64, float64, int) error                             { return errNotMac() }
+func (otherMac) Move(float64, float64) error                                   { return errNotMac() }
+func (otherMac) Drag(_, _, _, _ float64, _, _ time.Duration) error             { return errNotMac() }
 func (otherMac) Wheel(float64, float64, float64, float64, time.Duration) error { return errNotMac() }
 func (otherMac) Press(float64, float64, time.Duration) error                   { return errNotMac() }
 func (otherMac) Key(uint16, uint64) error                                      { return errNotMac() }

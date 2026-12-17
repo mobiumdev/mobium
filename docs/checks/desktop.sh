@@ -17,6 +17,10 @@
 #     refused and not counted, and its title closes it (CHALLENGES 418);
 #   - a right-click opens Increment's context menu, a tap behind it is
 #     refused and not counted, its item adds ten, and escape closes it;
+#   - a double click opens the file once, and two single clicks do not;
+#   - the file dragged into the tray is dropped there, and dragged elsewhere
+#     is not;
+#   - a hover shows the tip, which goes when the pointer leaves;
 #   - cmd+shift+r, the Probe menu's shortcut, resets the counter;
 #   - a screenshot is the window's PNG.
 #
@@ -79,17 +83,17 @@ row "map" "the login, the window's buttons, rows in view and none out of it"
 
 before=$(count)
 [ -n "$before" ] || fail "no count to compare"
-$M tap testid=increment >/dev/null
-$M tap testid=increment >/dev/null
+$M click testid=increment >/dev/null
+$M click testid=increment >/dev/null
 want_count $((before + 2)) "two taps on Increment did not count"
 row "tap" "two taps, counted by the app"
 
 $M fill testid=username mobium >/dev/null || fail "fill username was not confirmed"
 $M fill testid=password wrong >/dev/null || fail "fill password was not confirmed"
-$M tap 'label=Sign In,role=button' >/dev/null
+$M click 'label=Sign In,role=button' >/dev/null
 $M wait 'text=Wrong username or password' --timeout 5s >/dev/null || fail "a wrong password was not refused by the app"
 $M fill testid=password hunter2 >/dev/null || fail "a second fill of the password was not confirmed"
-$M tap 'label=Sign In,role=button' >/dev/null
+$M click 'label=Sign In,role=button' >/dev/null
 $M wait 'text=Signed in as mobium' --timeout 5s >/dev/null || fail "the right password did not sign in"
 row "fill" "read back, the password by its caret; wrong refused, right signed in"
 
@@ -97,9 +101,9 @@ row "fill" "read back, the password by its caret; wrong refused, right signed in
 # before it opens and after it closes.
 before=$(count)
 [ -n "$before" ] || fail "no count to compare"
-$M tap testid=show-sheet >/dev/null
+$M click testid=show-sheet >/dev/null
 $M wait 'testid=dismiss' --timeout 5s >/dev/null || fail "the sheet did not open"
-if out=$($M tap testid=increment 2>&1); then fail "a tap under the sheet was not refused: $out"; fi
+if out=$($M click testid=increment 2>&1); then fail "a tap under the sheet was not refused: $out"; fi
 echo "$out" | grep -qF '"A sheet"' || fail "the refusal does not name the sheet: $out"
 $M alert | grep -qF '"Dismiss"' || fail "app_alert does not list the sheet's Dismiss"
 $M alert --button Dismiss >/dev/null || fail "app_alert could not press Dismiss"
@@ -108,10 +112,10 @@ want_count "$before" "a refused tap moved Count"
 row "sheet" "a tap under it refused and not counted; app_alert read and answered it"
 
 before=$(count)
-$M tap testid=show-sheet >/dev/null
+$M click testid=show-sheet >/dev/null
 $M wait 'testid=dismiss' --timeout 5s >/dev/null || fail "the sheet did not open again"
 $M dialogs --when "A sheet" --press Dismiss >/dev/null
-out=$($M tap testid=increment) || fail "the rule did not clear the way: $out"
+out=$($M click testid=increment) || fail "the rule did not clear the way: $out"
 $M dialogs --clear >/dev/null
 echo "$out" | grep -qF 'pressed "Dismiss"' || fail "the tap does not say the rule answered: $out"
 want_count $((before + 1)) "the tap after the rule did not count"
@@ -121,40 +125,67 @@ $M map | grep -qF "Row 35" && fail "Row 35 is in map before any scroll"
 out=$($M scroll-to "text=Row 35" 2>&1) || fail "scroll-to did not bring Row 35 into view: $out
 $($M map 2>&1)"
 $M map | grep -qF "Row 35 (button)" || fail "Row 35 is not in map after scroll-to"
-$M tap "text=Row 35" >/dev/null || fail "a tap on Row 35 was refused"
+$M click "text=Row 35" >/dev/null || fail "a tap on Row 35 was refused"
 out=$($M scroll-to "text=Row 2" --direction up 2>&1) || fail "scroll-to up did not bring Row 2 back: $out"
 $M map | grep -qF "Row 35" && fail "Row 35 is still in map after scrolling back up"
 row "scroll" "the wheel brought Row 35 in and Row 2 back, and a tap landed"
 
-[ "$(count)" != 0 ] || $M tap testid=increment >/dev/null
+[ "$(count)" != 0 ] || $M click testid=increment >/dev/null
 before=$(count)
 [ "$before" != 0 ] || fail "no count to reset"
-$M tap label=Probe >/dev/null
+$M click label=Probe >/dev/null
 $M wait "label=Reset Counter" --timeout 5s >/dev/null || fail "the Probe menu did not open"
-if out=$($M tap testid=increment 2>&1); then fail "a tap outside the open menu was not refused: $out"; fi
+if out=$($M click testid=increment 2>&1); then fail "a tap outside the open menu was not refused: $out"; fi
 echo "$out" | grep -qF '"Probe" menu is open' || fail "the refusal does not name the menu: $out"
-$M tap "label=Reset Counter" >/dev/null || fail "Reset Counter was refused"
+$M click "label=Reset Counter" >/dev/null || fail "Reset Counter was refused"
 want_count 0 "Reset Counter did not reset Count from $before"
-$M tap label=Probe >/dev/null
+$M click label=Probe >/dev/null
 $M wait "label=Reset Counter" --timeout 5s >/dev/null || fail "the Probe menu did not open again"
-$M tap label=Probe >/dev/null
+$M click label=Probe >/dev/null
 $M wait "label=Reset Counter" --for hidden --timeout 5s >/dev/null || fail "the menu's title did not close it"
-$M tap testid=increment >/dev/null
+$M click testid=increment >/dev/null
 want_count 1 "a tap after the menu closed did not count"
 row "menu" "its item acted, a tap outside it refused, and its title closed it"
 
 before=$(count)
-$M tap testid=increment --button right >/dev/null || fail "the right-click was refused"
+$M click testid=increment --button right >/dev/null || fail "the right-click was refused"
 $M wait "label=Add Ten" --timeout 5s >/dev/null || fail "the context menu did not open"
-if out=$($M tap testid=show-sheet 2>&1); then fail "a tap behind the context menu was not refused: $out"; fi
+if out=$($M click testid=show-sheet 2>&1); then fail "a tap behind the context menu was not refused: $out"; fi
 echo "$out" | grep -qF "context menu is open" || fail "the refusal does not say a context menu is open: $out"
-$M tap "label=Add Ten" >/dev/null || fail "Add Ten was refused"
+$M click "label=Add Ten" >/dev/null || fail "Add Ten was refused"
 want_count $((before + 10)) "Add Ten did not add ten to $before"
-$M tap testid=increment --button right >/dev/null
+$M click testid=increment --button right >/dev/null
 $M wait "label=Add Ten" --timeout 5s >/dev/null || fail "the context menu did not open again"
 $M press escape >/dev/null || fail "escape was refused"
 $M wait "label=Add Ten" --for hidden --timeout 5s >/dev/null || fail "escape did not close the context menu"
 row "context" "a right-click opened it, a tap behind it refused, Add Ten counted, escape closed it"
+
+shows() { $M wait "text=$1" --timeout 5s >/dev/null || fail "$2:
+$($M map 2>&1)"; }
+$M click testid=file >/dev/null || fail "a click on the file was refused"
+sleep 1
+$M click testid=file >/dev/null
+sleep 1
+shows "Opened: 0" "two single clicks opened the file"
+out=$($M click testid=file --double) || fail "the double click was refused: $out"
+echo "$out" | grep -qF "double-clicked" || fail "the answer does not say double-clicked: $out"
+shows "Opened: 1" "a double click did not open the file"
+row "double" "a double click opened the file once; two single clicks did not"
+
+$M drag testid=file testid=help >/dev/null || fail "the drag to Help was refused"
+sleep 1
+shows "Dropped: 0" "a drag that missed the tray was dropped in it"
+$M drag testid=file testid=tray >/dev/null || fail "the drag to the tray was refused"
+shows "Dropped: 1" "the file dragged to the tray was not dropped there"
+row "drag" "the file dropped in the tray, and not when let go elsewhere"
+
+$M hover testid=file >/dev/null || fail "the hover was refused"
+$M wait testid=tip --for hidden --timeout 5s >/dev/null || fail "the tip shows before the pointer is on Help"
+$M hover testid=help >/dev/null || fail "the hover on Help was refused"
+$M wait testid=tip --timeout 5s >/dev/null || fail "a hover on Help did not show the tip"
+$M hover testid=file >/dev/null
+$M wait testid=tip --for hidden --timeout 5s >/dev/null || fail "the tip stayed after the pointer left"
+row "hover" "the tip came with the pointer and went with it"
 
 [ "$(count)" != 0 ] || fail "no count for the shortcut to reset"
 $M press cmd+shift+r >/dev/null || fail "cmd+shift+r was refused"

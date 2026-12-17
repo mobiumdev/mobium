@@ -518,6 +518,67 @@ public final class Mobium implements AutoCloseable {
     }
 
     /**
+     * Clicks a ref or a locator: {@link #tap(String)}, under a mouse's name for
+     * it. Either works on either kind of device.
+     *
+     * @param target a ref from {@link #map()} such as {@code "@e5"}, or a locator such as {@code "text=Sign in"}
+     */
+    public void click(String target) {
+        tap(target);
+    }
+
+    /**
+     * Clicks a point in device pixels.
+     *
+     * @param x the horizontal coordinate, in device pixels
+     * @param y the vertical coordinate, in device pixels
+     */
+    public void click(int x, int y) {
+        tap(x, y);
+    }
+
+    /**
+     * Clicks twice, as one gesture: {@link #doubleTap(String)}, under a mouse's
+     * name for it.
+     *
+     * @param target a ref from {@link #map()} such as {@code "@e5"}, or a locator such as {@code "text=Sign in"}
+     */
+    public void doubleClick(String target) {
+        doubleTap(target);
+    }
+
+    /**
+     * Double-clicks a point in device pixels.
+     *
+     * @param x the horizontal coordinate, in device pixels
+     * @param y the vertical coordinate, in device pixels
+     */
+    public void doubleClick(int x, int y) {
+        doubleTap(x, y);
+    }
+
+    /**
+     * Rests the pointer on an element without clicking, on a Mac. What the app
+     * shows for it stays until the pointer moves, so call {@code map} next to
+     * see it. A phone has no pointer, and throws.
+     *
+     * @param target a ref from {@link #map()} such as {@code "@e5"}, or a locator such as {@code "text=Sign in"}
+     */
+    public void hover(String target) {
+        act("app_hover", args("target", target));
+    }
+
+    /**
+     * Rests the pointer on a point in device pixels, on a Mac.
+     *
+     * @param x the horizontal coordinate, in device pixels
+     * @param y the vertical coordinate, in device pixels
+     */
+    public void hover(int x, int y) {
+        act("app_hover", args("x", x, "y", y));
+    }
+
+    /**
      * Picks one element up, carries it onto another, and drops it.
      *
      * <p>Not a swipe with two targets: a swipe has no hold at either end, so

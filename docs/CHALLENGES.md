@@ -10710,6 +10710,18 @@ at its end.
 **Fixed:** after the wheel the driver reads where the pointer is, and more
 than 3 points off refuses, saying that somebody is using the computer.
 
+### 505. A long press on a Mac could reach another app's window
+
+**Found by:** reading the driver while adding the double click. A tap and a
+right-click ask which app's window is at the point, and refuse another
+app's. The long press did not ask.
+
+**What it would have broken:** a press held on whatever window covered the
+app's, which the app list (`--apps`) is there to prevent.
+
+**Fixed:** every press asks, and so do a hover and both ends of a drag. A unit
+test sends each at another app's window.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.

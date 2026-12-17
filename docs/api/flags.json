@@ -982,6 +982,48 @@
       ]
     },
     {
+      "tool": "app_hover",
+      "arg": "device",
+      "type": "string",
+      "setBy": [
+        "--device"
+      ],
+      "global": true
+    },
+    {
+      "tool": "app_hover",
+      "arg": "driver",
+      "type": "string",
+      "setBy": [
+        "--driver"
+      ],
+      "global": true
+    },
+    {
+      "tool": "app_hover",
+      "arg": "target",
+      "type": "string",
+      "setBy": [
+        "hover"
+      ]
+    },
+    {
+      "tool": "app_hover",
+      "arg": "x",
+      "type": "integer",
+      "setBy": [
+        "hover"
+      ]
+    },
+    {
+      "tool": "app_hover",
+      "arg": "y",
+      "type": "integer",
+      "setBy": [
+        "hover"
+      ]
+    },
+    {
       "tool": "app_install",
       "arg": "content",
       "type": "string"
@@ -2535,6 +2577,7 @@
       "arg": "button",
       "type": "string",
       "setBy": [
+        "click",
         "tap"
       ]
     },
@@ -2552,6 +2595,7 @@
       "arg": "double",
       "type": "boolean",
       "setBy": [
+        "click",
         "double-tap"
       ]
     },
@@ -2577,6 +2621,7 @@
       "arg": "target",
       "type": "string",
       "setBy": [
+        "click",
         "double-tap",
         "tap"
       ]
@@ -2586,6 +2631,7 @@
       "arg": "x",
       "type": "integer",
       "setBy": [
+        "click",
         "double-tap",
         "tap"
       ]
@@ -2595,6 +2641,7 @@
       "arg": "y",
       "type": "integer",
       "setBy": [
+        "click",
         "double-tap",
         "tap"
       ]
@@ -3259,6 +3306,23 @@
       ]
     },
     {
+      "command": "click",
+      "tools": [
+        "app_tap"
+      ],
+      "flags": [
+        "--button",
+        "--double"
+      ],
+      "sends": [
+        "button",
+        "double",
+        "target",
+        "x",
+        "y"
+      ]
+    },
+    {
       "command": "clipboard",
       "tools": [
         "app_clipboard"
@@ -3358,7 +3422,6 @@
     {
       "command": "double-tap",
       "tools": [
-        "app_tap",
         "app_tap"
       ],
       "sends": [
@@ -3472,6 +3535,17 @@
         "args",
         "hook",
         "timeout_ms"
+      ]
+    },
+    {
+      "command": "hover",
+      "tools": [
+        "app_hover"
+      ],
+      "sends": [
+        "target",
+        "x",
+        "y"
       ]
     },
     {
@@ -4049,7 +4123,6 @@
     {
       "command": "tap",
       "tools": [
-        "app_tap",
         "app_tap"
       ],
       "flags": [
