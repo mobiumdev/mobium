@@ -10682,6 +10682,34 @@ remedy it gives, `cmd lock_settings verify --old <PIN>`, worked. A phone's
 PIN is never tried, since a wrong one counts against its owner; that refusal
 was not measured on a phone.
 
+### 503. A call that named no device could take the Mac
+
+**Found by:** dropping the rule that the macOS driver runs only in a virtual
+machine, and reading what else relied on it. With no phone, emulator or
+simulator there, a call that named no device took the Mac. On a person's Mac
+only that rule stopped it.
+
+**What it would have broken:** unplug a phone during a run, and the next
+`tap` would have moved the pointer of whoever sits at the Mac.
+
+**Fixed:** the Mac is driven only when the call names it, with device
+"macos", driver "macos" or platform "macos". With no device the error says
+so.
+
+### 504. A hand on the mouse ended a scroll at "the end of the list"
+
+**Found by:** `scroll-to` failing once in demo 12's script on a Mac somebody
+was using. 25 runs with nobody at it passed, with every core busy too. With
+the pointer moved out of the window every 0.4 s, 3 runs in 4 failed, two of
+them with the same message: "scrolled down to the end of the list".
+
+**What it broke:** the wheel turns what is under the pointer. Away from the
+list it scrolled nothing there, and a list that does not move is read as one
+at its end.
+
+**Fixed:** after the wheel the driver reads where the pointer is, and more
+than 3 points off refuses, saying that somebody is using the computer.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.

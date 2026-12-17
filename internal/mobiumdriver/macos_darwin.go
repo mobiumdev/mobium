@@ -1,6 +1,7 @@
 package mobiumdriver
 
 import (
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
-	"golang.org/x/sys/unix"
 
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
@@ -60,6 +60,8 @@ type darwinMac struct {
 	cgDisplayPixelsWide             func(id uint32) uint64
 	cgDisplayPixelsHigh             func(id uint32) uint64
 	cgWindowListCopyWindowInfo      func(opt, rel uint32) uintptr
+	cgEventCreate                   func(src uintptr) uintptr
+	cgEventGetLocation              func(ev uintptr) cgPoint
 	cgEventCreateMouseEvent         func(src uintptr, typ uint32, p cgPoint, button uint32) uintptr
 	cgEventCreateKeyboardEvent      func(src uintptr, key uint16, down bool) uintptr
 	cgEventKeyboardSetUnicodeString func(ev uintptr, n uint64, s *uint16)
@@ -132,6 +134,8 @@ func (d *darwinMac) load() error {
 		{as, &d.cgDisplayPixelsWide, "CGDisplayPixelsWide"},
 		{as, &d.cgDisplayPixelsHigh, "CGDisplayPixelsHigh"},
 		{as, &d.cgWindowListCopyWindowInfo, "CGWindowListCopyWindowInfo"},
+		{as, &d.cgEventCreate, "CGEventCreate"},
+		{as, &d.cgEventGetLocation, "CGEventGetLocation"},
 		{as, &d.cgEventCreateMouseEvent, "CGEventCreateMouseEvent"},
 		{as, &d.cgEventCreateKeyboardEvent, "CGEventCreateKeyboardEvent"},
 		{as, &d.cgEventKeyboardSetUnicodeString, "CGEventKeyboardSetUnicodeString"},
@@ -302,14 +306,6 @@ func (d *darwinMac) Trusted() bool {
 	return d.axIsProcessTrusted()
 }
 
-func (d *darwinMac) InVM() (bool, error) {
-	v, err := unix.SysctlUint32("kern.hv_vmm_present")
-	if err != nil {
-		return false, mobiumerr.New(mobiumerr.Internal, "read kern.hv_vmm_present: %v", err)
-	}
-	return v == 1, nil
-}
-
 // Front is the owner of the frontmost window below the Dock's level, so a
 // system alert (level 8) is in front of the app it covers. AXFocusedApplication
 // fails with kAXErrorCannotComplete in a macOS 26.6 guest, and NSWorkspace
@@ -464,6 +460,18 @@ func (d *darwinMac) Wheel(x, y, dx, dy float64, dur time.Duration) error {
 		d.post(d.cgEventCreateScrollWheelEvent2(0, 0, 2, wantY-sentY, wantX-sentX, 0)) // kCGScrollEventUnitPixel
 		sentX, sentY = wantX, wantY
 		time.Sleep(dur / steps)
+	}
+	// The wheel turns what is under the pointer. Moved by a hand, it scrolled
+	// another place, and scroll-to took the still list for its end
+	// (CHALLENGES 504).
+	ev := d.cgEventCreate(0)
+	if ev == 0 {
+		return nil
+	}
+	at := d.cgEventGetLocation(ev)
+	d.cfRelease(ev)
+	if math.Abs(at.X-x) > 3 || math.Abs(at.Y-y) > 3 {
+		return pointerMoved()
 	}
 	return nil
 }
@@ -776,4 +784,11 @@ func (d *darwinMac) Quit(bundle string) error {
 		return mobiumerr.New(mobiumerr.InvalidArgument, "%s is not running", bundle)
 	}
 	return nil
+}
+
+// pointerMoved is the refusal of a scroll the pointer did not stay for.
+func pointerMoved() error {
+	return mobiumerr.New(mobiumerr.ElementNotReachable, "the pointer moved away during the scroll, so the wheel may have "+
+		"turned something else: somebody is using this computer").
+		WithRemedy("leave the mouse and keyboard alone while mobium drives an app here, then try again")
 }

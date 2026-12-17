@@ -325,10 +325,28 @@ func TestNoAndroidDeviceFallsToTheOnlyIOSOne(t *testing.T) {
 	if !handled || mobiumerr.CodeOf(err) != mobiumerr.NoDevice || !strings.Contains(msg, "emulator") || !strings.Contains(msg, "simulator") {
 		t.Errorf("no device on either platform: %v", err)
 	}
+	// This Mac is named, never taken: a call meant for a phone that came
+	// unplugged would move its user's pointer.
+	if !strings.Contains(msg, `name device "macos"`) {
+		t.Errorf("no phone anywhere: %v, want the Mac's own name in it", err)
+	}
 
 	other := NewHandlers()
 	other.backend = BackendDump
 	if _, handled, _ := other.onlyIOS(ctx, map[string]interface{}{}, "", noAndroid); handled {
 		t.Error("a server started with another default was overridden")
+	}
+}
+
+func TestNoAdbNamesTheDesktopToo(t *testing.T) {
+	noAdb := mobiumerr.New(mobiumerr.ToolchainMissing, "adb not found")
+	err := orNameTheDesktop("darwin", "", noAdb)
+	if mobiumerr.CodeOf(err) != mobiumerr.ToolchainMissing || !strings.Contains(err.Error(), `name device "macos"`) {
+		t.Errorf("no adb on a Mac: %v", err)
+	}
+	for _, same := range []error{orNameTheDesktop("linux", "", noAdb), orNameTheDesktop("darwin", "emulator-5554", noAdb)} {
+		if same != error(noAdb) {
+			t.Errorf("no desktop to name, or a device named: %v", same)
+		}
 	}
 }
