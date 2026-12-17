@@ -691,6 +691,14 @@ func (h *Handlers) devices(ctx context.Context) (*ToolsCallResult, error) {
 		lines = append(lines, fmt.Sprintf("%-38s %-10s (macos, %s)", macSerial, state, note))
 		view.Devices = append(view.Devices, DeviceView{ID: macSerial, Platform: "macos", State: state, Model: "Mac"})
 	}
+	if state, ok := mobiumdriver.WindowsState(); ok {
+		note := "this computer, driven through UI Automation with its real pointer and keyboard"
+		if state == "no desktop" {
+			note = "no unlocked desktop can be reached from here"
+		}
+		lines = append(lines, fmt.Sprintf("%-38s %-10s (windows, %s)", windowsSerial, state, note))
+		view.Devices = append(view.Devices, DeviceView{ID: windowsSerial, Platform: "windows", State: state, Model: "Windows PC"})
+	}
 	view.Notes = notes
 
 	if len(lines) == 0 {
@@ -973,7 +981,7 @@ func (h *Handlers) tapOn(ctx context.Context, s *session, args map[string]interf
 	if button == "right" {
 		rt, ok := driver.(mobiumdriver.RightTapper)
 		if !ok {
-			return nil, mobiumerr.New(mobiumerr.Unsupported, "a right-click is a Mac's: a touch screen has one "+
+			return nil, mobiumerr.New(mobiumerr.Unsupported, "a right-click is a desktop's: a touch screen has one "+
 				"kind of touch, and holds it for a context menu").
 				WithRemedy("app_long_press opens a context menu on a phone")
 		}
@@ -1481,6 +1489,10 @@ func menuOver(loc uitree.Locator, menu *uitree.Node) error {
 	title, what := "", "a context menu is open"
 	if menu.Parent != nil && menu.Parent.Class == "AXMenuBarItem" {
 		title = menu.Parent.Label
+		what = fmt.Sprintf("the %q menu is open", title)
+	}
+	if menu.MenuTitle != "" {
+		title = menu.MenuTitle
 		what = fmt.Sprintf("the %q menu is open", title)
 	}
 	remedy := "app_tap one of the menu's items from app_map, or app_press keys escape to close it"

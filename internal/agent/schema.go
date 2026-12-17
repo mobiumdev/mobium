@@ -153,7 +153,7 @@ func GetToolSchemas() []Tool {
 					"button": map[string]interface{}{
 						"type": "string",
 						"description": "\"left\" or \"right\". \"right\" sends a secondary click, which opens a " +
-							"context menu: a Mac only. A phone refuses it; app_long_press " +
+							"context menu: a desktop only. A phone refuses it; app_long_press " +
 							"opens a context menu there. Defaults to \"left\". Not with " +
 							"double or fingers.",
 					},
@@ -164,7 +164,7 @@ func GetToolSchemas() []Tool {
 		{
 			Name: "app_hover",
 			Description: "Rest the pointer on an element without pressing it, to bring up what an " +
-				"app shows on hover: a Mac only, since a touch screen has no pointer. The " +
+				"app shows on hover: a desktop only, since a touch screen has no pointer. The " +
 				"element is resolved as app_tap resolves it. What appears stays until the " +
 				"pointer moves, so call app_map next to see it.",
 			InputSchema: map[string]interface{}{
@@ -1676,7 +1676,7 @@ func GetToolSchemas() []Tool {
 						"type": "string",
 						"description": "\"android\", \"ios\" or \"macos\". With start, \"ios\" picks " +
 							"wda and \"macos\" picks macos, so a driver need not be named.",
-						"enum": []string{"android", "ios", "macos"},
+						"enum": []string{"android", "ios", "macos", "windows"},
 					},
 					"app": map[string]interface{}{
 						"type":        "string",

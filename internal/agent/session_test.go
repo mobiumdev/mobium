@@ -130,7 +130,9 @@ func TestPlatformPicksTheDriver(t *testing.T) {
 		{"ios", "wda", "wda", false},
 		{"ios", "uiautomator2", "", true},
 		{"android", "wda", "", true},
-		{"windows", "", "", true},
+		{"windows", "", "windows", false},
+		{"windows", "wda", "", true},
+		{"linux", "", "", true},
 	} {
 		args, err := platformBackend(map[string]interface{}{"platform": c.platform, "driver": c.driver})
 		if c.refused {

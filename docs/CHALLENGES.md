@@ -10722,6 +10722,33 @@ app's, which the app list (`--apps`) is there to prevent.
 **Fixed:** every press asks, and so do a hover and both ends of a drag. A unit
 test sends each at another app's window.
 
+### 506. On Windows, an open menu and its title answered to one name
+
+**Found by:** `desktop.sh windows`, the first time it ran. With the Probe menu
+open, `click label=Probe` was refused: it matched two elements.
+
+**Cause:** WPF draws an open menu in a window of its own with no name. The
+driver gave that window the title's name, so that a refusal could say which
+menu is open, and locators matched it too.
+
+**What it would have broken:** the refusal's own advice, `app_tap
+label="Probe"` to close the menu.
+
+**Fixed:** the title is kept in a field no locator reads. A unit test counts
+the elements that answer to the name, and fails on the old code.
+
+### 507. On Windows, a closing menu read as an app that does not answer
+
+**Found by:** the same check, after Add Ten was chosen from a context menu.
+The count had gone to 11, and the read that looked for it failed with "does
+not answer UI Automation", whose advice is to restart the app.
+
+**Cause:** a menu that is closing is still a window on screen for a moment
+after it stops answering. The driver skipped only a window already gone.
+
+**Fixed:** a window that gives no answer is asked again for 0.7 seconds, and
+skipped once it has left the screen. `desktop.sh` then passed 11 runs in 11.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.

@@ -40,7 +40,7 @@ func (h *Handlers) hoverOn(ctx context.Context, s *session, args map[string]inte
 	}
 	hv, ok := s.driver.(mobiumdriver.Hoverer)
 	if !ok {
-		return nil, mobiumerr.New(mobiumerr.Unsupported, "a hover is a Mac's: a touch screen has no pointer to rest on something").
+		return nil, mobiumerr.New(mobiumerr.Unsupported, "a hover is a desktop's: a touch screen has no pointer to rest on something").
 			WithRemedy("app_long_press shows on a phone what some apps show on hover")
 	}
 	if target == "" {

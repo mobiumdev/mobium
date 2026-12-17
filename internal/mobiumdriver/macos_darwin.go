@@ -859,11 +859,3 @@ func (d *darwinMac) Quit(bundle string) error {
 	}
 	return nil
 }
-
-// pointerMoved is the refusal of an action the pointer did not stay for:
-// which one, and what came of it.
-func pointerMoved(during string) error {
-	return mobiumerr.New(mobiumerr.ElementNotReachable, "the pointer moved away during %s: "+
-		"somebody is using this computer", during).
-		WithRemedy("leave the mouse and keyboard alone while mobium drives an app here, then try again")
-}

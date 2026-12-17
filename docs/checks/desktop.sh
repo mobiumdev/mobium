@@ -1,7 +1,9 @@
 #!/bin/sh
-# macOS: the macos driver on a SwiftUI app.
+# A desktop: the macos driver on a SwiftUI app, or the windows one on a WPF
+# app.
 #
-# Builds MobiumDesk (desktop-app.swift) with swiftc, then drives it through
+# Builds MobiumDesk (desktop-app.swift with swiftc, or desktop-app.cs with the
+# C# compiler that ships with Windows), then drives it through
 # every path the driver adds. Each step has its control:
 #   - map lists the login and the window's own buttons, and not a row the
 #     list has scrolled out of view;
@@ -21,22 +23,27 @@
 #   - the file dragged into the tray is dropped there, and dragged elsewhere
 #     is not;
 #   - a hover shows the tip, which goes when the pointer leaves;
-#   - cmd+shift+r, the Probe menu's shortcut, resets the counter;
+#   - cmd+shift+r (ctrl+shift+r on Windows), the Probe menu's shortcut,
+#     resets the counter;
 #   - a screenshot is the window's PNG.
 #
-# This moves the real pointer and types on the real keyboard: leave the Mac
-# alone until the check ends.
+# This moves the real pointer and types on the real keyboard: leave the
+# computer alone until the check ends. On Windows, run it in Git Bash on the
+# signed-in user's unlocked desktop.
 #
-#   docs/checks/desktop.sh macos
+#   docs/checks/desktop.sh macos|windows
 set -e
 DEV="$1"
-if [ -z "$DEV" ]; then echo "usage: $0 macos" >&2; exit 2; fi
+if [ -z "$DEV" ]; then echo "usage: $0 macos|windows" >&2; exit 2; fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/docs/checks/lib.sh"
-check_platform macos "$DEV"
+case "$DEV" in
+  windows) APP=MobiumDesk.exe KEYS=ctrl+shift+r ;;
+  *) APP=dev.mobium.desk KEYS=cmd+shift+r ;;
+esac
+case "$DEV" in macos|windows) ;; *) check_platform macos "$DEV" ;; esac
 check_lock "$DEV"
 M="$ROOT/bin/mobium --device $DEV"
-APP=dev.mobium.desk
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf "  %-10s ok — %s\n" "$1" "$2"; }
@@ -49,6 +56,18 @@ $($M map 2>&1)"
 }
 
 WORK="$CHECK_TMP"
+if [ "$DEV" = windows ]; then
+  # The compiler that ships with Windows, so nothing has to be installed.
+  NET=""
+  for d in FrameworkArm64 Framework64 Framework; do
+    [ -x "/c/Windows/Microsoft.NET/$d/v4.0.30319/csc.exe" ] && { NET="/c/Windows/Microsoft.NET/$d/v4.0.30319"; break; }
+  done
+  [ -n "$NET" ] || { echo "no C# compiler in C:\\Windows\\Microsoft.NET" >&2; exit 2; }
+  EXE="$(cygpath -w "$WORK/$APP")"
+  "$NET/csc.exe" -nologo -target:winexe -out:"$EXE" -lib:"$(cygpath -w "$NET/WPF")" \
+    -r:WindowsBase.dll -r:PresentationCore.dll -r:PresentationFramework.dll -r:System.Xaml.dll \
+    "$(cygpath -w "$ROOT/docs/checks/desktop-app.cs")" || fail "the app did not compile"
+else
 BUNDLE="$WORK/MobiumDesk.app"
 mkdir -p "$BUNDLE/Contents/MacOS"
 swiftc -O -parse-as-library -o "$BUNDLE/Contents/MacOS/MobiumDesk" "$ROOT/docs/checks/desktop-app.swift"
@@ -64,11 +83,16 @@ cat > "$BUNDLE/Contents/Info.plist" <<EOF
 </dict></plist>
 EOF
 codesign -s - --force "$BUNDLE" 2>/dev/null
+fi
 
 echo "--- $DEV"
 $M terminate $APP >/dev/null 2>&1 || true
-# The first open registers the bundle, so app_launch can find it by id.
-open "$BUNDLE"
+if [ "$DEV" = windows ]; then
+  $M launch "$EXE" >/dev/null || fail "MobiumDesk did not start"
+else
+  # The first open registers the bundle, so app_launch can find it by id.
+  open "$BUNDLE"
+fi
 $M wait 'testid=username' --timeout 15s >/dev/null || fail "MobiumDesk did not show its login:
 $($M map 2>&1)"
 
@@ -188,9 +212,9 @@ $M wait testid=tip --for hidden --timeout 5s >/dev/null || fail "the tip stayed 
 row "hover" "the tip came with the pointer and went with it"
 
 [ "$(count)" != 0 ] || fail "no count for the shortcut to reset"
-$M press cmd+shift+r >/dev/null || fail "cmd+shift+r was refused"
-want_count 0 "cmd+shift+r did not reset the counter"
-row "shortcut" "cmd+shift+r, the menu's shortcut, reset the counter"
+$M press $KEYS >/dev/null || fail "$KEYS was refused"
+want_count 0 "$KEYS did not reset the counter"
+row "shortcut" "$KEYS, the menu's shortcut, reset the counter"
 
 $M screenshot -o "$WORK/shot.png" >/dev/null || fail "screenshot was refused"
 file "$WORK/shot.png" | grep -q "PNG image data" || fail "the screenshot is not a PNG"

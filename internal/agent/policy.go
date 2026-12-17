@@ -193,7 +193,7 @@ func (p Policy) Merge(q Policy) Policy {
 		out.Apps = p.Apps
 	default:
 		for _, a := range p.Apps {
-			if slices.Contains(q.Apps, a) {
+			if q.allows(a) {
 				out.Apps = append(out.Apps, a)
 			}
 		}
@@ -239,7 +239,15 @@ func (p Policy) Active() bool {
 	return p.ReadOnly || len(p.Apps) > 0 || p.Device != "" || len(p.AllowLinks) > 0 || len(p.DenyLinks) > 0
 }
 
-func (p Policy) allows(app string) bool { return slices.Contains(p.Apps, app) }
+func (p Policy) allows(app string) bool {
+	return slices.ContainsFunc(p.Apps, func(a string) bool { return sameApp(a, app) })
+}
+
+// sameApp compares app ids. A Windows program's name is the same one in any
+// capitals: notepad.exe is Notepad.exe.
+func sameApp(a, b string) bool {
+	return a == b || strings.HasSuffix(strings.ToLower(a), ".exe") && strings.EqualFold(a, b)
+}
 
 // systemUI are the apps that draw over the app in front without being a
 // different app the agent chose to act in: a permission prompt, the

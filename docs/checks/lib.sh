@@ -145,7 +145,7 @@ kill_matching() {
   esac
 }
 
-# check_platform android|ios DEV refuses a device of the other kind, by name,
+# check_platform android|ios|macos|windows DEV refuses a device of the other kind, by name,
 # with exit 2. An Android check given a simulator tried to launch Google's
 # Calculator there, and an iOS one given an emulator failed listing its apps
 # under the wrong driver: failures that named the wrong cause, in a sweep that
@@ -154,13 +154,14 @@ kill_matching() {
 check_platform() {
   case "$2" in
     ????????-????????????????|*-*-*-*-*) _check_kind=ios ;;
-    macos) _check_kind=macos ;;
+    macos|windows) _check_kind=$2 ;;
     *) _check_kind=android ;;
   esac
   [ "$_check_kind" = "$1" ] && return 0
   case "$1" in
     ios) _check_want="an iOS device" ;;
     macos) _check_want="this Mac (macos)" ;;
+    windows) _check_want="this Windows computer (windows)" ;;
     *) _check_want="an Android device" ;;
   esac
   echo "$(basename "$0") is for $_check_want, and $2 is not one" >&2

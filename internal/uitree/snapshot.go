@@ -720,7 +720,7 @@ func (t *Tree) Dialog() *Node {
 		}
 		// AppKit nests a sheet in a zero-size one; the dialog is the inner.
 		macSheet := n.Class == "AXSheet" && !n.Bounds.Empty()
-		if n.Displayed && (n.Class == "XCUIElementTypeAlert" || n.Class == "XCUIElementTypeSheet" || macSheet) {
+		if n.Displayed && (n.Class == "XCUIElementTypeAlert" || n.Class == "XCUIElementTypeSheet" || macSheet || n.Class == UIADialog) {
 			found = n
 			return false
 		}
@@ -826,6 +826,11 @@ func (t *Tree) floatingWindow() *Node {
 	for _, w := range t.Root.Children {
 		if w.Bounds.Empty() {
 			continue
+		}
+		// Every window on a Windows desktop floats; a dialog there says it is
+		// modal.
+		if IsUIA(w) {
+			return nil
 		}
 		// Covers, not equals: a device can report the display without its
 		// navigation bar, 1080x2201, under an app window of 1080x2400.

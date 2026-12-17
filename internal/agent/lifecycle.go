@@ -318,6 +318,9 @@ func (h *Handlers) launchAppOn(ctx context.Context, s *session, args map[string]
 	// Wait for it to actually be in front. Without this, launching an app
 	// over a running one and immediately asking what is in the foreground
 	// answered with the app being replaced.
+	if d, ok := s.driver.(mobiumdriver.AppNamer); ok {
+		id = d.AppName(id)
+	}
 	app := h.awaitForeground(ctx, s, id, "", "")
 	if app != id {
 		if err := h.lockedInstead(ctx, s, "launched "+id); err != nil {

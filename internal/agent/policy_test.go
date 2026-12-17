@@ -346,3 +346,15 @@ func toJSONish(v map[string]interface{}) map[string]interface{} {
 	json.Unmarshal(b, &out)
 	return out
 }
+
+func TestPolicyWindowsProgramNames(t *testing.T) {
+	p := Policy{Apps: []string{"notepad.exe", "dev.mobium.shop"}}
+	for app, want := range map[string]bool{
+		"Notepad.exe": true, "notepad.exe": true, "dev.mobium.shop": true,
+		"Dev.Mobium.Shop": false, "other.exe": false, `C:\tmp\notepad.exe`: false,
+	} {
+		if got := p.allows(app); got != want {
+			t.Errorf("allows(%q) = %v, want %v", app, got, want)
+		}
+	}
+}

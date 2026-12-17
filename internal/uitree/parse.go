@@ -118,6 +118,9 @@ type Node struct {
 	// device where apps are windows over one another (MarkWindows). A window
 	// takes every touch inside its bounds, whatever is drawn there.
 	Window bool
+	// MenuTitle is the title an open Windows menu dropped from. It is not a
+	// Label, or the title and its menu would both answer to the one name.
+	MenuTitle string
 
 	// Displayed is the platform's own visibility answer.
 	//
@@ -549,6 +552,9 @@ func (n *Node) ShortClass() string {
 		return s
 	}
 	if s, ok := strings.CutPrefix(n.Class, "AX"); ok && s != "" {
+		return s
+	}
+	if s, ok := strings.CutPrefix(n.Class, uiaPrefix); ok && s != "" {
 		return s
 	}
 	if i := strings.LastIndexByte(n.Class, '.'); i >= 0 {

@@ -29,6 +29,8 @@ const (
 	BackendWDA Backend = "wda"
 	// BackendMac is Accessibility on the Mac mobium runs on.
 	BackendMac Backend = "macos"
+	// BackendWindows is UI Automation on the Windows computer mobium runs on.
+	BackendWindows Backend = "windows"
 )
 
 // DefaultBackend is UiAutomator2, on the same reasoning as vibium downloading
@@ -39,7 +41,7 @@ const DefaultBackend = BackendUIA2
 // builtinBackends is every backend compiled into this binary. Any other name
 // is looked for on PATH as `mobium-driver-<name>`, which is how a third party
 // adds a platform without forking — see examples/drivers/PROTOCOL.md.
-var builtinBackends = []Backend{BackendUIA2, BackendDump, BackendWDA, BackendMac}
+var builtinBackends = []Backend{BackendUIA2, BackendDump, BackendWDA, BackendMac, BackendWindows}
 
 // ParseBackend validates a backend name.
 //
@@ -73,8 +75,8 @@ func ParseBackend(s string) (Backend, error) {
 		return "", mobiumerr.New(mobiumerr.InvalidArgument, "the iOS driver is called %q (WebDriverAgent)", BackendWDA)
 	}
 	if strings.ContainsAny(string(name), " /\\") {
-		return "", mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a driver name (want %q, %q, %q, %q, or the name of a "+
-			"driver installed as mobium-driver-<name>)", s, BackendUIA2, BackendDump, BackendWDA, BackendMac)
+		return "", mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a driver name (want %q, %q, %q, %q, %q, or the name of a "+
+			"driver installed as mobium-driver-<name>)", s, BackendUIA2, BackendDump, BackendWDA, BackendMac, BackendWindows)
 	}
 	return name, nil
 }
@@ -368,6 +370,9 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 	if backend == BackendMac || serial == macSerial {
 		return h.macSessionFor(ctx)
 	}
+	if backend == BackendWindows || serial == windowsSerial {
+		return h.windowsSessionFor(ctx)
+	}
 	if !backend.isBuiltin() {
 		// Before adb: an external driver may be for a platform adb has never
 		// heard of, and requiring a connected Android device to use one would
@@ -538,6 +543,27 @@ func (h *Handlers) macSessionFor(ctx context.Context) (*session, error) {
 	return s, nil
 }
 
+// windowsSerial is the device name of the Windows computer mobium runs on.
+const windowsSerial = "windows"
+
+// windowsSessionFor opens the session for this Windows computer's apps.
+func (h *Handlers) windowsSessionFor(ctx context.Context) (*session, error) {
+	if s, ok := h.sessions[windowsSerial]; ok && s.healthy(ctx) {
+		return s, nil
+	}
+	d := mobiumdriver.NewWindows()
+	if err := d.Start(ctx, h.progress); err != nil {
+		return nil, err
+	}
+	s := &session{
+		dev:     &device.Device{Serial: windowsSerial, Model: "Windows PC"},
+		driver:  d,
+		backend: BackendWindows,
+	}
+	h.adopt(windowsSerial, s)
+	return s, nil
+}
+
 // closeSessions tears down every cached driver.
 func (h *Handlers) closeSessions() {
 	for serial, s := range h.sessions {
@@ -663,7 +689,7 @@ var iosKindOf = iosKind
 // drive an app on this computer. Without adb, a call meant for a Mac app was
 // told only to install Android's tools.
 func orNameTheDesktop(goos, serial string, err error) error {
-	name := map[string]string{"darwin": macSerial}[goos]
+	name := map[string]string{"darwin": macSerial, "windows": windowsSerial}[goos]
 	code := mobiumerr.CodeOf(err)
 	if name == "" || serial != "" || (code != mobiumerr.NoDevice && code != mobiumerr.ToolchainMissing) {
 		return err

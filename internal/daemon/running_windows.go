@@ -26,7 +26,7 @@ func Running(pid int) bool {
 		// since signal 0 fails with EPERM there.
 		return false
 	}
-	defer windows.CloseHandle(h)
+	defer func() { _ = windows.CloseHandle(h) }()
 	var code uint32
 	if err := windows.GetExitCodeProcess(h, &code); err != nil {
 		return false

@@ -48,7 +48,7 @@ func newTapCmd() *cobra.Command {
 	cmd.Flags().IntVar(&fingers, "fingers", 1,
 		"how many fingers tap at once, side by side (1 to 5)")
 	cmd.Flags().StringVar(&button, "button", "left",
-		"right for a secondary click, which opens a context menu (a Mac only)")
+		"right for a secondary click, which opens a context menu (a desktop only)")
 	return cmd
 }
 
@@ -120,14 +120,14 @@ func newClickCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&double, "double", false, "click twice, as one gesture")
 	cmd.Flags().StringVar(&button, "button", "left",
-		"right for a secondary click, which opens a context menu (a Mac only)")
+		"right for a secondary click, which opens a context menu (a desktop only)")
 	return cmd
 }
 
 func newHoverCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "hover <@ref | locator | x y>",
-		Short: "Rest the pointer on an element, without clicking (a Mac only)",
+		Short: "Rest the pointer on an element, without clicking (a desktop only)",
 		Long: "Moves the pointer onto an element and leaves it there, which brings up\n" +
 			"what an app shows on hover. It stays until the pointer moves: run map\n" +
 			"next to see it. A phone has no pointer, and refuses.",

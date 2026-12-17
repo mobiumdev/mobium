@@ -39,7 +39,7 @@ func (k KeyCombo) String() string {
 }
 
 var keyModifiers = map[string]string{
-	"cmd": "cmd", "command": "cmd",
+	"cmd": "cmd", "command": "cmd", "win": "cmd",
 	"shift":  "shift",
 	"option": "option", "opt": "option", "alt": "option",
 	"ctrl": "ctrl", "control": "ctrl",

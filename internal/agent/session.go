@@ -101,6 +101,13 @@ func platformBackend(args map[string]interface{}) (map[string]interface{}, error
 			return nil, mobiumerr.New(mobiumerr.InvalidArgument,
 				"platform \"macos\" and driver %q disagree: the macOS driver is %q", backend, BackendMac)
 		}
+	case "windows":
+		if backend == "" {
+			out["driver"] = string(BackendWindows)
+		} else if Backend(backend) != BackendWindows {
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument,
+				"platform \"windows\" and driver %q disagree: the Windows driver is %q", backend, BackendWindows)
+		}
 	case "android":
 		if Backend(backend) == BackendWDA {
 			return nil, mobiumerr.New(mobiumerr.InvalidArgument,
@@ -108,7 +115,7 @@ func platformBackend(args map[string]interface{}) (map[string]interface{}, error
 		}
 	default:
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument,
-			"unknown platform %q (want \"android\", \"ios\" or \"macos\")", platform)
+			"unknown platform %q (want \"android\", \"ios\", \"macos\" or \"windows\")", platform)
 	}
 	return out, nil
 }
@@ -402,6 +409,8 @@ func sessionPlatform(s *session) string {
 		return "ios"
 	case BackendMac:
 		return "macos"
+	case BackendWindows:
+		return "windows"
 	case BackendUIA2, BackendDump:
 		return "android"
 	default:
