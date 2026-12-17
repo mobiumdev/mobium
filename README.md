@@ -6,8 +6,8 @@
 
 **Mobile app automation for AI agents and people.** Android emulators, Android
 phones, iOS simulators and iPhones — and TVs, Wear OS, Android Automotive,
-Meta Quest's 2D app panels and, inside a virtual machine, Mac apps — driven
-through one tool layer from a single Go binary with no runtime dependencies.
+Meta Quest's 2D app panels, and Mac apps — driven through one tool layer from
+a single Go binary with no runtime dependencies.
 
 ```sh
 mobium launch com.example.shop && mobium map && mobium tap @e5 && mobium map
@@ -236,11 +236,11 @@ read back, a sheet treated as a dialog, scrolling with the wheel, the menu
 bar's menus, a context menu by `tap --button right`, keys and shortcuts by
 `press` (`press escape`, `press cmd+shift+r`), and the front window's
 screenshot.
-Mobium refuses to drive a Mac that is not a virtual machine unless
-`MOBIUM_DESKTOP_HOST=1` is set, because it moves the real pointer and
-keyboard. The process that runs it needs Accessibility and, for screenshots,
-Screen Recording. Not yet: hover, drag and double click, Electron apps, or any
-app but the check's own ([docs/SETUP.md](docs/SETUP.md#a-mac-in-a-virtual-machine)).
+Name the Mac Mobium runs on with `--device macos`. It moves the real pointer
+and keyboard, so leave the Mac alone during a run. The process that runs it
+needs Accessibility and, for screenshots, Screen Recording. Not yet: hover,
+drag and double click, Electron apps, or any app but the check's own
+([docs/SETUP.md](docs/SETUP.md#a-mac)).
 
 **Windows is not declared supported yet.** Everything that
 needs no device, the named-pipe daemon transport included, passes in CI on a

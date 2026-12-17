@@ -2,7 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
-	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -14,7 +14,6 @@ import (
 // build talks to UI Automation and Win32; every other build refuses. Points
 // are screen pixels.
 type winSystem interface {
-	InVM() (bool, error)
 	// Desktop says why this process cannot reach a signed-in user's desktop,
 	// or returns nil.
 	Desktop() error
@@ -63,20 +62,8 @@ func NewWindows() *Windows { return &Windows{sys: newWinSystem()} }
 // Name identifies the backend.
 func (w *Windows) Name() string { return "windows" }
 
-// Start refuses a computer that is not a virtual machine unless HostOptIn is
-// set, and a process that no signed-in user's desktop can be reached from.
-func (w *Windows) Start(context.Context, func(string)) error {
-	vm, err := w.sys.InVM()
-	if err != nil {
-		return err
-	}
-	if !vm && os.Getenv(HostOptIn) != "1" {
-		return mobiumerr.New(mobiumerr.NotPermitted, "this computer is not a virtual machine, and the Windows "+
-			"driver moves its real pointer and keyboard").
-			WithRemedy("run mobium inside a Windows virtual machine, or set " + HostOptIn + "=1 to drive this computer")
-	}
-	return w.sys.Desktop()
-}
+// Start refuses a process that cannot reach an unlocked desktop.
+func (w *Windows) Start(context.Context, func(string)) error { return w.sys.Desktop() }
 
 // Close holds nothing.
 func (w *Windows) Close() error { return nil }
@@ -290,19 +277,13 @@ func (w *Windows) Install(context.Context, string) error {
 // OpenURL opens a URL with its default app.
 func (w *Windows) OpenURL(_ context.Context, url string) error { return w.sys.OpenURL(url) }
 
-// WindowsState says how the device list shows this computer: "ready",
-// "refused" (not a virtual machine and no opt-in) or "no desktop". listed is
-// false off Windows.
+// WindowsState says how the device list shows this computer: "ready" or "no
+// desktop". listed is false off Windows.
 func WindowsState() (state string, listed bool) {
-	sys := newWinSystem()
-	vm, err := sys.InVM()
-	if err != nil {
+	if runtime.GOOS != "windows" {
 		return "", false
 	}
-	switch {
-	case !vm && os.Getenv(HostOptIn) != "1":
-		return "refused", true
-	case sys.Desktop() != nil:
+	if newWinSystem().Desktop() != nil {
 		return "no desktop", true
 	}
 	return "ready", true

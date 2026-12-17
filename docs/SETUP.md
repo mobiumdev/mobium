@@ -33,7 +33,7 @@ no Xcode on a machine doing Android work is normal, not a problem.
 - [Android real device](#android-real-device)
 - [iOS simulator](#ios-simulator) — and [an Apple TV simulator](#an-apple-tv-simulator)
 - [iOS real device](#ios-real-device) — native screens, WebViews and Safari
-- [A Mac in a virtual machine](#a-mac-in-a-virtual-machine) — Mac apps
+- [A Mac](#a-mac) — Mac apps
 - [Parallel runs](#parallel-runs) — one daemon for each
 - [Driving another machine's devices](#driving-another-machines-devices) — `--remote`, and a grid
 - [What Mobium installs, and removing it](#what-mobium-installs-and-removing-it)
@@ -716,49 +716,33 @@ such warning, so after one, a slow first read is that and not a hang.
 
 ---
 
-## A Mac in a virtual machine
+## A Mac
 
-Mobium drives the apps of the Mac it runs on, through Accessibility. That
-moves the real pointer and types on the real keyboard, so it refuses a Mac
-that is not a virtual machine unless `MOBIUM_DESKTOP_HOST=1` is set.
-`mobium devices` lists the Mac as `macos`: `ready`, `refused` or
-`no accessibility`.
-
-Verified on 2026-11-27 with [Tart](https://tart.run) 2.42.0 on an M4 Pro
-running macOS 26.7.3, and a macOS 26.6.2 guest. A guest MUST be no newer than
-its host.
+Mobium drives the apps of the Mac it runs on, through Accessibility.
+`mobium devices` lists it as `macos`: `ready` or `no accessibility`.
 
 ```sh
-brew trust --formula openai/tools/tart
-brew trust --formula openai/tools/softnet
-brew install openai/tools/tart
-tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest mobium-desktop
-tart set mobium-desktop --disk-size 100 --memory 16384 --cpu 6
-tart run --no-graphics mobium-desktop &
-ssh admin@$(tart ip --wait 120 mobium-desktop)   # password: admin
+mobium --device macos launch com.apple.TextEdit
+mobium --device macos map
 ```
 
-Inside the guest:
+Allow the app that runs `mobium`, usually your terminal, in System Settings >
+Privacy & Security > **Accessibility**, and in **Screen Recording** for
+`screenshot`.
 
-- **Accessibility** for the process that runs `mobium`. The base image
-  already grants it to `sshd-keygen-wrapper`, so `mobium` started over SSH
-  has it. Otherwise: System Settings > Privacy & Security > Accessibility.
-- **Screen Recording**, for `screenshot` only. Without it the screenshot is
-  refused, naming the setting; Mobium does not ask, because the prompt would
-  take the front of the screen (CHALLENGES 416). Run the guest with a window
-  (`tart run mobium-desktop`) to change the setting.
-- **Xcode or its command-line tools**, for `swiftc`, only to build the app
-  [checks/desktop.sh](checks/desktop.sh) drives. A copy of the host's
-  `Xcode.app` works when the guest meets its minimum macOS.
+Mobium moves the real pointer and types on the real keyboard:
 
-The guest's disk is 50 GB until `tart set --disk-size` grows it; then grow
-the container inside: `sudo diskutil apfs resizeContainer disk0s2 0`.
+- **Leave the Mac alone during a run.** Your own click or keystroke lands in
+  the middle of it, and the app under test has to stay in front.
+- **One run at a time.** There is one pointer and one keyboard.
+- **Name the Mac.** A call that names no device never takes it, even with no
+  phone connected.
+- **Fence an agent** with `mobium mcp --device macos --apps <bundle id>`.
 
-Copy a new `mobium` into the guest by removing the old file first. A file
-overwritten in place is killed at launch (Environment traps in
-[CHALLENGES](CHALLENGES.md)). Do not script other apps with `osascript` over
-SSH: macOS answers with a permission prompt nobody sees, and it takes the
-keyboard (CHALLENGES 413).
+`screenshot` without Screen Recording is refused, naming the setting. Mobium
+does not ask, because the prompt would take the front of the screen
+(CHALLENGES 416). [checks/desktop.sh](checks/desktop.sh) also needs `swiftc`,
+from Xcode or its command-line tools, to build the app it drives.
 
 ## Parallel runs
 

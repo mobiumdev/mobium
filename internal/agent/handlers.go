@@ -684,20 +684,14 @@ func (h *Handlers) devices(ctx context.Context) (*ToolsCallResult, error) {
 			Model: p.Model, Runtime: "iOS " + p.OSVersion,
 		})
 	}
-	if state, ok := macState(); ok {
-		note := "this Mac, driven through Accessibility"
-		if state == "refused" {
-			note = "this Mac is not a virtual machine; set " + mobiumdriver.HostOptIn + "=1 to drive it"
-		}
+	if state, ok := mobiumdriver.MacState(); ok {
+		note := "this Mac, driven through Accessibility with its real pointer and keyboard"
 		lines = append(lines, fmt.Sprintf("%-38s %-10s (macos, %s)", macSerial, state, note))
 		view.Devices = append(view.Devices, DeviceView{ID: macSerial, Platform: "macos", State: state, Model: "Mac"})
 	}
 	if state, ok := mobiumdriver.WindowsState(); ok {
-		note := "this computer, driven through UI Automation"
-		switch state {
-		case "refused":
-			note = "this computer is not a virtual machine; set " + mobiumdriver.HostOptIn + "=1 to drive it"
-		case "no desktop":
+		note := "this computer, driven through UI Automation with its real pointer and keyboard"
+		if state == "no desktop" {
 			note = "no unlocked desktop can be reached from here"
 		}
 		lines = append(lines, fmt.Sprintf("%-38s %-10s (windows, %s)", windowsSerial, state, note))

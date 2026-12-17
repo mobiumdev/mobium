@@ -1,5 +1,5 @@
 #!/bin/sh
-# macOS: the macos driver on a SwiftUI app, inside a macOS virtual machine.
+# macOS: the macos driver on a SwiftUI app.
 #
 # Builds MobiumDesk (desktop-app.swift) with swiftc, then drives it through
 # every path the driver adds. Each step has its control:
@@ -20,8 +20,8 @@
 #   - cmd+shift+r, the Probe menu's shortcut, resets the counter;
 #   - a screenshot is the window's PNG.
 #
-# The Mac MUST be a virtual machine, or MOBIUM_DESKTOP_HOST=1 must be set:
-# this moves the real pointer and types on the real keyboard.
+# This moves the real pointer and types on the real keyboard: leave the Mac
+# alone until the check ends.
 #
 #   docs/checks/desktop.sh macos
 set -e

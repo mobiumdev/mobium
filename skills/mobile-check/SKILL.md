@@ -532,9 +532,10 @@ hooks the app has.
   it cannot type)
 - `--driver wda` — iOS simulators and iPhones
 - `--driver macos` (`--device macos`) — apps on the Mac `mobium` runs on,
-  through Accessibility. It moves the real pointer, so it refuses a Mac that
-  is not a virtual machine; `mobium devices` lists it as `ready`, `refused`
-  or `no accessibility`
+  through Accessibility. It moves the real pointer and types on the real
+  keyboard, so use it only when the user asks for an app on their Mac, and
+  tell them to leave the Mac alone meanwhile. `mobium devices` lists it as
+  `ready` or `no accessibility`
 - `--driver <anything else>` — a third-party driver the user installed, as an
   executable named `mobium-driver-<name>`. `mobium doctor` lists the ones it
   can find. Such a driver may not support everything: if it refuses something,

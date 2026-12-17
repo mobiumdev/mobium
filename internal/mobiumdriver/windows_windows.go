@@ -265,28 +265,6 @@ func (w *realWin) load() error {
 	return nil
 }
 
-// vmNames are what a virtual machine calls its maker or its model. Windows
-// reports a hypervisor on real computers too, whenever Hyper-V is on.
-var vmNames = []string{"qemu", "utm", "vmware", "virtualbox", "innotek", "parallels", "xen", "kvm", "bochs",
-	"virtual machine", "apple virtualization", "amazon ec2", "google compute engine"}
-
-func (w *realWin) InVM() (bool, error) {
-	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\BIOS`, registry.QUERY_VALUE)
-	if err != nil {
-		return false, mobiumerr.New(mobiumerr.Internal, "read the computer's model: %v", err)
-	}
-	defer k.Close()
-	maker, _, _ := k.GetStringValue("SystemManufacturer")
-	model, _, _ := k.GetStringValue("SystemProductName")
-	said := strings.ToLower(maker + " " + model)
-	for _, n := range vmNames {
-		if strings.Contains(said, n) {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 func (w *realWin) Desktop() error {
 	var session uint32
 	if err := windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session); err == nil && session == 0 {

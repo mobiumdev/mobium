@@ -13,7 +13,6 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
-	"golang.org/x/sys/unix"
 
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
@@ -300,14 +299,6 @@ func (d *darwinMac) Trusted() bool {
 	}
 	defer d.mu.Unlock()
 	return d.axIsProcessTrusted()
-}
-
-func (d *darwinMac) InVM() (bool, error) {
-	v, err := unix.SysctlUint32("kern.hv_vmm_present")
-	if err != nil {
-		return false, mobiumerr.New(mobiumerr.Internal, "read kern.hv_vmm_present: %v", err)
-	}
-	return v == 1, nil
 }
 
 // Front is the owner of the frontmost window below the Dock's level, so a

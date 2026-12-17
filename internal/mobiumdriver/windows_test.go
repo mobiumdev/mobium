@@ -12,14 +12,12 @@ import (
 // of it, and a field that keeps what is typed, or not.
 type fakeWin struct {
 	winSystem
-	vm      bool
 	clicks  int
 	typed   string
 	deaf    bool
 	elevate bool
 }
 
-func (f *fakeWin) InVM() (bool, error)            { return f.vm, nil }
 func (f *fakeWin) Desktop() error                 { return nil }
 func (f *fakeWin) Front() (uint32, string, error) { return 7, "store.exe", nil }
 func (f *fakeWin) WindowAt(x, _ int) (uint32, string, error) {
@@ -43,20 +41,6 @@ func (f *fakeWin) Value(uint32, uiaTarget) (string, error) {
 		return "", nil
 	}
 	return f.typed, nil
-}
-
-func TestWindowsRefusesARealComputer(t *testing.T) {
-	t.Setenv(HostOptIn, "")
-	if err := (&Windows{sys: &fakeWin{}}).Start(context.Background(), nil); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
-		t.Errorf("on a computer that is not a virtual machine: err = %v, want not_permitted", err)
-	}
-	if err := (&Windows{sys: &fakeWin{vm: true}}).Start(context.Background(), nil); err != nil {
-		t.Errorf("in a virtual machine: %v", err)
-	}
-	t.Setenv(HostOptIn, "1")
-	if err := (&Windows{sys: &fakeWin{}}).Start(context.Background(), nil); err != nil {
-		t.Errorf("with %s=1: %v", HostOptIn, err)
-	}
 }
 
 func TestWindowsRefusesAClickThatWouldMiss(t *testing.T) {
