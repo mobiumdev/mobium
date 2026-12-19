@@ -10749,6 +10749,27 @@ after it stops answering. The driver skipped only a window already gone.
 **Fixed:** a window that gives no answer is asked again for 0.7 seconds, and
 skipped once it has left the screen. `desktop.sh` then passed 11 runs in 11.
 
+### 508. A failed call reached an agent as a schema error, without its reason
+
+**Found by:** driving a purchase through `mobium mcp` with the official MCP
+TypeScript SDK (1.32.3) against a store with a seeded tax bug, on an
+Android 15 emulator, 2026-12-19. The check failed as it should, and the
+report said only "Structured content does not match the tool's output
+schema" (mobiumdev/mobium#426).
+
+A failed call's `structuredContent` is its code, message and whether to
+retry. The tool's `outputSchema` described a success alone, and required
+its fields. Once a client has called `tools/list`, that SDK holds every
+`structuredContent` to the schema, failures included, and throws -32602 in
+place of the result. An agent lost the reason, the code and the remedy. All
+68 tools with an `outputSchema` were affected. The test that held every
+schema to its type's values fed it successes only, and Mobium's own clients
+go through `mobium pipe` and never read the schemas.
+
+A schema now requires a success's fields or a failure's, and a test holds
+all 68 to a failure. The results themselves did not change. Measured after
+the fix with the same SDK and emulator: the failed wait comes back whole.
+
 ## Findings that were not defects
 
 Worth recording because each one closed off an approach that looked obvious.

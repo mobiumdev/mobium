@@ -163,7 +163,8 @@ also say `destructiveHint` and `idempotentHint` where they can (section 7).
 
 68 of the 79 tools also carry an `outputSchema`: the shape of the
 `structuredContent` every successful call returns, so a client can check
-what it is handed. It is generated from the code by Go's type checker
+what it is handed. It also admits a failed call's `code`, `message` and
+`retryable`, since some clients check failures against it too. It is generated from the code by Go's type checker
 (`internal/apisurface/outputschema`, run by `make api`), and only for a
 tool that always answers with one type; the other eleven, such as
 `app_screenshot`, `app_batch` and `app_logs`, answer with an image or with
