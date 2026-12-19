@@ -36,16 +36,13 @@ case "$DEV" in
 esac
 check_lock "$DEV"
 M="$ROOT/bin/mobium --device $DEV"
-PORT=18898
 TOKEN="shadow$$"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf '    %-12s %-58s ok\n' "$1" "$2"; }
 echo "--- $DEV"
 
 TMP=$(mktemp -d)
-PID=
 cleanup() {
-  [ -n "$PID" ] && { kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; }
   $M context NATIVE_APP >/dev/null 2>&1 || true
   if [ "$KIND" = android ]; then adb -s "$DEV" reverse --remove "tcp:$PORT" >/dev/null 2>&1 || true; fi
   rm -rf "$TMP"
@@ -73,8 +70,7 @@ customElements.define('closed-box', class extends HTMLElement {
   constructor() { super(); this.attachShadow({mode: 'closed'}).innerHTML = '<button>Closed button</button>'; } });
 </script></body></html>
 EOF
-python3 -I -m http.server "$PORT" --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>&1 & PID=$!
-sleep 1
+check_serve "$TMP"
 if [ "$KIND" = android ]; then adb -s "$DEV" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null; fi
 
 $M open "http://localhost:$PORT/shadow.html?$TOKEN" >/dev/null

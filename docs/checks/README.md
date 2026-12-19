@@ -37,6 +37,12 @@ another:
 - **A folder of its own**, `CHECK_TMP`, removed at the end, and `at_exit` for
   cleanup in place of `trap ... EXIT`, which would replace the prelude's.
 
+- **A port of its own.** A check that serves MUST bind port 0 on 127.0.0.1 and
+  read the port back, which `check_serve` does. It MUST NOT use a fixed port or
+  derive one, and MUST fail if its server does not start. Two copies of a check
+  on one port shared the first's server, and lost it when the first ended
+  (CHALLENGES 510).
+
 So checks on different devices can run side by side:
 
 ```sh

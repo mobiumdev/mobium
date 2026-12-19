@@ -14,6 +14,8 @@
 #   - One check per device: check_lock "$DEV" once the device is known, and
 #     a second check on the same device is refused, naming the first.
 #   - CHECK_TMP, a folder of its own, removed at the end.
+#   - check_serve, a server on a port of its own: the system picks one that
+#     is free, and the server says which.
 #   - at_exit, in place of `trap ... EXIT`: a shell has one EXIT trap, and a
 #     check's own would replace this file's. Handlers run last-registered
 #     first, before the daemon stops, since they often still need it.
@@ -177,6 +179,45 @@ seed_clipboard() {
   _seed_err=$($M clipboard "$1" 2>&1 >/dev/null) && return 0
   case "$_seed_err" in *"dropped the write"*) return 1 ;; esac
   fail "the clipboard could not be seeded: $_seed_err"
+}
+
+# check_serve FOLDER serves a folder to the device, and check_serve COMMAND...
+# runs a server of the check's own, which binds port 0 on 127.0.0.1 and prints
+# "port N" first. PORT is the port, CHECK_SERVE_LOG the file its output goes
+# to, and it is stopped when the check ends. Called plainly, not in $(...),
+# which would keep PORT to itself.
+#
+# Checks had fixed ports and threw a failed bind away: run on two devices, the
+# second was served the first's pages until that one ended and took them with
+# it (CHALLENGES 510).
+check_serve() {
+  # -u, or Python keeps the line that says the port to itself.
+  [ -d "$1" ] && set -- python3 -I -u -m http.server 0 --bind 127.0.0.1 --directory "$1"
+  CHECK_SERVE_LOG=$(mktemp "$CHECK_TMP/serve.XXXXXX")
+  # From a subshell, or the shell announces that its job was terminated.
+  _serve_pid=$("$@" > "$CHECK_SERVE_LOG" 2>&1 & echo $!)
+  at_exit "_serve_stop $_serve_pid"
+  PORT=
+  _serve_tries=0
+  while [ "$_serve_tries" -lt 100 ]; do
+    PORT=$(sed -n 's/.*port \([0-9][0-9]*\).*/\1/p;1q' "$CHECK_SERVE_LOG")
+    [ -n "$PORT" ] && return 0
+    kill -0 "$_serve_pid" 2>/dev/null || break
+    sleep 0.1
+    _serve_tries=$((_serve_tries + 1))
+  done
+  echo "FAIL: the check's server did not start: $(tail -1 "$CHECK_SERVE_LOG")" >&2
+  exit 1
+}
+
+# Waited for, since Windows does not remove a folder whose file is open.
+_serve_stop() {
+  kill "$1" 2>/dev/null || return 0
+  _serve_tries=0
+  while kill -0 "$1" 2>/dev/null && [ "$_serve_tries" -lt 30 ]; do
+    sleep 0.1
+    _serve_tries=$((_serve_tries + 1))
+  done
 }
 
 # check_lock DEV takes the device for this check, or refuses: two checks on

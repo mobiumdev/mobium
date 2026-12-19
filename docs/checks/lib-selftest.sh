@@ -54,11 +54,62 @@ out=$(sh -c '. "$1"; M=fake; fake() { echo "No element matches label=x"; }; show
 [ "$out" = absent ] && pass "shows: no match is absent" || bad "shows: no match read as $out"
 out=$(sh -c '. "$1"; M=fake; fake() { echo "@e3 x (button)"; }; shows label=x && echo shown || echo absent' x "$LIB")
 [ "$out" = shown ] && pass "shows: a match is shown" || bad "shows: a match read as $out"
-# 8. every check, but for these, and none sets its own EXIT
+# 8. check_serve: two at once each serve their own page on their own port,
+#    the one that ends first takes nothing from the other, none outlives its
+#    check, and a server that does not start fails the check with its reason.
+H=$(mktemp -d); export MOBIUM_HOME=$H; mkdir "$H/a" "$H/b"; echo page-a > "$H/a/p"; echo page-b > "$H/b/p"
+get() { python3 -I -c 'import sys, urllib.request; print(urllib.request.urlopen("http://127.0.0.1:" + sys.argv[1] + "/p", timeout=5).read().decode().strip())' "$1" 2>/dev/null; }
+trap 'touch "$H/a.end" "$H/b.end" 2>/dev/null || true' EXIT # or a failure here leaves both running
+serve='. "$1"; check_serve "$2"; grep -q "on 127.0.0.1 " "$CHECK_SERVE_LOG" || exit 1; echo "$PORT" > "$2.port"; while [ ! -f "$2.end" ]; do sleep 0.1; done'
+sh -c "$serve" x "$LIB" "$H/a" & one=$!; sh -c "$serve" x "$LIB" "$H/b" & two=$!
+n=0; until [ -s "$H/a.port" ] && [ -s "$H/b.port" ]; do n=$((n + 1)); [ "$n" -lt 150 ] || bad "check_serve never gave a port"; sleep 0.1; done
+pa=$(cat "$H/a.port"); pb=$(cat "$H/b.port")
+[ "$pa" != "$pb" ] && [ "$(get "$pa")$(get "$pb")" = page-apage-b ] && pass "check_serve: two at once, each its own" || bad "check_serve: ports $pa and $pb"
+touch "$H/a.end"; wait $one || bad "check_serve: the first check failed"
+[ "$(get "$pb")" = page-b ] && pass "check_serve: one's end leaves the other's" || bad "check_serve: the second lost its page"
+get "$pa" >/dev/null && bad "check_serve: a server outlived its check" || pass "check_serve: stopped with its check"
+touch "$H/b.end"; wait $two || bad "check_serve: the second check failed"
+trap - EXIT
+grep -q 'http.server 0 --bind 127.0.0.1' "$LIB" || bad "check_serve: the port is not the system's pick"
+out=$(sh -c '. "$1"; check_serve python3 -c "raise SystemExit(\"no port for you\")"; echo ran on' x "$LIB" 2>&1) && bad "a server that did not start passed" || true
+[ "$out" = "FAIL: the check's server did not start: no port for you" ] && pass "check_serve: a failed start fails the check" || bad "check_serve: $out"
+rm -rf "$H"
+# 9. every check, but for these, and none sets its own EXIT
 #    trap, which would replace the prelude's. clean-stop.sh stops the
 #    caller's daemon, so it must not have one of its own; the grid and
 #    test-ui checks test mobium test's own sessions, which it gives each
 #    project only when none is set; the rest run no device check.
+# The usual ways to pick one, not every way there is.
+picks_port() {
+  grep -qE '^([^#]*[^A-Za-z_#])?PORT=["'"'"']?([0-9]|\$\(\(|\$\(expr|\$\$|\$\{)|^[^#]*(-m http\.server|(bind|Server|listen)\(\(?[^)]*[1-9][0-9]{3}|nc -l)' "$1"
+}
+H=$(mktemp -d)
+while IFS= read -r line; do
+  echo "$line" > "$H/l"; picks_port "$H/l" || bad "not seen as picking a port: $line"
+done <<'EOF'
+PORT=18899
+  export PORT="18899"
+PORT=$((20000 + $$ % 10000))
+PORT=${PORT:-18897}
+PORT=$$
+python3 -I -m http.server 8765 &
+s.bind(("127.0.0.1", 8766)); s.listen(5)
+s.bind(("0.0.0.0", 8766))
+server.listen(18897)
+nc -l 18897
+EOF
+while IFS= read -r line; do
+  echo "$line" > "$H/l"; picks_port "$H/l" && bad "seen as picking a port: $line"
+done <<'EOF'
+PORT=
+# PORT=18899 once
+VIEWPORT=390
+DOWN=$PORT
+PORT=$(adb forward tcp:0 localabstract:x)
+s.bind(("127.0.0.1", 0)); s.listen(5)
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+EOF
+rm -rf "$H"
 exempt=" clean-stop.sh test-grid.sh test-ui.sh lib.sh lib-selftest.sh ios-webview-probe.sh "
 for f in "$ROOT"/docs/checks/*.sh; do
   n=$(basename "$f")
@@ -66,6 +117,7 @@ for f in "$ROOT"/docs/checks/*.sh; do
   sh -n "$f" || bad "$n does not parse"
   grep -q '^\. "\$ROOT/docs/checks/lib.sh"' "$f" || bad "$n does not source lib.sh"
   if grep -qE '^[^#]*trap [^-].* EXIT' "$f"; then bad "$n sets its own EXIT trap — use at_exit"; fi
+  if picks_port "$f"; then bad "$n picks its own port — use check_serve"; fi
 done
 pass "every check is on the prelude"
 echo "lib.sh: all ok"

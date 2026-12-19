@@ -26,15 +26,12 @@ case "$DEV" in
 esac
 check_lock "$DEV"
 M="$ROOT/bin/mobium --device $DEV"
-PORT=18895
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf '    %-12s %-58s ok\n' "$1" "$2"; }
 echo "--- $DEV"
 
 TMP=$(mktemp -d)
-PID=
 cleanup() {
-  [ -n "$PID" ] && { kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; }
   $M context NATIVE_APP >/dev/null 2>&1 || true
   rm -rf "$TMP"
 }
@@ -47,8 +44,7 @@ cat > "$TMP/zoom.html" <<'EOF'
 aria-label="Light email"> <button id="go" onclick="out.textContent='light clicked: '+email.value">Light submit</button>
 <p id="out">nothing yet</p></body></html>
 EOF
-python3 -I -m http.server "$PORT" --bind 127.0.0.1 --directory "$TMP" >/dev/null 2>&1 & PID=$!
-sleep 1
+check_serve "$TMP"
 
 for run in 1 2 3; do
   token="zoom$$x$run"
