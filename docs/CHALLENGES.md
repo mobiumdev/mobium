@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-508 defects, 384 were found only by running against a real device. Forty-five
+509 defects, 385 were found only by running against a real device. Forty-five
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 506 and 508 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other seventy-nine — 4, 5, 6, 14, 23,
@@ -10770,6 +10770,44 @@ go through `mobium pipe` and never read the schemas.
 A schema now requires a success's fields or a failure's, and a test holds
 all 68 to a failure. The results themselves did not change. Measured after
 the fix with the same SDK and emulator: the failed wait comes back whole.
+
+### 509. Every fill of a Compose field tapped it first
+
+**Found by:** timing a 15-step purchase on Morpho Market, on an Android 15
+emulator, 2026-12-19. Ten fills took half of the run. One took about 1.3 s,
+and setting the text was 52 ms of that. The rest was the tap that 206 added
+for Flutter, the keyboard it raised, putting that away, and the screen
+settling after both.
+
+206 tapped every virtual field, because Flutter offers its set-text action
+only with focus. Compose offers it without. **Fixed:** the server lists each
+node's actions (`includeA11yActionsInPageSource`), and a field that already
+offers set-text is not tapped. Taking the tap out for every virtual field
+opened 206 again: `typed "lana"`, and an empty name in the Flutter app.
+
+Two things came with it:
+
+- **Enter after a fill went nowhere.** The tap had left focus in the field,
+  so `keyboard --key enter` pressed its Done. Without focus the key was
+  "pressed" and the discount code was never applied. `app_keyboard` now
+  gives a field filled this way focus before its text or key. It does not
+  when the app has moved focus on since, as a one-time code's boxes do, nor
+  after any other input or navigation. The focusing click lands mid-text, so
+  the text is set again: without that, `--key delete` after a long fill took
+  a letter out of the middle.
+- **An id was looked up twice.** The server added the package to a bare id,
+  which never matched (55), and the position was tried next. It now takes
+  the id as given (`disableIdLocatorAutocompletion`). That makes an id two
+  fields share find the first of them, so a shared id goes by position.
+
+The purchase took 24.1 s before and 12.3 s after, the median of three runs
+each, interleaved, every order right.
+
+A field filled this way gets no focus, and no blur when the next one is
+filled, so a form that validates on blur does so only once something takes
+focus. Tap the field to give it. A page's fields in a WebView keep their tap.
+`docs/checks/compose-fields.sh` holds the fill, Enter and delete against the
+store.
 
 ## Findings that were not defects
 

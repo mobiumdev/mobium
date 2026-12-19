@@ -111,10 +111,12 @@ func pressDragActions(hold, from, to Point, lead, move time.Duration) [][]action
 }
 
 func (u *UIA2) MultiTap(ctx context.Context, fingers []Point) error {
+	u.filled = filledField{}
 	return u.w3c.pointerSequences(ctx, multiTapActions(fingers)...)
 }
 
 func (u *UIA2) PressTap(ctx context.Context, hold, tap Point, lead time.Duration) error {
+	u.filled = filledField{}
 	if err := u.lateFingerAllowed(ctx); err != nil {
 		return err
 	}
@@ -122,6 +124,7 @@ func (u *UIA2) PressTap(ctx context.Context, hold, tap Point, lead time.Duration
 }
 
 func (u *UIA2) PressDrag(ctx context.Context, hold, from, to Point, lead, move time.Duration) error {
+	u.filled = filledField{}
 	if err := u.lateFingerAllowed(ctx); err != nil {
 		return err
 	}

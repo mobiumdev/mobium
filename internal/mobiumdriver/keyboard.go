@@ -207,6 +207,9 @@ func rects(raw [][4]int, err error) ([]uitree.Rect, error) {
 
 // PressKeyboardKey sends a named key.
 func (u *UIA2) PressKeyboardKey(ctx context.Context, key string) error {
+	if err := u.focusFilled(ctx); err != nil {
+		return err
+	}
 	return androidPressKeyboardKey(ctx, u.adb, key)
 }
 
@@ -259,6 +262,9 @@ func (u *UIA2) HasFocus(_ context.Context, n *uitree.Node) (bool, error) { retur
 // it reports one bullet per character — so one that already holds something
 // is refused rather than silently replaced.
 func (u *UIA2) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, error) {
+	if err := u.focusFilled(ctx); err != nil {
+		return nil, err
+	}
 	before, err := focusLanded(ctx, u.FocusedField)
 	if err != nil {
 		return nil, err

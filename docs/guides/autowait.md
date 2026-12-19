@@ -217,7 +217,7 @@ Every condition:
 | `enabled`, `disabled` | it takes input, or does not |
 | `checked`, `unchecked` | a checkbox, radio or switch is in that state; anything else is refused at once |
 | `selected`, `unselected` | the platform marks it selected, or does not: a tab, a segment, an option drawn as a button (iOS's Selected trait, Android's `selected`) |
-| `focused` | a field has keyboard focus |
+| `focused` | a field has keyboard focus; `tap` gives it, `fill` may not |
 | `text --text T` | its text contains T; with `--exact`, is T |
 | `value --text T` | a field holds exactly T; `--text ""` is empty. A password field is refused — its value is never read |
 | `count` (or just `--count N`) | the locator matches N elements on screen |
