@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-511 defects, 384 were found only by running against a real device. Forty-seven
+512 defects, 385 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other eighty — 4, 5, 6, 14, 23,
@@ -10867,6 +10867,46 @@ Map again after a list or a step changes.
 `map` also printed a test id or id that two elements share as each one's
 locator. It now prints one that names the element alone, or none.
 `web-twins.sh` holds a page to what it received.
+
+### 512. `map` printed the password a web field held
+
+**Found by:** mapping a login page after a fill, on an Android 15 emulator
+and an iOS 26.5 simulator, 2026-12-19.
+
+A page element's label is its text, else its value, else its name, and
+nothing asked whether the field was a password. So `map` and `find` gave a
+filled password as its field's label, where 43 had stopped a native screen
+from doing so. A PIN in a text field that the page draws as dots
+(`-webkit-text-security`) was printed by `fill` too.
+
+A field is now secret when it is a password input, when its `autocomplete`
+says password, or when the page draws it as dots; and it stays so after the
+page's own "show password" has made it a text input. Its label is its name,
+a fill does not echo it, nor does `keyboard` in the page's context, `text` and
+`source` give bullets for it, and a trace's map leaves out the text of a page's fields. `web-secrets.sh` fills
+each kind and searches what Mobium says for it.
+
+The same check found that a trace kept what `keyboard --text` typed, into a
+native password field too: only `type`, `fill` and an alert's text were left
+out of a call's arguments, and not from a batch's steps. And `source` paired the page with a copy of it by
+place, where a custom element that adds to itself when copied put the two out
+of step, and the passwords in the markup were printed, in Chrome and in a
+WKWebView. The copy is now made where nothing runs.
+
+`autocomplete="new-password"` is also put on plain fields, to keep a browser
+from filling them. Their text is left out too.
+
+**Not caught:**
+
+- From `NATIVE_APP`, a web password the page has been asked to show, and one
+  only drawn as dots. The platform marks neither as a password.
+- A password already shown before Mobium first looked at the page, or one
+  whose field the page replaces to show it, with no `autocomplete` to say so.
+- A one-time code or a card number, which the page shows as plain text.
+- A screenshot shows what the screen shows.
+
+A short secret in an editable element is replaced wherever the page's text has
+the same characters.
 
 ## Findings that were not defects
 

@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 384 of 511 were found only by
+serious defects in this project have come from: 385 of 512 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -161,14 +161,14 @@ Start the emulator, then `mobium daemon stop` so nothing serves a stale build.
       session**. This is the one that breaks silently — a page's target is
       announced once per connection, so a missing `_rpc_forwardDidClose:`
       makes the second attach fail on a page that is plainly there
-- [ ] `./docs/checks/frames.sh <udid>`, `shadow-dom.sh <udid>`, `web-twins.sh <udid>`,
+- [ ] `./docs/checks/frames.sh <udid>`, `shadow-dom.sh <udid>`, `web-twins.sh <udid>`, `web-secrets.sh <udid>`,
       `console-load.sh <udid>`, `safari-zoom.sh <udid>` and
       `zoomed-page.sh <udid>` pass — a WebView's frames with the console
-      captured from each load (CHALLENGES 430), web components (426, 432), refs to look-alikes (511), a
+      captured from each load (CHALLENGES 430), web components (426, 432), refs to look-alikes (511), secret fields (512), a
       page's console from its start (427), and taps on a page Safari zoomed
       into a field (429) or zoomed and panned (433). All but the first serve
       their own pages from the Mac. Run them on an emulator too:
-      `shadow-dom.sh`, `web-twins.sh`, `console-load.sh`, `zoomed-page.sh` and `frames.sh`
+      `shadow-dom.sh`, `web-twins.sh`, `web-secrets.sh`, `console-load.sh`, `zoomed-page.sh` and `frames.sh`
       take an Android serial
 - [ ] `./docs/checks/app-list.sh <udid>` and `app-list.sh <emulator>`
       pass — an app list refuses another app's launch and a link that would

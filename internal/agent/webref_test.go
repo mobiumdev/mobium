@@ -35,6 +35,11 @@ func TestAWebRefMeansItsOwnControl(t *testing.T) {
 		e.Tag, e.Type, e.Checked = "input", "checkbox", new(bool)
 		return e
 	}
+	secret := func(key string, changes int, y float64) webview.Element {
+		e := field(key, "", "Password", y)
+		e.Name, e.Changes = "Password", changes
+		return e
+	}
 	named := func(e webview.Element, name string) webview.Element { e.Name = name; return e }
 	type els = []webview.Element
 	for name, c := range map[string]struct {
@@ -73,6 +78,10 @@ func TestAWebRefMeansItsOwnControl(t *testing.T) {
 			els{named(field("p:1", "input", "", 20), "Email"), named(field("p:2", "input", "Oslo", 60), "City")}, "@e2", 60},
 		"a nameless field given to another row": {
 			els{field("p:1", "", "Mug", 20), field("p:2", "", "Shirt", 60)}, els{field("p:1", "", "Shirt", 20)}, "@e1", 0},
+		"a password field given to another row": {
+			els{secret("p:1", 1, 20), secret("p:2", 1, 60)}, els{secret("p:1", 2, 20)}, "@e1", 0},
+		"one of two password fields, unchanged": {
+			els{secret("p:1", 1, 20), secret("p:2", 1, 60)}, nil, "@e2", 60},
 		"a nameless field, unchanged": {
 			els{field("p:1", "", "Mug", 20), field("p:2", "", "Shirt", 60)}, nil, "@e2", 60},
 		"a nameless field with no other like it, typed into": {
@@ -199,5 +208,15 @@ func TestMapGivesNoSelectorThatNamesTwo(t *testing.T) {
 		if value != want {
 			t.Errorf("%s: locator %+v, want %q", got[i].Ref, got[i].Locator, want)
 		}
+	}
+}
+
+// A test id names an element whose id the page changes in place.
+func TestAWebRefOutlivesAnIDItsTestIDDoesNotNeed(t *testing.T) {
+	step := webButton("p:1", "next", "step-1", "Next", 20)
+	ref := webRefs([]webview.Element{step})[0]
+	step.ID = "step-2"
+	if i, _ := ref.find([]webview.Element{step}, map[string]webRef{"@e1": ref}); i != 0 {
+		t.Errorf("found %d, want the same button", i)
 	}
 }

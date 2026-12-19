@@ -2,12 +2,16 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
+	"github.com/mobiumdev/mobium/internal/webview"
 )
 
 // keyboardDriver is a device with a soft keyboard and one focused field.
@@ -17,6 +21,8 @@ type keyboardDriver struct {
 	field   *mobiumdriver.FocusedField
 	pressed []string
 	hides   int
+	// rewrites has the field not read back as typed.
+	rewrites bool
 }
 
 func (k *keyboardDriver) KeyboardShown(ctx context.Context) (bool, error) { return k.shown, nil }
@@ -28,6 +34,9 @@ func (k *keyboardDriver) TypeIntoFocus(ctx context.Context, text string) (*mobiu
 		return nil, mobiumdriver.ErrNoFocus
 	}
 	k.field.Value += text
+	if k.rewrites {
+		return k.field, mobiumerr.New(mobiumerr.NotConfirmed, "typed %q into %s and it holds %q", text, k.field.ID, k.field.Value)
+	}
 	return k.field, nil
 }
 func (k *keyboardDriver) PressKeyboardKey(ctx context.Context, key string) error {
@@ -150,5 +159,71 @@ func TestAppTypeDoesNotEchoAPassword(t *testing.T) {
 	}
 	if strings.Contains(textOf(res), "hunter2") || !strings.Contains(textOf(res), "7 characters") {
 		t.Errorf("result = %q", textOf(res))
+	}
+}
+
+// secretPage is a page that says whether its focused field is secret.
+type secretPage struct {
+	webview.Page
+	says string
+	err  error
+}
+
+func (p secretPage) Evaluate(context.Context, string) (string, error) { return p.says, p.err }
+
+// The platform reads a password the page has shown as plain text. In the
+// page's context the page is asked, and one that cannot say is not echoed.
+func TestTheKeyboardAsksThePageAboutAPassword(t *testing.T) {
+	for _, c := range []struct {
+		page webview.Page
+		echo bool
+	}{
+		{secretPage{says: "true"}, false},
+		{secretPage{err: errors.New("the page is gone")}, false},
+		{secretPage{says: "false"}, true},
+		{nil, true},
+	} {
+		d := &keyboardDriver{shown: true, field: &mobiumdriver.FocusedField{ID: "pw", Kind: "EditText"}}
+		d.screens = []*uitree.Tree{{Root: &uitree.Node{Class: "android.widget.FrameLayout", Package: "com.example"}}}
+		h := NewHandlers()
+		h.implicitWait, h.settleWindow = 0, 0
+		s := &session{dev: fakeDevice(), driver: d, backend: BackendUIA2, web: c.page}
+		for _, args := range []map[string]interface{}{{"text": "hunter2"}, {}} {
+			res, err := h.keyboardOn(context.Background(), s, args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			said, _ := json.Marshal(res)
+			if strings.Contains(string(said), "hunter2") != c.echo {
+				t.Errorf("page %+v, %v: %s", c.page, args, said)
+			}
+		}
+		d.rewrites = true
+		if _, err := h.keyboardOn(context.Background(), s, map[string]interface{}{"text": "hunter2"}); err == nil || strings.Contains(err.Error(), "hunter2") != c.echo {
+			t.Errorf("page %+v, not read back: %v", c.page, err)
+		}
+	}
+}
+
+// movingPage has focus on a secret field when first asked, and then on another.
+type movingPage struct {
+	webview.Page
+	asked int
+}
+
+func (p *movingPage) Evaluate(context.Context, string) (string, error) {
+	p.asked++
+	return strconv.FormatBool(p.asked == 1), nil
+}
+
+func TestAPasswordFocusHasJustLeftIsNotShown(t *testing.T) {
+	d := &keyboardDriver{shown: true, field: &mobiumdriver.FocusedField{ID: "pw", Kind: "EditText", Value: "hunter2"}}
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendUIA2, web: &movingPage{}}
+	res, err := NewHandlers().keyboardOn(context.Background(), s, map[string]interface{}{"key": "enter"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said, _ := json.Marshal(res); strings.Contains(string(said), "hunter2") {
+		t.Errorf("shown: %s", said)
 	}
 }

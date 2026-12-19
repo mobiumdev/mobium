@@ -186,23 +186,9 @@ func (h *Handlers) tracedSession(args map[string]interface{}) *session {
 // (MetaExpect). It is kept beside the arguments, never among them: a tool's
 // own argument may be called expect (app_audio's is).
 func traceBefore(t *sessionTrace, name string, args map[string]interface{}, assertion interface{}) string {
-	params := map[string]interface{}{}
-	for k, v := range args {
-		params[k] = v
-	}
+	params := untyped(name, args)
 	if assertion != nil {
 		params["assertion"] = assertion
-	}
-	switch name {
-	case "app_type", "app_fill", "app_alert":
-		if text, ok := params["text"].(string); ok {
-			n := len([]rune(text))
-			params["text"] = fmt.Sprintf("(%d characters, not recorded)", n)
-			// The record format's name for typed text, which player.vibium.dev
-			// shows as "Type "…" into <selector>": a dot a character,
-			// so it reads as masked and says how much was typed.
-			params["value"] = strings.Repeat("•", min(n, 20))
-		}
 	}
 	// The record format's name for the element acted on, which player.vibium.dev
 	// reads — without it a fill showed as `Type "" into field`.
@@ -217,6 +203,45 @@ func traceBefore(t *sessionTrace, name string, args map[string]interface{}, asse
 		}
 	}
 	return t.rec.Before(name, title, params)
+}
+
+// untyped is a copy of a call's arguments without the text it types, a batch's
+// steps included.
+func untyped(name string, args map[string]interface{}) map[string]interface{} {
+	params := map[string]interface{}{}
+	for k, v := range args {
+		params[k] = v
+	}
+	switch name {
+	case "app_type", "app_fill", "app_alert", "app_keyboard":
+		if text, ok := params["text"].(string); ok {
+			n := len([]rune(text))
+			params["text"] = fmt.Sprintf("(%d characters, not recorded)", n)
+			// The record format's name for typed text, which player.vibium.dev
+			// shows as "Type "…" into <selector>": a dot a character,
+			// so it reads as masked and says how much was typed.
+			params["value"] = strings.Repeat("•", min(n, 20))
+		}
+	case "app_batch":
+		raw, _ := params["steps"].([]interface{})
+		steps := make([]interface{}, 0, len(raw))
+		for _, r := range raw {
+			step, _ := r.(map[string]interface{})
+			tool, named := step["name"].(string)
+			given, ok := step["arguments"].(map[string]interface{})
+			if !named || !ok && step["arguments"] != nil || len(step) > 2 {
+				steps = append(steps, "(not a step, not recorded)")
+				continue
+			}
+			kept := map[string]interface{}{"name": tool}
+			if ok {
+				kept["arguments"] = untyped(tool, given)
+			}
+			steps = append(steps, kept)
+		}
+		params["steps"] = steps
+	}
+	return params
 }
 
 // traceSettle bounds the wait for the screen to stop changing after an
@@ -291,14 +316,39 @@ func (h *Handlers) traceAfter(s *session, t *sessionTrace, id string, settle boo
 			tree, terr = s.driver.Snapshot(ctx)
 		}
 		if terr == nil {
-			for _, e := range tree.Map() {
-				boxes = append(boxes, trace.Box{Ref: e.Ref, Label: e.Label, Role: e.Role,
-					X1: e.Bounds.X1, Y1: e.Bounds.Y1, X2: e.Bounds.X2, Y2: e.Bounds.Y2})
-			}
+			boxes = traceBoxes(tree, s.web != nil)
 		}
 	}
 	b := img.Bounds()
 	t.rec.Frame(id, buf.Bytes(), b.Dx(), b.Dy(), boxes)
+}
+
+// traceBoxes is the map drawn over a step's screenshot. In a page's context
+// a field of the page is drawn without its text: the platform does not mark
+// a password the page has shown, or one it draws as dots, as the page's own
+// map knows them (CHALLENGES 512).
+func traceBoxes(tree *uitree.Tree, inPage bool) []trace.Box {
+	var pages []uitree.Rect
+	if inPage {
+		tree.Walk(func(n *uitree.Node) bool {
+			if strings.HasSuffix(n.ShortClass(), webviewClass) {
+				pages = append(pages, n.Bounds)
+			}
+			return true
+		})
+	}
+	var boxes []trace.Box
+	for _, e := range tree.Map() {
+		label := e.Label
+		for _, p := range pages {
+			if e.Role == "input" && overlap(p, e.Bounds) > 0 {
+				label = "a field of the page"
+			}
+		}
+		boxes = append(boxes, trace.Box{Ref: e.Ref, Label: label, Role: e.Role,
+			X1: e.Bounds.X1, Y1: e.Bounds.Y1, X2: e.Bounds.X2, Y2: e.Bounds.Y2})
+	}
+	return boxes
 }
 
 // settledTree reads the screen until two reads a pause apart map the same,

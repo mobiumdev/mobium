@@ -82,7 +82,7 @@ const actionableScript = `(() => {
   // What is on top at a point, through shadow roots and frames.
   const topAt = __mobiumTopAt;
   const reaches = (x, y) => { const h = topAt(x, y); return !!h && (h === el || el.contains(h)); };
-  const name = (n) => ((n.innerText || n.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40)) ||
+  const name = (n) => (((__mobiumSecret(n) ? '' : n.innerText) || n.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40)) ||
     n.tagName.toLowerCase();
 
   let px = (il + ir) / 2, py = (it + ib) / 2, moved = false, cover = '';
@@ -211,7 +211,7 @@ const frameHitScript = `(() => {
   const h = __mobiumTopAt(%f, %f);
   if (h && h === f) return 'frame';
   if (!h) return 'nothing';
-  return '"' + ((h.innerText || h.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40) ||
+  return '"' + (((__mobiumSecret(h) ? '' : h.innerText) || h.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40) ||
     h.tagName.toLowerCase()) + '"';
 })()`
 
@@ -278,7 +278,7 @@ const fillScript = `(() => {
   el.dispatchEvent(new Event('input', {bubbles: true}));
   el.dispatchEvent(new Event('change', {bubbles: true}));
   const now = editable ? el.textContent : el.value;
-  return JSON.stringify({status: 'ok', matches: now === value, password: tag === 'input' && el.type === 'password'});
+  return JSON.stringify({status: 'ok', matches: now === value, password: __mobiumSecret(el)});
 })()`
 
 // fillableInputTypesJS is Vibium's list of the input types a fill can set:
