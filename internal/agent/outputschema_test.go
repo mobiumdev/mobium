@@ -2,11 +2,14 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"sort"
 	"testing"
 	"time"
+
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
 // Every tool's outputSchema holds the values its type takes, as
@@ -60,6 +63,37 @@ func TestTheValidatorRefuses(t *testing.T) {
 	}
 	if validate(s, map[string]interface{}{"n": 1.0}, "$") != nil {
 		t.Error("an integer was refused")
+	}
+}
+
+// A failed call's structuredContent is mobiumerr.Payload, and the MCP
+// TypeScript SDK holds that to the tool's outputSchema too (CHALLENGES 508).
+func TestEveryOutputSchemaHoldsAFailure(t *testing.T) {
+	for name := range outputSchemas {
+		for which, v := range map[string]interface{}{
+			"plain":  ErrorResult(errors.New("boom")).StructuredContent,
+			"filled": filled(reflect.TypeOf(mobiumerr.Payload{}), 0).Interface(),
+		} {
+			raw, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc interface{}
+			if err := json.Unmarshal(raw, &doc); err != nil {
+				t.Fatal(err)
+			}
+			if err := validate(OutputSchema(name), doc, "$"); err != nil {
+				t.Errorf("%s, %s: %v", name, which, err)
+			}
+		}
+	}
+}
+
+// Admitting a failure must not admit an answer that is neither.
+func TestAnOutputSchemaStillRefusesHalfAnAnswer(t *testing.T) {
+	doc := map[string]interface{}{"target": "testid=x", "code": "timeout"}
+	if validate(OutputSchema("app_wait_for"), doc, "$") == nil {
+		t.Error("half a success and half a failure passed")
 	}
 }
 
@@ -143,6 +177,23 @@ func validate(schema map[string]interface{}, doc interface{}, at string) error {
 	}
 	if !ok {
 		return fmt.Errorf("%s: %T %v is not %v", at, doc, doc, types)
+	}
+	if any, ok := schema["anyOf"].([]interface{}); ok {
+		var first error
+		held := false
+		for _, one := range any {
+			err := validate(one.(map[string]interface{}), doc, at)
+			if err == nil {
+				held = true
+				break
+			}
+			if first == nil {
+				first = err
+			}
+		}
+		if !held {
+			return first
+		}
 	}
 	switch d := doc.(type) {
 	case map[string]interface{}:
