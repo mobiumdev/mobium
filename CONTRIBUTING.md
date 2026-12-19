@@ -7,7 +7,8 @@ them exists.
 Everyone taking part follows the
 [code of conduct](https://github.com/mobiumdev/.github/blob/main/CODE_OF_CONDUCT.md),
 which covers every mobiumdev repository. A vulnerability is reported
-privately, as [SECURITY.md](SECURITY.md) says, never in an issue.
+privately, as [SECURITY.md](SECURITY.md) says, never in an issue. Any other bug
+is written up and graded as [docs/BUGS.md](docs/BUGS.md) says.
 
 ## The design rule
 
