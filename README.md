@@ -420,6 +420,7 @@ protocol.
 | [docs/quickstart/](docs/quickstart/README.md) | using Mobium: install it and drive a device, from each client |
 | [docs/guides/](docs/guides/README.md) | the command line and MCP, auto-wait, gray box, `mobium test`, network conditions, the verifier, and driving other machines' devices through a grid |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | working on Mobium: toolchains, `make ci`, device checks, pull requests |
+| [docs/BUGS.md](docs/BUGS.md) | what a bug report holds, and how severity and priority are set |
 | [docs/PHILOSOPHY.md](docs/PHILOSOPHY.md) | *mutatis mutandis*: where the motto comes from, and the one design rule |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | the layers, the package graph, and one call end to end |
 | [docs/SETUP.md](docs/SETUP.md) | attaching an emulator, a phone or a simulator |

@@ -45,6 +45,7 @@ about it:
 - The CLI implements no behavior; it calls a tool. Behavior lives in `internal/agent`
 - After rebuilding, `mobium daemon stop` — a running daemon serves the old binary. Stop the daemon before shutting a device down, never after (docs/SHUTDOWN.md)
 - Clients spawn `mobium pipe`, never `mobium mcp`
+- A bug report has the parts docs/BUGS.md lists, a severity and a priority
 - A defect gets an entry in docs/CHALLENGES.md — how it was found, what it broke, how it is handled — and the counts at its top and in docs/RELEASE-CHECKLIST.md move with it
 - Claims about a device are checked on a device: a `docs/checks/` script, or a measurement you can show. A guide's commands and output are ones that actually ran
 - **A real phone is somebody's.** Never print its private data — location, notifications, network names, the device's name — assert whether, not what. Read a check for device-wide changes before running it on a phone, and put back what it changes
