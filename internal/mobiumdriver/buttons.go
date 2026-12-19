@@ -177,6 +177,7 @@ func (a *Android) SetScreenLocked(ctx context.Context, locked bool) error {
 
 // Press sends a hardware button.
 func (u *UIA2) Press(ctx context.Context, button string) error {
+	u.filled = filledField{}
 	return pressAndroid(ctx, u.adb, button)
 }
 

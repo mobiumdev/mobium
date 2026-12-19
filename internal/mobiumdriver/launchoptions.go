@@ -50,6 +50,7 @@ func (a *Android) LaunchOptions(ctx context.Context, app string, o LaunchOptions
 
 // LaunchOptions is Android's, as for the dump driver.
 func (u *UIA2) LaunchOptions(ctx context.Context, app string, o LaunchOptions) (*device.LaunchTiming, error) {
+	u.filled = filledField{}
 	return androidLaunchOptions(ctx, u.adb, app, o)
 }
 

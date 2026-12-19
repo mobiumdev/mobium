@@ -18,6 +18,7 @@ import (
 
 // DoubleTap taps twice at a point. Coordinates are device pixels.
 func (u *UIA2) DoubleTap(ctx context.Context, x, y int) error {
+	u.filled = filledField{}
 	return u.w3c.pointerSequence(ctx, doubleTapActions(x, y))
 }
 
@@ -79,6 +80,7 @@ func iosDoubleTapActions(x, y int) []map[string]interface{} {
 
 // Drag presses, holds, travels and releases. Coordinates are device pixels.
 func (u *UIA2) Drag(ctx context.Context, x1, y1, x2, y2 int, hold, move time.Duration) error {
+	u.filled = filledField{}
 	return u.w3c.pointerSequence(ctx, dragHoldActions(x1, y1, x2, y2, hold, move))
 }
 

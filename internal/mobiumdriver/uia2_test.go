@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -265,7 +266,21 @@ func TestUIA2SetTextTargetsTheElement(t *testing.T) {
 		t.Errorf("text = %q", set.body["text"])
 	}
 
+	// A virtual field that offers set-text without focus, as Compose's does,
+	// is not clicked (CHALLENGES 509).
+	field.TakesText = true
+	before = len(f.calls())
+	if err := driverFor(f).SetText(context.Background(), field, "compose"); err != nil {
+		t.Fatalf("SetText: %v", err)
+	}
+	for _, c := range f.calls()[before:] {
+		if strings.HasSuffix(c.path, "/click") {
+			t.Errorf("a field that takes text as it is was clicked: %s", c.path)
+		}
+	}
+
 	// A field that already has focus is not clicked again.
+	field.TakesText = false
 	field.Focused = true
 	before = len(f.calls())
 	if err := driverFor(f).SetText(context.Background(), field, "again"); err != nil {
@@ -274,6 +289,36 @@ func TestUIA2SetTextTargetsTheElement(t *testing.T) {
 	for _, c := range f.calls()[before:] {
 		if strings.HasSuffix(c.path, "/click") {
 			t.Errorf("a focused field was clicked: %s", c.path)
+		}
+	}
+}
+
+// The server answers an id with its first match, so a second node with the
+// same id is looked up by its position (CHALLENGES 509).
+func TestUIA2LooksUpASharedIDByPosition(t *testing.T) {
+	f := newFakeServer(t)
+	tree, err := uitree.ParseAndroid([]byte(`<hierarchy><android.widget.FrameLayout>
+<android.widget.EditText resource-id="amount" /><android.widget.EditText resource-id="amount" />
+<android.widget.EditText resource-id="note" /></android.widget.FrameLayout></hierarchy>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields []*uitree.Node
+	for _, n := range tree.All() {
+		if n.TestID != "" {
+			fields = append(fields, n)
+		}
+	}
+	if len(fields) != 3 {
+		t.Fatalf("%d fields, want 3", len(fields))
+	}
+	for i, want := range []string{"xpath /hierarchy/*[1]/*[1]", "xpath /hierarchy/*[1]/*[2]", "id note"} {
+		if _, err := driverFor(f).elementFor(context.Background(), fields[i]); err != nil {
+			t.Fatalf("elementFor: %v", err)
+		}
+		call := f.calls()[len(f.calls())-1]
+		if got := fmt.Sprintf("%v %v", call.body["strategy"], call.body["selector"]); got != want {
+			t.Errorf("field %d looked up by %q, want %q", i, got, want)
 		}
 	}
 }
@@ -513,10 +558,11 @@ func TestTransientSnapshotErrors(t *testing.T) {
 
 // A bare resource-id is what React Native reports: a testID of "password"
 // arrives as resource-id="password", not "<pkg>:id/password". UiAutomator2's
-// "id" strategy qualifies a bare name with the package under test, so it
-// searches for "<pkg>:id/password", finds nothing, and text entry failed on a
-// field `map` had just handed out a ref for -- while `tap` on the same ref
-// worked, because that uses coordinates from the snapshot. CHALLENGES 55.
+// "id" strategy qualifies a bare name with the package under test unless told
+// not to, so it searched for "<pkg>:id/password", found nothing, and text entry
+// failed on a field `map` had just handed out a ref for -- while `tap` on the
+// same ref worked, because that uses coordinates from the snapshot.
+// CHALLENGES 55. Whatever the reason an id is not found, the position is tried.
 func TestUIA2SetTextFallsBackWhenABareIDIsNotFound(t *testing.T) {
 	var strategies []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -582,15 +628,18 @@ const bareIDSource = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 // blocked until the animation ended (CHALLENGES 109); with the listener on,
 // no read got through while a system toast was up (CHALLENGES 254).
 func TestUIA2ConfiguresTheServer(t *testing.T) {
+	const text = `,"includeA11yActionsInPageSource":true,"disableIdLocatorAutocompletion":true`
 	for _, tc := range []struct {
 		readBack string
 		ok       bool
 	}{
-		{`{"waitForIdleTimeout":500,"enableNotificationListener":false}`, true},
-		{`{"waitForIdleTimeout":10000,"enableNotificationListener":false}`, false},
-		{`{"waitForIdleTimeout":0,"enableNotificationListener":false}`, false},
-		{`{"waitForIdleTimeout":500,"enableNotificationListener":true}`, false},
-		{`{"waitForIdleTimeout":500}`, false},
+		{`{"waitForIdleTimeout":500,"enableNotificationListener":false` + text + `}`, true},
+		{`{"waitForIdleTimeout":10000,"enableNotificationListener":false` + text + `}`, false},
+		{`{"waitForIdleTimeout":0,"enableNotificationListener":false` + text + `}`, false},
+		{`{"waitForIdleTimeout":500,"enableNotificationListener":true` + text + `}`, false},
+		{`{"waitForIdleTimeout":500` + text + `}`, false},
+		{`{"waitForIdleTimeout":500,"enableNotificationListener":false,"includeA11yActionsInPageSource":true}`, false},
+		{`{"waitForIdleTimeout":500,"enableNotificationListener":false,"disableIdLocatorAutocompletion":true}`, false},
 	} {
 		var posted map[string]interface{}
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -611,6 +660,11 @@ func TestUIA2ConfiguresTheServer(t *testing.T) {
 		srv.Close()
 		if posted["waitForIdleTimeout"] != float64(idleWaitCap) || posted["enableNotificationListener"] != false {
 			t.Errorf("posted %v, want waitForIdleTimeout %d and enableNotificationListener false", posted, idleWaitCap)
+		}
+		for _, name := range textEntrySettings {
+			if posted[name] != true {
+				t.Errorf("posted %v, want %s true", posted, name)
+			}
 		}
 		if (err == nil) != tc.ok {
 			t.Errorf("read back %s: err = %v", tc.readBack, err)
