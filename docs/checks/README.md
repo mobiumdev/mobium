@@ -4,8 +4,8 @@ Scripts that drive a real flow end to end through mobium's CLI and assert on
 the result. Not part of `make ci` — they need a device — but they are the
 thing [RELEASE-CHECKLIST.md](../RELEASE-CHECKLIST.md) asks you to run, written
 down so nobody has to invent them again. Also here, and run by `make ci`
-with no device: `american-spelling.py`, `doc-links.py`, `private-data.py`
-and `lib-selftest.sh`. `pixel.py` is a helper for `mobium-app.sh`.
+with no device: `american-spelling.py`, `challenges-count.py`,
+`doc-links.py`, `private-data.py` and `lib-selftest.sh`. `pixel.py` is a helper for `mobium-app.sh`.
 
 ```sh
 ./docs/checks/calculator.sh emulator-5554
