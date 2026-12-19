@@ -7,15 +7,15 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-510 defects, 384 were found only by running against a real device. Forty-seven
+511 defects, 384 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other seventy-nine — 4, 5, 6, 14, 23,
+design rather than in the platform. The other eighty — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
 363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427, 461, 484,
-488, 489, 491, 492, 503 and 505 — came from reading code, the compiler, a test, a linter,
+488, 489, 491, 492, 503, 505 and 511 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -10825,6 +10825,48 @@ ports too, though a check is meant to run on several devices at once.
 `check_serve` in `lib.sh` has the system pick a free port, reads it back
 from the server, and fails the check when the server does not start.
 `make ci` refuses the usual ways for a check to pick its own.
+
+### 511. A ref in a WebView acted on the first element that looked like its own
+
+**Found by:** reading the code that resolves a web ref, then measuring it on
+an Android 15 emulator and an iOS 26.5 simulator, 2026-12-19
+(mobiumdev/mobium#430).
+
+A web ref kept its element's test id or id, or its label and role, and went
+to the first element of a fresh map that matched. A list whose rows share a
+`data-testid`, two components whose fields share an id, and two buttons with
+the same text and nothing else each sent the second's ref to the first, and
+the action reported success.
+
+Refusing look-alikes would not have been enough: with the first row taken
+away its ref matched the second, alone by then. So the page now keeps a key
+against each element, and a ref goes to its own. A list may reuse a row's
+element for another row, so its name must be the same too, where a field's
+name is its label and not the text in it. An element the page has drawn
+again has a new key, and is found by its looks only if they named one
+element when it was mapped and name one now, which no other ref has and no
+hidden original still holds. Anything else is refused, with map again as the
+remedy. So a ref to one of several look-alikes is refused once the page
+draws it again or its name changes, as "Follow" to "Following".
+
+Two fields with the same name, or none, are told apart by the text in them
+as well, so a ref to one is refused once something other than Mobium's own
+fill has changed it.
+
+**Not caught:** elements that nothing tells apart.
+
+- A list reuses its elements, and its buttons all read "Remove". The first
+  row's button, once that row is gone, is the same element with the same
+  name, and its ref removes the next row.
+- A page takes a button away and draws another that looks the same: a form's
+  second "Next" in place of the first. That cannot be told from the first
+  drawn again.
+
+Map again after a list or a step changes.
+
+`map` also printed a test id or id that two elements share as each one's
+locator. It now prints one that names the element alone, or none.
+`web-twins.sh` holds a page to what it received.
 
 ## Findings that were not defects
 

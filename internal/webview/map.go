@@ -140,8 +140,24 @@ function __mobiumTopAt(x, y) {
   }
 }`
 
+// Each element's key is kept against the element itself, in the page, so two
+// that look the same are told apart and an element keeps its key when others
+// come and go (CHALLENGES 511). It begins with a word drawn for the document:
+// a page loaded again numbers from one, and its keys are not the old page's,
+// also where a test build has fixed Math.random.
 const mapScript = `(() => {
   ` + candidatesJS + `
+  const key = (e) => {
+    try {
+      if (!window.__mobiumKeys) {
+        Object.defineProperty(window, '__mobiumKeys',
+          {value: {of: new WeakMap(), next: 0, page: performance.timeOrigin + '-' + Math.random().toString(36).slice(2)}});
+      }
+      const k = window.__mobiumKeys;
+      if (!k.of.has(e)) k.of.set(e, k.page + ':' + (++k.next));
+      return k.of.get(e);
+    } catch (_) { return ''; }
+  };
   const out = [];
   const cands = __mobiumCandidates();
   cands.forEach((e, i) => {
@@ -157,7 +173,16 @@ const mapScript = `(() => {
     const label = (named || e.innerText || (t === 'range' ? '' : e.value) || e.getAttribute('aria-label') ||
                    e.getAttribute('placeholder') || e.getAttribute('title') ||
                    e.getAttribute('alt') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    const role = (e.getAttribute('role') || '').toLowerCase();
+    const field = (e.tagName === 'INPUT' && !/^(button|submit|reset|image)$/.test(t)) ||
+      /^(TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable || role === 'slider';
+    const name = field ? [...new Set([e.labels && e.labels.length ? e.labels[0].innerText : '',
+      e.getAttribute('aria-label'), e.getAttribute('placeholder'), e.getAttribute('name'),
+      t === 'checkbox' || t === 'radio' ? e.getAttribute('value') : '']
+      .map(s => (s || '').trim().replace(/\s+/g, ' ')).filter(s => s))].join(' ').slice(0, 120) : label;
     out.push({
+      key: key(e),
+      name: name,
       tag: e.tagName.toLowerCase(),
       type: (e.getAttribute('type') || '').toLowerCase(),
       role: e.getAttribute('role') || '',
@@ -178,6 +203,38 @@ const mapScript = `(() => {
   return JSON.stringify(out);
 })()`
 
+// heldScript says whether the element with a key is still in the document,
+// shown or not. The map lists only what is shown.
+const heldScript = `(() => {
+  const k = window.__mobiumKeys, key = %s;
+  const walk = (root) => [...root.querySelectorAll('*')].some(e => {
+    if (k.of.get(e) === key || e.shadowRoot && walk(e.shadowRoot)) return true;
+    let d = null;
+    try { d = /^I?FRAME$/.test(e.tagName) ? e.contentDocument : null; } catch (_) {}
+    return !!d && walk(d);
+  });
+  return String(!!k && walk(document));
+})()`
+
+// Held reports whether the page still has an element of an earlier map, shown
+// or not. A cross-origin frame that is gone took its elements with it.
+func Held(ctx context.Context, p Page, e Element) (bool, error) {
+	if e.Key == "" {
+		return false, nil
+	}
+	script := fmt.Sprintf(heldScript, jsString(e.Key))
+	if e.context == 0 {
+		raw, err := p.Evaluate(ctx, script)
+		return raw == "true", err
+	}
+	c, ok := p.(contextual)
+	if !ok {
+		return false, nil
+	}
+	raw, err := c.evaluateIn(ctx, e.context, script)
+	return err == nil && raw == "true", nil
+}
+
 // Element is one actionable element of a page, in CSS pixels.
 type Element struct {
 	Tag      string `json:"tag"`
@@ -193,6 +250,12 @@ type Element struct {
 	// Value is a range's value as the page holds it, and empty for anything
 	// else: a slider's state, as a native one's is.
 	Value string `json:"value,omitempty"`
+	// Key is the element's own, the same each time the page is mapped until
+	// the page drops it, and no other element's; "" where the page gave none.
+	Key string `json:"key,omitempty"`
+	// Name is what the element is called, without what using it changes: a
+	// field's is its label, not the text in it. Label is what a person reads.
+	Name string `json:"name,omitempty"`
 	// Frame is the frame the element is in, as a path of frame selectors
 	// from the top page — "iframe#sameFrame >> iframe#nestedFrame" — or ""
 	// for the page itself.
