@@ -36,7 +36,6 @@ check_lock "$DEV"
 M="$ROOT/bin/mobium --device $DEV"
 A="adb -s $DEV"
 APP=dev.mobium.mobiumapp
-PORT=18899
 URL=http://127.0.0.1:9/proxy-check
 fail() { echo "FAIL: $*" >&2; exit 1; }
 row() { printf '    %-12s %-58s ok\n' "$1" "$2"; }
@@ -50,23 +49,18 @@ reversed() { $A reverse --list | grep -q " tcp:$PORT tcp:$PORT" && echo yes || e
 
 before=$(settings)
 [ "$before" = "$UNSET" ] || fail "the device has a proxy set already, which this check would not put back as it asserts: $before"
-[ "$(reversed)" = no ] || fail "tcp:$PORT is reversed already; free it first"
 
-TMP=$(mktemp -d)
-PID=
 cleanup() {
-  [ -n "$PID" ] && { kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; }
   # Whatever the check left, taken off the way Mobium takes it off.
   if [ "$(settings)" != "$UNSET" ]; then
     $A shell settings put global http_proxy :0 >/dev/null 2>&1 || true
     for k in $KEYS; do $A shell settings delete global "$k" >/dev/null 2>&1 || true; done
   fi
-  $A reverse --remove "tcp:$PORT" >/dev/null 2>&1 || true
-  rm -rf "$TMP"
+  [ -z "$PORT" ] || $A reverse --remove "tcp:$PORT" >/dev/null 2>&1 || true
 }
 at_exit cleanup
 
-cat > "$TMP/proxy.py" <<'EOF'
+cat > "$CHECK_TMP/proxy.py" <<'EOF'
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -75,9 +69,13 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", "text/plain")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
-http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+print("port", s.server_port, flush=True)
+s.serve_forever()
 EOF
-python3 -I "$TMP/proxy.py" "$PORT" > "$TMP/proxy.log" 2>&1 & PID=$!
+check_serve python3 -I "$CHECK_TMP/proxy.py"
+# PORT is emptied first, or the cleanup would take off a reversal not its own.
+[ "$(reversed)" = no ] || { taken=$PORT; PORT=; fail "tcp:$taken is reversed already; run it again for another port"; }
 
 apps=$($M apps 2>&1) || fail "cannot list the apps: $(echo "$apps" | tail -1)"
 echo "$apps" | grep -q "$APP" || fail "$APP is not installed — build and install MobiumApp first"
@@ -105,7 +103,7 @@ echo "$r" | grep -q "proxy 127.0.0.1:$PORT, which is this machine's through adb 
   fail "the proxy was reported as: $r"
 [ "$(reversed)" = yes ] || fail "the proxy was set and tcp:$PORT is not reversed"
 fetch "answered by the check's proxy"
-grep -q "^GET $URL$" "$TMP/proxy.log" || fail "the app showed the body and the proxy logged no request: $(cat "$TMP/proxy.log")"
+grep -q "^GET $URL$" "$CHECK_SERVE_LOG" || fail "the app showed the body and the proxy logged no request: $(cat "$CHECK_SERVE_LOG")"
 row "proxy" "the fetch went through the Mac's proxy, which logged it"
 
 r=$($M network --no-proxy) || fail "taking the proxy off: $r"

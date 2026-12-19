@@ -36,11 +36,9 @@ case "$DEV" in emulator-*) EMU=1 ;; *) EMU= ;; esac
 echo "--- $DEV ($([ -n "$EMU" ] && echo emulator || echo phone))"
 
 TMP=$(mktemp -d)
-PIDS=
 cleanup() {
   $M network --reset >/dev/null 2>&1 || true
   $A shell rm -f /data/local/tmp/mobium-net-up.bin >/dev/null 2>&1 || true
-  for p in $PIDS; do kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; done
   rm -rf "$TMP"
 }
 at_exit cleanup
@@ -73,22 +71,22 @@ fi
 # --- the servers the emulator measures against ------------------------------
 head -c 2000000 /dev/urandom > "$TMP/blob"
 head -c 1000000 /dev/urandom > "$TMP/up.bin"
-(cd "$TMP" && exec python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1) & PIDS="$PIDS $!"
-python3 -c '
+check_serve "$TMP"; DOWN=$PORT
+check_serve python3 -c '
 import socket
-s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(("127.0.0.1", 8766)); s.listen(5)
+s = socket.socket()
+s.bind(("127.0.0.1", 0)); s.listen(5)
+print("port", s.getsockname()[1], flush=True)
 while True:
     c, _ = s.accept()
     while c.recv(65536): pass
     c.close()
-' & PIDS="$PIDS $!"
-sleep 1
+'; UP=$PORT
 $A push "$TMP/up.bin" /data/local/tmp/mobium-net-up.bin >/dev/null
 
 rtt() { $A shell ping -c 3 -i 0.3 10.0.2.2 | sed -n 's#.*= [0-9.]*/\([0-9.]*\)/.*#\1#p' | cut -d. -f1; }
-down() { a=$(ms); $A shell 'printf "GET /blob HTTP/1.0\r\n\r\n" | nc -w 90 10.0.2.2 8765 | wc -c' >/dev/null; b=$(ms); echo $((b - a)); }
-up() { a=$(ms); $A shell 'nc -w 90 10.0.2.2 8766 < /data/local/tmp/mobium-net-up.bin' >/dev/null; b=$(ms); echo $((b - a)); }
+down() { a=$(ms); $A shell 'printf "GET /blob HTTP/1.0\r\n\r\n" | nc -w 90 10.0.2.2 '"$DOWN"' | wc -c' >/dev/null; b=$(ms); echo $((b - a)); }
+up() { a=$(ms); $A shell 'nc -w 90 10.0.2.2 '"$UP"' < /data/local/tmp/mobium-net-up.bin' >/dev/null; b=$(ms); echo $((b - a)); }
 
 base_rtt=$(rtt); base_down=$(down); base_up=$(up)
 

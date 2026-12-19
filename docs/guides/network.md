@@ -186,7 +186,7 @@ what the app sends and receives. A proxy on `127.0.0.1` or `localhost` is
 this machine's: Mobium reverses its port with `adb reverse` before pointing
 the device at it, so there is no address on the network to find and no
 firewall in the way. Measured on the emulator on 2026-10-22, with a proxy
-of the check's own on port 18899 that answers every request itself:
+on port 18899 that answers every request itself:
 
 ```
 $ mobium network --proxy 127.0.0.1:18899
