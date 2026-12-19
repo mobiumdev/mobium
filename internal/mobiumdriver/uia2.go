@@ -62,6 +62,16 @@ type UIA2 struct {
 	statusBar    int
 	statusBarRot int
 	statusBarSet bool
+	// filled is the field SetText last filled without giving it focus, until
+	// any input or navigation but a fill or the keyboard. The keyboard calls
+	// give it focus first (focusFilled).
+	filled filledField
+}
+
+type filledField struct {
+	el, text string
+	// focusWas is the element that had focus before the fill.
+	focusWas string
 }
 
 // carSystemBars is the package that draws a car's top and bottom bars, on
@@ -199,14 +209,21 @@ const idleWaitCap = 500
 // after five toasts took 0.6s and saw the app beneath them (CHALLENGES 254).
 const listenForToasts = false
 
+var textEntrySettings = []string{"includeA11yActionsInPageSource", "disableIdLocatorAutocompletion"}
+
 // configure sets the server's idle wait to idleWaitCap and turns its toast
 // listener off, and on a device whose apps are windows over one another has
-// it read every window, and confirms each by reading it back.
+// it read every window, and confirms each by reading it back. It also has the
+// server list each node's actions, which SetText reads, and look an id up as
+// given, which elementFor needs (CHALLENGES 509).
 func (u *UIA2) configure(ctx context.Context) error {
 	path := u.w3c.sessionPath("/appium/settings")
 	settings := map[string]interface{}{
 		"waitForIdleTimeout":         idleWaitCap,
 		"enableNotificationListener": listenForToasts,
+	}
+	for _, name := range textEntrySettings {
+		settings[name] = true
 	}
 	if u.windowed {
 		settings["enableMultiWindows"] = true
@@ -229,6 +246,12 @@ func (u *UIA2) configure(ctx context.Context) error {
 	if got.Value["enableNotificationListener"] != interface{}(listenForToasts) {
 		return mobiumerr.New(mobiumerr.NotConfirmed, "UiAutomator2 accepted enableNotificationListener %v and reads back %v",
 			listenForToasts, got.Value["enableNotificationListener"])
+	}
+	for _, name := range textEntrySettings {
+		if got.Value[name] != interface{}(true) {
+			return mobiumerr.New(mobiumerr.NotConfirmed, "UiAutomator2 accepted %s true and reads back %v",
+				name, got.Value[name])
+		}
 	}
 	if u.windowed && got.Value["enableMultiWindows"] != interface{}(true) {
 		return mobiumerr.New(mobiumerr.NotConfirmed, "UiAutomator2 accepted enableMultiWindows true and reads back %v",
@@ -460,16 +483,19 @@ func (u *UIA2) screenshotViaServer(ctx context.Context) ([]byte, error) {
 
 // Tap touches a point using a W3C pointer action.
 func (u *UIA2) Tap(ctx context.Context, x, y int) error {
+	u.filled = filledField{}
 	return u.w3c.pointerSequence(ctx, tapActions(x, y))
 }
 
 // LongPress holds a point down.
 func (u *UIA2) LongPress(ctx context.Context, x, y int, d time.Duration) error {
+	u.filled = filledField{}
 	return u.w3c.pointerSequence(ctx, pressActions(x, y, d))
 }
 
 // Swipe drags from one point to another over the given duration.
 func (u *UIA2) Swipe(ctx context.Context, x1, y1, x2, y2 int, d time.Duration) error {
+	u.filled = filledField{}
 	return u.w3c.pointerSequence(ctx, dragActions(x1, y1, x2, y2, d))
 }
 
@@ -564,7 +590,8 @@ var densityLine = regexp.MustCompile(`density:\s*(\d+)`)
 // the app's own field stayed empty (CHALLENGES 206). A real EditText takes
 // text unfocused, and is not clicked: a click starts an autofill session,
 // and on a phone with a password manager every login then ended in an offer
-// to save the password.
+// to save the password. Nor is a virtual field that offers set-text without
+// focus, as Compose's does (CHALLENGES 509).
 //
 // The click raises the soft keyboard where there was none, and on the next
 // tap the keyboard covered the button below the field, which no typing had
@@ -575,9 +602,27 @@ func (u *UIA2) SetText(ctx context.Context, n *uitree.Node, text string) error {
 	if err != nil {
 		return err
 	}
+	u.filled = filledField{}
 	if n.Focused || !n.Virtual {
 		return u.w3c.setElementValue(ctx, elID, text)
 	}
+	if n.TakesText {
+		f := filledField{el: elID, text: text}
+		if inSnapshot(n, func(at *uitree.Node) bool { return at.Focused }) > 0 {
+			f.focusWas = u.focusedElement(ctx)
+		}
+		if err := u.w3c.setElementValue(ctx, elID, text); err != nil {
+			return err
+		}
+		u.filled = f
+		return nil
+	}
+	return u.withFocus(ctx, elID, func() error { return u.w3c.setElementValue(ctx, elID, text) })
+}
+
+// withFocus clicks a field to give it focus, runs do, and puts away a
+// keyboard the click raised.
+func (u *UIA2) withFocus(ctx context.Context, elID string, do func() error) error {
 	keyboardWasUp := true
 	if u.adb != nil {
 		keyboardWasUp, _ = u.adb.KeyboardShown(ctx)
@@ -585,13 +630,57 @@ func (u *UIA2) SetText(ctx context.Context, n *uitree.Node, text string) error {
 	if err := u.w3c.do(ctx, http.MethodPost, u.w3c.sessionPath("/element/"+elID+"/click"), map[string]interface{}{}, nil); err != nil {
 		return err
 	}
-	if err := u.w3c.setElementValue(ctx, elID, text); err != nil {
+	if err := do(); err != nil {
 		return err
 	}
 	if !keyboardWasUp {
 		u.putKeyboardAway(ctx)
 	}
 	return nil
+}
+
+// focusFilled gives focus to the field SetText filled without it, so that a
+// key or text sent after a fill reaches that field (CHALLENGES 509). Not when
+// the app has moved focus on since, as a one-time code's boxes do. The text is
+// set again because the click puts the cursor where it lands, mid-text.
+func (u *UIA2) focusFilled(ctx context.Context) error {
+	f := u.filled
+	if f.el == "" {
+		return nil
+	}
+	u.filled = filledField{}
+	var now string
+	// Focus in transit reads as none; give it a moment to land.
+	for i := 0; i < 3 && now == ""; i++ {
+		if i > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		now = u.focusedElement(ctx)
+	}
+	if now != "" && now != f.focusWas {
+		return nil
+	}
+	err := u.withFocus(ctx, f.el, func() error { return u.w3c.setElementValue(ctx, f.el, f.text) })
+	if mobiumerr.CodeOf(err) == mobiumerr.NoSuchElement || staleApp(err) {
+		return nil // it has left the screen
+	}
+	return err
+}
+
+// focusedElement is the element with focus, or "".
+func (u *UIA2) focusedElement(ctx context.Context) string {
+	id, err := u.w3c.activeElement(ctx)
+	if err != nil {
+		return ""
+	}
+	if focused, _ := u.w3c.elementAttribute(ctx, id, "focused"); focused != "true" {
+		return ""
+	}
+	return id
 }
 
 // putKeyboardAway hides a keyboard that a focusing click raised, giving it
@@ -626,23 +715,37 @@ func (u *UIA2) Clear(ctx context.Context, n *uitree.Node) error {
 }
 
 func (u *UIA2) elementFor(ctx context.Context, n *uitree.Node) (string, error) {
-	if n.TestID != "" {
+	// The server answers an id with its first match, so an id several nodes
+	// share, as a list's rows do, cannot say which one is meant.
+	if n.TestID != "" && inSnapshot(n, func(at *uitree.Node) bool { return at.TestID == n.TestID }) == 1 {
 		if id, err := u.w3c.findElement(ctx, "id", n.TestID); err == nil {
 			return id, nil
 		}
-		// The "id" strategy qualifies a bare name with the package under
-		// test, so it looks for <pkg>:id/<name>. Most Android apps report a
-		// resource-id that is already qualified and this is exact. React
-		// Native reports a bare one -- a testID of "password" arrives as
-		// resource-id="password" -- so the server searches for
-		// "<pkg>:id/password", finds nothing, and text entry fails on a
-		// field `map` had just handed out a ref for.
-		//
 		// Falling through to the position is not a guess: it is the same
 		// lookup used for every node with no resource-id at all, against
 		// the snapshot the caller already resolved. See CHALLENGES 55.
 	}
 	return u.w3c.findElement(ctx, "xpath", xpathFor(n))
+}
+
+// inSnapshot counts the nodes of n's snapshot that match.
+func inSnapshot(n *uitree.Node, match func(*uitree.Node) bool) int {
+	root := n
+	for root.Parent != nil {
+		root = root.Parent
+	}
+	found := 0
+	var count func(*uitree.Node)
+	count = func(at *uitree.Node) {
+		if match(at) {
+			found++
+		}
+		for _, c := range at.Children {
+			count(c)
+		}
+	}
+	count(root)
+	return found
 }
 
 // xpathFor rebuilds an absolute XPath from a node's sibling path. Our paths
@@ -663,12 +766,14 @@ func xpathFor(n *uitree.Node) string {
 
 // Launch brings an app to the foreground by package name.
 func (u *UIA2) Launch(ctx context.Context, appID string) error {
+	u.filled = filledField{}
 	u.gray.off()
 	return u.adb.LaunchApp(ctx, appID)
 }
 
 // Terminate force-stops an app.
 func (u *UIA2) Terminate(ctx context.Context, appID string) error {
+	u.filled = filledField{}
 	return u.adb.TerminateApp(ctx, appID)
 }
 
@@ -684,11 +789,13 @@ func (u *UIA2) InstallGranting(ctx context.Context, path string, grantAll bool) 
 
 // OpenURL opens a URL or deep link.
 func (u *UIA2) OpenURL(ctx context.Context, url string) error {
+	u.filled = filledField{}
 	return u.adb.OpenURL(ctx, url)
 }
 
 // OpenURLIn gives a link to one app.
 func (u *UIA2) OpenURLIn(ctx context.Context, url, appID string) error {
+	u.filled = filledField{}
 	return u.adb.OpenURLIn(ctx, url, appID)
 }
 
@@ -775,6 +882,7 @@ func (u *UIA2) ListFiles(ctx context.Context, _ string) ([]device.DeviceFile, er
 
 // ClearData deletes a package's data.
 func (u *UIA2) ClearData(ctx context.Context, appID string) (device.ClearedData, error) {
+	u.filled = filledField{}
 	return u.adb.ClearAppData(ctx, appID)
 }
 

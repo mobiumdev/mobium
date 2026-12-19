@@ -12,6 +12,7 @@ import (
 
 // Pinch moves two fingers about a point. Coordinates are device pixels.
 func (u *UIA2) Pinch(ctx context.Context, cx, cy, from, to int, d time.Duration) error {
+	u.filled = filledField{}
 	left, right := pinchActions(cx, cy, from, to, d)
 	return u.w3c.pointerSequences(ctx, left, right)
 }

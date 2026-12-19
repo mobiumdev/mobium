@@ -142,6 +142,7 @@ func (w *WDA) GrayBox() *device.GrayBox {
 // LaunchGrayBox starts app afresh with the gray-box extra, and listens
 // through logcat.
 func (u *UIA2) LaunchGrayBox(ctx context.Context, app string) error {
+	u.filled = filledField{}
 	if err := u.gray.use(app, u.adb.StreamGrayBox); err != nil {
 		return err
 	}

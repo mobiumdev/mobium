@@ -114,6 +114,10 @@ type Node struct {
 	// and 12. A virtual field may take text only once it has focus
 	// (CHALLENGES 206).
 	Virtual bool
+	// TakesText says the node offers Android's set-text action as it is.
+	// Compose's fields do without focus; Flutter's only with it. Never set in
+	// a WebView, whose page hears focus and blur.
+	TakesText bool
 	// Window is the root of one of several windows a hierarchy holds, on a
 	// device where apps are windows over one another (MarkWindows). A window
 	// takes every touch inside its bounds, whatever is drawn there.
@@ -404,6 +408,16 @@ func boolAttr(e xml.StartElement, name string) bool {
 	return attr(e, name) == "true"
 }
 
+// offersAction finds one name in UiAutomator2's comma-separated `actions`.
+func offersAction(actions, name string) bool {
+	for _, a := range strings.Split(actions, ",") {
+		if strings.TrimSpace(a) == name {
+			return true
+		}
+	}
+	return false
+}
+
 func nodeFrom(e xml.StartElement, parent *Node, sibling int) *Node {
 	path := strconv.Itoa(sibling)
 	if parent.Path != "" || parent.Parent != nil {
@@ -445,6 +459,7 @@ func nodeFrom(e xml.StartElement, parent *Node, sibling int) *Node {
 		Parent:        parent,
 		Path:          path,
 	}
+	n.TakesText = offersAction(attr(e, "actions"), "ACTION_SET_TEXT") && !insideWebView(n)
 	if parent.Parent == nil {
 		n.Depth = 0
 	}

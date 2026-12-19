@@ -35,6 +35,7 @@ func (u *UIA2) AlertText(ctx context.Context) (string, error) {
 
 // AnswerAlert accepts or dismisses a system dialog.
 func (u *UIA2) AnswerAlert(ctx context.Context, accept bool) error {
+	u.filled = filledField{}
 	return u.w3c.answerAlert(ctx, accept)
 }
 

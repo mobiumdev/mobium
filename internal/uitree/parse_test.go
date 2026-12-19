@@ -173,3 +173,28 @@ func TestWalkStopsEarly(t *testing.T) {
 		t.Errorf("walk visited %d nodes after requesting a stop at 3", count)
 	}
 }
+
+// A page's fields keep their tap: the page hears focus (CHALLENGES 509).
+func TestTakesText(t *testing.T) {
+	tree, err := ParseAndroid([]byte(`<hierarchy><android.widget.FrameLayout>
+<android.widget.EditText resource-id="compose" actions="ACTION_FOCUS,ACTION_SET_TEXT" />
+<android.widget.EditText resource-id="flutter" actions="ACTION_FOCUS,ACTION_CLICK" />
+<android.widget.EditText resource-id="none" />
+<android.webkit.WebView><android.widget.EditText resource-id="page" actions="ACTION_SET_TEXT" /></android.webkit.WebView>
+</android.widget.FrameLayout></hierarchy>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, n := range tree.All() {
+		if n.TestID != "" {
+			got[n.TestID] = n.TakesText
+		}
+	}
+	want := map[string]bool{"compose": true, "flutter": false, "none": false, "page": false}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("%s takes text: %v, want %v", id, got[id], w)
+		}
+	}
+}
