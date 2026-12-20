@@ -31,6 +31,8 @@ type FocusedField struct {
 	// el is WebDriverAgent's element id, which names the same field on every
 	// lookup.
 	el string
+	// at is where a password field on iOS was before it was typed into.
+	at string
 }
 
 // focusLandWait bounds the wait for focus that is moving between fields.
@@ -553,6 +555,28 @@ func sameFocus(a, b *FocusedField) bool {
 	return a.el == b.el
 }
 
+// samePassword is sameFocus for a password field, which is typed again when it
+// is short: a code's boxes may share a name, or have none, so one whose
+// element id is another is the same only where the first was.
+func (w *WDA) samePassword(ctx context.Context, before, after *FocusedField) bool {
+	if before.el == after.el || before.at == "" {
+		return sameFocus(before, after)
+	}
+	return before.ID == after.ID && before.at == w.place(ctx, after.el)
+}
+
+// place is an element's rectangle as the server gives it, or "".
+func (w *WDA) place(ctx context.Context, id string) string {
+	var resp struct {
+		Value struct{ X, Y, Width, Height float64 } `json:"value"`
+	}
+	if err := w.w3c.do(ctx, http.MethodGet, w.w3c.sessionPath("/element/"+id+"/rect"), nil, &resp); err != nil ||
+		resp.Value.Width == 0 {
+		return ""
+	}
+	return fmt.Sprint(resp.Value)
+}
+
 // emptied is the field as it is now, holding what it held before.
 func (f *FocusedField) emptied(before *FocusedField) *FocusedField {
 	was := *f
@@ -573,8 +597,12 @@ func (w *WDA) confirmPassword(ctx context.Context, before *FocusedField, text st
 		}
 		// Never typed again into another field: a form that moves on from a
 		// PIN had it typed into the next one, in the clear (CHALLENGES 513).
-		if !after.Password || !sameFocus(before, after) {
-			return w.focusMoved(ctx, before, after, text, before.Value+text)
+		if !after.Password || !w.samePassword(ctx, before, after) {
+			typed := *before
+			if before.ID == after.ID {
+				typed.ID = "" // boxes that share a name: ask the one typed into
+			}
+			return w.focusMoved(ctx, &typed, after, text, before.Value+text)
 		}
 		held := len([]rune(after.Value))
 		if held == want {
@@ -651,6 +679,9 @@ func (w *WDA) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, er
 		if before, err = w.FocusedField(ctx); err != nil || before == nil {
 			return nil, ErrNoFocus
 		}
+	}
+	if before.Password {
+		before.at = w.place(ctx, before.el)
 	}
 	if err := w.typeKeys(ctx, text); err != nil {
 		return nil, err

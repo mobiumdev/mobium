@@ -118,6 +118,8 @@ func TestEveryScriptThatGivesTextAsksFirst(t *testing.T) {
 	} {
 		if own := strings.ReplaceAll(script, candidatesJS, ""); !strings.Contains(own, "__mobiumSecret(") && !strings.Contains(own, "__mobiumText(") {
 			t.Errorf("%s does not ask", name)
+		} else if strings.HasPrefix(name, "cover") && !strings.Contains(own, "__mobiumSecret(") {
+			t.Errorf("%s does not ask whether the control itself is secret", name)
 		}
 	}
 }

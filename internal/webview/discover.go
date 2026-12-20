@@ -97,6 +97,8 @@ func Sockets(ctx context.Context, adb *device.ADB) ([]Socket, error) {
 		// A WebView socket is suffixed with the owning pid; Chrome's is not.
 		if suffix := m[2]; suffix != "" {
 			s.PID = suffix
+		} else if _, err := strconv.Atoi(m[3]); err == nil {
+			s.PID = m[3] // a browser that found the plain name taken
 		}
 		sockets = append(sockets, s)
 	}
@@ -114,7 +116,8 @@ func Sockets(ctx context.Context, adb *device.ADB) ([]Socket, error) {
 
 // browsers are the apps that publish chrome_devtools_remote, whose name does
 // not say which process holds it.
-const browsers = "com.android.chrome com.chrome.beta com.chrome.dev com.chrome.canary org.chromium.chrome"
+const browsers = "com.android.chrome com.chrome.beta com.chrome.dev com.chrome.canary org.chromium.chrome " +
+	"com.microsoft.emmx com.brave.browser com.opera.browser com.vivaldi.browser com.kiwibrowser.browser"
 
 // browserOwner is their key in frozenPIDs' answer.
 const browserOwner = "browser"

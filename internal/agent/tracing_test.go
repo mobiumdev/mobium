@@ -107,9 +107,15 @@ func TestNoTypingToolIsTracedWithItsText(t *testing.T) {
 		map[string]interface{}{"name": "app_fill", "arguments": map[string]interface{}{"value": "Sup3rSecret!", "text": 7777777}},
 	}}
 	st.rec.After(traceBefore(st, "app_batch", batch, nil), nil, "")
+	for tool, args := range map[string]map[string]interface{}{
+		"fill": typed, "app_input": {"name": "Sup3rSecret!", "target": "Sup3rSecret!"}, "app_tap": typed,
+		"app_batch": {"actions": batch["steps"]}, "app_clipboard": {"action": "set", "text": "Sup3rSecret"},
+	} {
+		st.rec.After(traceBefore(st, tool, args, nil), nil, "")
+	}
 	out := traceOf(t, st)
 	if strings.Contains(out, "Sup3rSecret") || strings.Contains(out, "7777777") || strings.Count(out, "(12 characters, not recorded)") != 5 || !strings.Contains(out, "css=#go") {
-		t.Errorf("want four calls and a batch, and no text:\n%s", out)
+		t.Errorf("want the typing calls and a batch, and no text:\n%s", out)
 	}
 	if typed["text"] != "Sup3rSecret!" {
 		t.Error("the call itself lost its text")

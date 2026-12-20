@@ -192,12 +192,12 @@ func traceBefore(t *sessionTrace, name string, args map[string]interface{}, asse
 	}
 	// The record format's name for the element acted on, which player.vibium.dev
 	// reads — without it a fill showed as `Type "" into field`.
-	if target, ok := args["target"].(string); ok && target != "" {
+	if target, ok := params["target"].(string); ok && target != "" {
 		params["selector"] = target
 	}
 	title := strings.TrimPrefix(name, "app_")
 	for _, k := range []string{"target", "action", "app", "url", "key", "name"} {
-		if v, ok := args[k].(string); ok && v != "" {
+		if v, ok := params[k].(string); ok && v != "" {
 			title += " " + v
 			break
 		}
@@ -221,21 +221,18 @@ func Untyped(name string, args map[string]interface{}) map[string]interface{} {
 }
 
 // untyped is a copy of a call's arguments without the text it types, a batch's
-// steps included.
+// steps included, and without what its tool does not take, which may be that
+// text under another name (CHALLENGES 513).
 func untyped(name string, args map[string]interface{}) map[string]interface{} {
 	params := map[string]interface{}{}
+	takes, _ := schemaOf(name)["properties"].(map[string]interface{})
 	for k, v := range args {
-		params[k] = v
+		if params[k] = v; takes[k] == nil {
+			params[k] = "(not an argument, not recorded)"
+		}
 	}
 	switch name {
-	case "app_type", "app_fill", "app_alert", "app_keyboard":
-		// What its schema does not name, the tool refuses, and it may be the
-		// text under another name.
-		for k := range params {
-			if props, _ := schemaOf(name)["properties"].(map[string]interface{}); props[k] == nil {
-				params[k] = "(not an argument, not recorded)"
-			}
-		}
+	case "app_type", "app_fill", "app_alert", "app_keyboard", "app_clipboard":
 		if text, ok := params["text"].(string); ok {
 			n := len([]rune(text))
 			params["text"] = fmt.Sprintf("(%d characters, not recorded)", n)

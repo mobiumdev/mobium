@@ -114,3 +114,21 @@ esac
 		}
 	}
 }
+
+// A browser that found the plain name taken puts its pid in its own.
+func TestABrowsersNumberedSocketIsItsProcess(t *testing.T) {
+	bin := fakecmd.Script(t, t.TempDir(), "adb", `
+case "$*" in
+  *"cat /proc/net/unix"*) echo "0000: 00000002 00000000 00010000 0001 01 1 @chrome_devtools_remote_300" ;;
+  *"for p in 300"*) echo "300 1" ;;
+esac
+`)
+	t.Setenv("MOBIUM_ADB_PATH", bin)
+	adb, err := device.New("emulator-5554")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Sockets(context.Background(), adb); err != nil || len(got) != 1 || got[0].PID != "300" || !got[0].Frozen {
+		t.Errorf("sockets = %+v, %v", got, err)
+	}
+}

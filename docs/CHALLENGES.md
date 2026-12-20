@@ -10933,12 +10933,17 @@ for other ends:
   clear. A field is now a password if it was one before or after, and nothing
   is typed again into another.
 - A trace, when a call was refused: a typed text under a name the tool does
-  not have, or a number, or a batch step whose tool does not exist.
+  not have, or a number, or a tool or batch step that does not exist. And the
+  text of `app_clipboard`.
 - `mobium test --debug`, which printed each step whole, and a `fill` whose text
   begins with a hyphen, which came back as an unknown flag.
 
 `mobium inspect` writes what a person types into the test it records, and says
 so ([guides/inspector.md](guides/inspector.md)).
+
+**Not caught:** a password the app itself is showing, after its "show password":
+the platform no longer marks the field. And a trace keeps what a caller searches
+or waits for.
 
 ### 514. `keyboard --text` doubled a field's text in Chrome, now and then
 
@@ -10969,8 +10974,8 @@ gone in the sixth.
 
 The browsers running are now looked up by name, and the socket is left alone
 when all of them are frozen. The same six listings took 0.1 s each, adb
-answering after every one. A browser Mobium does not know by name is still
-asked.
+answering after every one. A browser Mobium does not know by name is left out
+while a known one is frozen.
 
 ### 516. `text=` confirmed a guess at a password
 
