@@ -254,10 +254,11 @@ func (u *UIA2) HasFocus(_ context.Context, n *uitree.Node) (bool, error) { retur
 
 // TypeIntoFocus adds text to the end of the focused field and confirms it.
 //
-// UiAutomator2 cannot type at the cursor: its keys endpoint, and the
-// element's value endpoint, replace the field's contents whatever they are
-// asked — "ab" then "cd" left "cd", with replace=false too, measured on
-// API 35. So the field is read, and written back as what it held plus the
+// UiAutomator2 cannot type at the cursor: its keys endpoint sets the field's
+// text. Asked to add, it clears the field, reads it again, and adds only when
+// it reads empty: "ab" then "cd" left "cd" in a native field, and a field in
+// Chrome took "again" and "againk2" as "againagaink2" now and then
+// (CHALLENGES 514). So it is asked to replace, and the field is read, and written back as what it held plus the
 // text: the end of the field rather than the cursor, which is where a
 // just-focused field's cursor is anyway. A password field cannot be read —
 // it reports one bullet per character — so one that already holds something
@@ -282,7 +283,7 @@ func (u *UIA2) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, e
 		}
 		want = text
 	}
-	if err := u.w3c.do(ctx, http.MethodPost, u.w3c.sessionPath("/keys"), map[string]interface{}{"text": want}, nil); err != nil {
+	if err := u.w3c.do(ctx, http.MethodPost, u.w3c.sessionPath("/keys"), map[string]interface{}{"text": want, "replace": true}, nil); err != nil {
 		return nil, err
 	}
 	after, err := u.FocusedField(ctx)

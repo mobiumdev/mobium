@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-513 defects, 385 were found only by running against a real device. Forty-seven
+514 defects, 386 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other eighty-one — 4, 5, 6, 14, 23,
@@ -10937,6 +10937,24 @@ for other ends:
 
 `mobium inspect` writes what a person types into the test it records, and says
 so ([guides/inspector.md](guides/inspector.md)).
+
+### 514. `keyboard --text` doubled a field's text in Chrome, now and then
+
+**Found by:** `web-secrets.sh` on an Android 15 emulator, 2026-12-19, failing
+once after passing all day. Typing "ab" four times into a page's field, in
+Chrome, went wrong in 20 fields of 140.
+
+UiAutomator2's server does not type: it sets a field's text. Not asked to
+replace, it reads the field, clears it, reads it again, and adds the old text
+to the new one if the field now reads empty. If it still reads as it did, the
+server takes what is left for a placeholder and drops it. Mobium sent the old
+text and the new together, taking a replacement for what the server always
+does, and so a page that had caught up with the clear held the old text twice.
+The read-back caught it each time, as a failure: "typed "ab" and it holds
+"ababab"".
+
+The request now says `replace`, for `keyboard`, `fill` and `type` alike: none
+wrong in 140. A double was not seen from `fill` or `type`.
 
 ## Findings that were not defects
 
