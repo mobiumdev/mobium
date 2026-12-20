@@ -72,3 +72,34 @@ func TestAnUnnamedSliderIsLocatedByItsHeading(t *testing.T) {
 		t.Errorf("a slider in a row with no words is located as %s", got)
 	}
 }
+
+// What a password field holds names nothing: not itself, nor what is beside
+// it or around it. Aegis reports the text as typed (CHALLENGES 43, 513).
+func TestAPasswordNamesNothing(t *testing.T) {
+	form := func(id, enabled, row string) string {
+		return `<hierarchy><node class="android.widget.FrameLayout" package="a" displayed="true" enabled="true" bounds="[0,0][400,800]">` +
+			`<node class="android.widget.LinearLayout" package="a" displayed="true" enabled="true" clickable="` + row + `" bounds="[0,0][400,100]">` +
+			`<node class="android.widget.EditText" resource-id="` + id + `" text="hunter2" password="true" displayed="true" focusable="` + enabled +
+			`" clickable="` + enabled + `" enabled="` + enabled + `" bounds="[0,0][300,100]"/>` +
+			`<node class="android.widget.ImageButton" package="a" displayed="true" enabled="true" clickable="true" bounds="[300,0][400,100]"/>` +
+			`</node></node></hierarchy>`
+	}
+	for name, xml := range map[string]string{
+		"a field with no id": form("", "true", "false"), "an icon beside it": form("a:id/pw", "true", "false"),
+		"a row around a disabled one": form("", "false", "true"),
+	} {
+		tree, err := ParseAndroid([]byte(xml))
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries := tree.Map()
+		if len(entries) == 0 {
+			t.Fatalf("%s: nothing mapped", name)
+		}
+		for _, e := range entries {
+			if said := e.Label + " " + Derive(e.Node, tree).String(); strings.Contains(said, "hunter2") {
+				t.Errorf("%s: %s", name, said)
+			}
+		}
+	}
+}

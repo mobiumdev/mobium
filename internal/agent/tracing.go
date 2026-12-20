@@ -205,6 +205,21 @@ func traceBefore(t *sessionTrace, name string, args map[string]interface{}, asse
 	return t.rec.Before(name, title, params)
 }
 
+// schemaOf is a tool's input schema, or nil.
+func schemaOf(name string) map[string]interface{} {
+	for _, t := range GetToolSchemas() {
+		if t.Name == name {
+			return t.InputSchema
+		}
+	}
+	return nil
+}
+
+// Untyped is a call's arguments as they may be shown: without the text it types.
+func Untyped(name string, args map[string]interface{}) map[string]interface{} {
+	return untyped(name, args)
+}
+
 // untyped is a copy of a call's arguments without the text it types, a batch's
 // steps included.
 func untyped(name string, args map[string]interface{}) map[string]interface{} {
@@ -214,6 +229,13 @@ func untyped(name string, args map[string]interface{}) map[string]interface{} {
 	}
 	switch name {
 	case "app_type", "app_fill", "app_alert", "app_keyboard":
+		// What its schema does not name, the tool refuses, and it may be the
+		// text under another name.
+		for k := range params {
+			if props, _ := schemaOf(name)["properties"].(map[string]interface{}); props[k] == nil {
+				params[k] = "(not an argument, not recorded)"
+			}
+		}
 		if text, ok := params["text"].(string); ok {
 			n := len([]rune(text))
 			params["text"] = fmt.Sprintf("(%d characters, not recorded)", n)
@@ -221,6 +243,8 @@ func untyped(name string, args map[string]interface{}) map[string]interface{} {
 			// shows as "Type "…" into <selector>": a dot a character,
 			// so it reads as masked and says how much was typed.
 			params["value"] = strings.Repeat("•", min(n, 20))
+		} else if params["text"] != nil {
+			params["text"] = "(not text, not recorded)"
 		}
 	case "app_batch":
 		raw, _ := params["steps"].([]interface{})
@@ -229,7 +253,7 @@ func untyped(name string, args map[string]interface{}) map[string]interface{} {
 			step, _ := r.(map[string]interface{})
 			tool, named := step["name"].(string)
 			given, ok := step["arguments"].(map[string]interface{})
-			if !named || !ok && step["arguments"] != nil || len(step) > 2 {
+			if !named || schemaOf(tool) == nil || !ok && step["arguments"] != nil || len(step) > 2 {
 				steps = append(steps, "(not a step, not recorded)")
 				continue
 			}

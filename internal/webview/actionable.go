@@ -82,7 +82,7 @@ const actionableScript = `(() => {
   // What is on top at a point, through shadow roots and frames.
   const topAt = __mobiumTopAt;
   const reaches = (x, y) => { const h = topAt(x, y); return !!h && (h === el || el.contains(h)); };
-  const name = (n) => (((__mobiumSecret(n) ? '' : n.innerText) || n.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40)) ||
+  const name = (n) => (((__mobiumSecret(n) ? '' : __mobiumText(n)) || n.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40)) ||
     n.tagName.toLowerCase();
 
   let px = (il + ir) / 2, py = (it + ib) / 2, moved = false, cover = '';
@@ -211,7 +211,7 @@ const frameHitScript = `(() => {
   const h = __mobiumTopAt(%f, %f);
   if (h && h === f) return 'frame';
   if (!h) return 'nothing';
-  return '"' + (((__mobiumSecret(h) ? '' : h.innerText) || h.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40) ||
+  return '"' + (((__mobiumSecret(h) ? '' : __mobiumText(h)) || h.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40) ||
     h.tagName.toLowerCase()) + '"';
 })()`
 

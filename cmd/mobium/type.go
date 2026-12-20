@@ -1,9 +1,12 @@
 package main
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
+	"github.com/spf13/cobra"
+)
 
 func newTypeCmd() *cobra.Command {
-	return &cobra.Command{
+	return quietFlags(&cobra.Command{
 		Use:   "type <@ref | locator> <text>",
 		Short: "Type text into an element, after what it holds",
 		Long: "Types into the element you name rather than whatever holds focus, so quotes,\n" +
@@ -20,14 +23,14 @@ func newTypeCmd() *cobra.Command {
 				"text":   args[1],
 			})
 		},
-	}
+	})
 }
 
 // newFillCmd is Vibium's fill: the field cleared, then typed into. It is its
 // own tool, app_fill, rather than a flag on type, because an agent that knows
 // Vibium looks for a tool by that name and cannot see a flag.
 func newFillCmd() *cobra.Command {
-	return &cobra.Command{
+	return quietFlags(&cobra.Command{
 		Use:   "fill <@ref | locator> <text>",
 		Short: "Clear an element and type text into it",
 		Long: "Replaces what the field holds with the text: cleared, then typed into, located\n" +
@@ -45,5 +48,15 @@ func newFillCmd() *cobra.Command {
 				"text":   args[1],
 			})
 		},
-	}
+	})
+}
+
+// quietFlags has a command that takes text not repeat what it took for a flag:
+// a password may begin with a hyphen.
+func quietFlags(cmd *cobra.Command) *cobra.Command {
+	cmd.SetFlagErrorFunc(func(c *cobra.Command, _ error) error {
+		return mobiumerr.New(mobiumerr.InvalidArgument, "%s was given a flag it does not have, or one without its value. "+
+			"Text that begins with a hyphen goes after --, as in `mobium %s @e3 -- -5`", c.Name(), c.Name())
+	})
+	return cmd
 }

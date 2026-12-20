@@ -1059,8 +1059,8 @@ func Derive(n *Node, t *Tree) Locator {
 	if n.Label != "" {
 		candidates = append(candidates, Locator{Kind: KindLabel, Value: n.Label, Exact: true})
 	}
-	if n.Text != "" {
-		candidates = append(candidates, Locator{Kind: KindText, Value: n.Text, Exact: true})
+	if n.words() != "" {
+		candidates = append(candidates, Locator{Kind: KindText, Value: n.words(), Exact: true})
 	}
 	for _, c := range candidates {
 		if len(c.Resolve(t)) == 1 {
@@ -1131,12 +1131,21 @@ func anchored(n *Node, t *Tree) (Locator, bool) {
 	return Locator{}, false
 }
 
+// words is a node's text where it may name something: never what a password
+// field holds, which some apps report as typed (CHALLENGES 43, 513).
+func (n *Node) words() string {
+	if n.Password {
+		return ""
+	}
+	return n.Text
+}
+
 // anchorWords is what a node says, by label or else by text, up to a colon
 // that may introduce a value.
 func anchorWords(m *Node) (Kind, string) {
 	kind, s := KindLabel, strings.TrimSpace(m.Label)
 	if s == "" {
-		kind, s = KindText, strings.TrimSpace(m.Text)
+		kind, s = KindText, strings.TrimSpace(m.words())
 	}
 	if i := strings.Index(s, ": "); i > 0 {
 		s = s[:i]

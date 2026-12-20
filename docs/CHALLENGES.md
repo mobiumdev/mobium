@@ -7,15 +7,15 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-512 defects, 385 were found only by running against a real device. Forty-seven
+513 defects, 385 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other eighty — 4, 5, 6, 14, 23,
+design rather than in the platform. The other eighty-one — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
 363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427, 461, 484,
-488, 489, 491, 492, 503, 505 and 511 — came from reading code, the compiler, a test, a linter,
+488, 489, 491, 492, 503, 505, 511 and 513 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -10905,8 +10905,38 @@ from filling them. Their text is left out too.
 - A one-time code or a card number, which the page shows as plain text.
 - A screenshot shows what the screen shows.
 
+The keyboard in a page's context takes a field in a cross-origin frame, which
+the page cannot ask about, for a password, and does not echo it.
+
 A short secret in an editable element is replaced wherever the page's text has
 the same characters.
+
+### 513. Native passwords reached output by six side ways
+
+**Found by:** a review that followed typed and held text to every output,
+2026-12-19. Each was shown by a test first; none was seen on a device.
+
+43 kept a password field's text out of its own label, and other paths read it
+for other ends:
+
+- A locator. `map --json` gave a field with no id `text="hunter2"`, and an
+  unnamed icon beside one `role=button within text=hunter2`; a row around a
+  disabled one was named by it. An app has to report the text as typed, as
+  Aegis does.
+- `wait --for text`, whose failure quoted what the field held. It is refused,
+  as `--for value` was.
+- `alert --text`, which echoed what it typed into a secure prompt.
+- `keyboard --text` in a form that moves focus on from a PIN: the error quoted
+  the PIN, and on iOS it could be typed again into the next field, in the
+  clear. A field is now a password if it was one before or after, and nothing
+  is typed again into another.
+- A trace, when a call was refused: a typed text under a name the tool does
+  not have, or a number, or a batch step whose tool does not exist.
+- `mobium test --debug`, which printed each step whole, and a `fill` whose text
+  begins with a hyphen, which came back as an unknown flag.
+
+`mobium inspect` writes what a person types into the test it records, and says
+so ([guides/inspector.md](guides/inspector.md)).
 
 ## Findings that were not defects
 

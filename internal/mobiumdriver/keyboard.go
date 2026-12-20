@@ -2,6 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -289,7 +290,7 @@ func (u *UIA2) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, e
 	// boxes do: on the emulator the digit was in the box, and the read just
 	// after found focus between boxes, nowhere, and reported nothing
 	// confirmed. The field typed into is read instead (CHALLENGES 332).
-	if err == nil && !before.Password && before.el != "" && (after == nil || after.el != before.el) {
+	if err == nil && before.el != "" && (after == nil || after.el != before.el) {
 		return u.focusMoved(ctx, before, after, text, want)
 	}
 	if err != nil || after == nil {
@@ -310,13 +311,34 @@ func (u *UIA2) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, e
 	return after, nil
 }
 
+// quoted is text as an error gives it: its length alone when it went into a
+// password field, or may have, since one that shows its text until it is
+// filled says so only after.
+func quoted(text string, fields ...*FocusedField) string {
+	for _, f := range fields {
+		if f != nil && f.Password {
+			return fmt.Sprintf("%d characters", len([]rune(text)))
+		}
+	}
+	return fmt.Sprintf("%q", text)
+}
+
+// took says a field holds what was typed into it: a password's length is all
+// that can be read of it.
+func took(f *FocusedField, got, want string) bool {
+	if f.Password {
+		return len([]rune(got)) == len([]rune(want))
+	}
+	return got == want
+}
+
 // focusMoved confirms text typed into before once focus has left it, by
 // reading before itself, and names where focus went once it has landed.
 func (u *UIA2) focusMoved(ctx context.Context, before, after *FocusedField, text, want string) (*FocusedField, error) {
 	got, err := u.w3c.elementText(ctx, before.el)
 	if err != nil {
-		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "typed %q into %s, focus left it as the text arrived, and "+
-			"it could not be read back: %w", text, before.ID, err).
+		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "typed %s into %s, focus left it as the text arrived, and "+
+			"it could not be read back: %w", quoted(text, before, after), before.ID, err).
 			WithRemedy("read what landed with app_map or app_text before typing again — typing again may type it twice")
 	}
 	if hint, _ := u.w3c.elementAttribute(ctx, before.el, "hint"); hint != "" && hint == got {
@@ -331,16 +353,16 @@ func (u *UIA2) focusMoved(ctx context.Context, before, after *FocusedField, text
 		}
 		after, _ = u.FocusedField(ctx)
 	}
-	typed := &FocusedField{ID: before.ID, Kind: before.Kind, Value: got, el: before.el}
+	typed := &FocusedField{ID: before.ID, Kind: before.Kind, Password: before.Password, Value: got, el: before.el}
 	where := "nowhere yet"
 	if after != nil && after.el != before.el {
 		typed.MovedTo, where = after.ID, after.ID
 	}
-	if got == want {
+	if took(before, got, want) {
 		return typed, nil
 	}
-	return typed, mobiumerr.New(mobiumerr.NotConfirmed, "typed %q into %s, which holds %q, and the app moved focus "+
-		"to %s as it arrived", text, before.ID, got, where).
+	return typed, mobiumerr.New(mobiumerr.NotConfirmed, "typed %s into %s, which holds %s, and the app moved focus "+
+		"to %s as it arrived", quoted(text, before, after), before.ID, quoted(got, before, after), where).
 		WithRemedy("read what landed with app_map or app_text, then type what is missing into each field by name")
 }
 
@@ -521,15 +543,37 @@ func (w *WDA) HasFocus(ctx context.Context, n *uitree.Node) (bool, error) {
 	return id == active, nil
 }
 
+// sameFocus says two reads of the focus are of one field, by its name: an
+// element id is bound to what the field held (focusMoved).
+func sameFocus(a, b *FocusedField) bool {
+	if a.ID != "" || b.ID != "" {
+		return a.ID == b.ID
+	}
+	return a.el == b.el
+}
+
+// emptied is the field as it is now, holding what it held before.
+func (f *FocusedField) emptied(before *FocusedField) *FocusedField {
+	was := *f
+	was.Value = before.Value
+	return &was
+}
+
 // confirmPassword confirms keys typed into a focused password field by its
 // length, which is all that can be read of it.
-func (w *WDA) confirmPassword(ctx context.Context, had int, text string) (*FocusedField, error) {
+func (w *WDA) confirmPassword(ctx context.Context, before *FocusedField, text string) (*FocusedField, error) {
+	had := len([]rune(before.Value))
 	want := had + len([]rune(text))
 	for attempt := 1; ; attempt++ {
 		after, err := w.FocusedField(ctx)
 		if err != nil || after == nil {
 			return nil, mobiumerr.New(mobiumerr.NotConfirmed, "typed into the focused password field and could not "+
 				"read its length back")
+		}
+		// Never typed again into another field: a form that moves on from a
+		// PIN had it typed into the next one, in the clear (CHALLENGES 513).
+		if !after.Password || !sameFocus(before, after) {
+			return w.focusMoved(ctx, before, after, text, before.Value+text)
 		}
 		held := len([]rune(after.Value))
 		if held == want {
@@ -566,18 +610,18 @@ func (w *WDA) focusMoved(ctx context.Context, before, after *FocusedField, text,
 	}
 	got, err := w.w3c.elementValue(ctx, el)
 	if err != nil {
-		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "typed %q into %s, the app moved focus to %s as it "+
-			"arrived, and %s could not be read back: %w", text, before.ID, after.ID, before.ID, err)
+		return nil, mobiumerr.New(mobiumerr.NotConfirmed, "typed %s into %s, the app moved focus to %s as it "+
+			"arrived, and %s could not be read back: %w", quoted(text, before, after), before.ID, after.ID, before.ID, err)
 	}
 	if ph, _ := w.w3c.elementAttribute(ctx, el, "placeholderValue"); ph != "" && ph == got {
 		got = ""
 	}
-	typed := &FocusedField{ID: before.ID, Kind: before.Kind, Value: got, MovedTo: after.ID, el: el}
-	if got == want {
+	typed := &FocusedField{ID: before.ID, Kind: before.Kind, Password: before.Password, Value: got, MovedTo: after.ID, el: el}
+	if took(before, got, want) {
 		return typed, nil
 	}
-	return typed, mobiumerr.New(mobiumerr.NotConfirmed, "typed %q into %s, which holds %q, and the app moved focus "+
-		"to %s as it arrived — not typed again, since a retry would go into %s", text, before.ID, got, after.ID,
+	return typed, mobiumerr.New(mobiumerr.NotConfirmed, "typed %s into %s, which holds %s, and the app moved focus "+
+		"to %s as it arrived — not typed again, since a retry would go into %s", quoted(text, before, after), before.ID, quoted(got, before, after), after.ID,
 		after.ID).
 		WithRemedy("read what landed with app_map or app_text, then type what is missing into each field by name")
 }
@@ -611,7 +655,7 @@ func (w *WDA) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, er
 		return nil, err
 	}
 	if before.Password {
-		return w.confirmPassword(ctx, len([]rune(before.Value)), text)
+		return w.confirmPassword(ctx, before, text)
 	}
 	want := before.Value + text
 	for attempt := 1; ; attempt++ {
@@ -623,6 +667,10 @@ func (w *WDA) TypeIntoFocus(ctx context.Context, text string) (*FocusedField, er
 		}
 		if after.Value == want {
 			return after, nil
+		}
+		// A Flutter field turns secure once it is filled (CHALLENGES 206).
+		if after.Password && sameFocus(before, after) {
+			return w.confirmPassword(ctx, after.emptied(before), text)
 		}
 		// The app may move focus on as the text arrives, as a one-time
 		// code's boxes do, and then the field read back is the next one,

@@ -65,10 +65,20 @@ const candidatesJS = `function __mobiumSecret(e) {
   if (!window.__mobiumSecrets) Object.defineProperty(window, '__mobiumSecrets', {value: new WeakSet()});
   if (window.__mobiumSecrets.has(e)) return true;
   const dots = e.ownerDocument.defaultView.getComputedStyle(e).webkitTextSecurity;
-  const secret = e.tagName === 'INPUT' && e.type === 'password' ||
+  const secret = /^input$/i.test(e.tagName) && e.type === 'password' ||
     /(^|\s)(current|new)-password(\s|$)/i.test(e.getAttribute('autocomplete') || '') || !!dots && dots !== 'none';
   if (secret) window.__mobiumSecrets.add(e);
   return secret;
+}
+// An element's text, what a secret editable one inside it holds given as dots:
+// the longest first, since one may be part of another.
+function __mobiumText(root) {
+  let text = root.innerText || '';
+  if (!text || !root.querySelectorAll) return text;
+  [...root.querySelectorAll('[contenteditable]')].filter(__mobiumSecret).map(e => (e.innerText || '').trim())
+    .filter(s => s).sort((a, b) => b.length - a.length)
+    .forEach(s => { text = text.split(s).join('•'.repeat([...s].length)); });
+  return text;
 }
 function __mobiumCandidates() {
   const sel = 'a,button,input,select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=tab],[role=slider],[onclick],[contenteditable=true]';
@@ -198,7 +208,7 @@ const mapScript = `(() => {
     const secret = __mobiumSecret(e);
     const tied = e.labels && e.labels.length ? e.labels[0].innerText : '';
     const named = labeled ? tied : '';
-    const label = (named || (secret ? '' : e.innerText || (t === 'range' ? '' : e.value)) || e.getAttribute('aria-label') ||
+    const label = (named || (secret ? '' : __mobiumText(e) || (t === 'range' ? '' : e.value)) || e.getAttribute('aria-label') ||
                    e.getAttribute('placeholder') || e.getAttribute('title') ||
                    e.getAttribute('alt') || (secret ? tied : '') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
     const role = (e.getAttribute('role') || '').toLowerCase();
@@ -372,12 +382,7 @@ func ClosedFrames(ctx context.Context, p evaluator) (int, error) {
 // secret replaced by bullets, its length kept. An input's is never in it.
 const pageTextScript = `(() => {
   ` + candidatesJS + `
-  let text = document.body ? document.body.innerText : '';
-  document.querySelectorAll('[contenteditable]').forEach(e => {
-    const held = __mobiumSecret(e) ? (e.innerText || '').trim() : '';
-    if (held) text = text.split(held).join('•'.repeat([...held].length));
-  });
-  return text;
+  return document.body ? __mobiumText(document.body) : '';
 })()`
 
 func pageText(ctx context.Context, e evaluator) (string, error) {
@@ -608,8 +613,8 @@ const sourceScript = `(() => {
     throw new Error('the copy of the page is not the page, so its passwords cannot be left out');
   let redacted = 0;
   own.forEach((e, i) => {
-    const input = e.tagName === 'INPUT';
-    if (!input && e.tagName !== 'TEXTAREA' && !e.hasAttribute('contenteditable') || !__mobiumSecret(e)) return;
+    const input = /^input$/i.test(e.tagName);
+    if (!input && !/^textarea$/i.test(e.tagName) && !e.hasAttribute('contenteditable') || !__mobiumSecret(e)) return;
     const held = input ? e.getAttribute('value') : copies[i].textContent;
     if (!held) return;
     const dots = '•'.repeat([...held].length);

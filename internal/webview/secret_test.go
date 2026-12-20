@@ -32,6 +32,7 @@ const els = [
   el('INPUT', {type: 'password', 'aria-label': 'Later'}, {value: 'hunter2'}),
   el('INPUT', {type: 'text', autocomplete: 'New-Password', 'aria-label': 'New'}, {value: 'hunter2'}),
   el('INPUT', {type: 'text', 'aria-label': 'City'}, {value: 'Oslo', style: {webkitTextSecurity: 'none'}}),
+  el('DIV', {onclick: ''}, {innerText: 'Code hunter2', querySelectorAll: () => [els[4]]}),
 ];
 global.document = {querySelectorAll: (s) => s === 'iframe,frame' ? [] : els};
 const map = () => %s;
@@ -52,7 +53,7 @@ console.log(JSON.stringify(again));`, mapScript)
 	for _, e := range got {
 		labels = append(labels, e.Label)
 	}
-	if l := strings.Join(labels, "|"); strings.Contains(string(out), "hunter2") || l != "PIN|dots|Shown|Dotted|Typed||Tied|Later|New|Oslo" {
+	if l := strings.Join(labels, "|"); strings.Contains(string(out), "hunter2") || l != "PIN|dots|Shown|Dotted|Typed||Tied|Later|New|Oslo|Code •••••••" {
 		t.Errorf("labels %s in %s", l, out)
 	}
 }
@@ -72,19 +73,19 @@ const el = (tag, attrs, text, style) => ({tagName: tag, localName: tag.toLowerCa
   hasAttribute(n) { return n in this.attrs; }, setAttribute(n, v) { this.attrs[n] = v; }});
 const dots = {webkitTextSecurity: 'disc'};
 const els = [el('P', {}, 'Order'), el('INPUT', {type: 'password', value: 'hunter2'}, ''), el('INPUT', {type: 'text', value: 'Oslo'}, ''),
-  el('TEXTAREA', {}, 'hunter3', dots), el('DIV', {contenteditable: 'true'}, 'hunter4', dots), el('DIV', {contenteditable: 'true'}, 'Note')];
+  el('TEXTAREA', {}, 'hunter3', dots), el('DIV', {contenteditable: 'true'}, 'hunter4', dots), el('DIV', {contenteditable: 'true'}, 'hunter45', dots),
+  el('DIV', {contenteditable: 'true'}, 'Note'), el('input', {type: 'password', value: 'hunter2'}, '')];
 let extra = [];
 const copy = () => { const all = [...extra, ...els.map(e => el(e.tagName, e.attrs, e.textContent))];
   return {querySelectorAll: () => all, get outerHTML() { return all.map(e => e.localName + '=' + (e.attrs.value || e.textContent)).join(' '); }}; };
 global.document = {contentType: 'text/html', implementation: {createHTMLDocument: () => ({importNode: copy})},
-  documentElement: {querySelectorAll: () => els}, body: {innerText: 'Order hunter4 Note'},
-  querySelectorAll: () => els.filter(e => 'contenteditable' in e.attrs)};
+  documentElement: {querySelectorAll: () => els}, body: {innerText: 'Order hunter4 hunter45 Note', querySelectorAll: () => els.filter(e => 'contenteditable' in e.attrs)}};
 console.log(%s);
 console.log(JSON.parse(%s).html);
 extra = [el('SPAN', {}, '')];
 try { console.log(%s); } catch (e) { console.log('refused'); }`, pageTextScript, sourceScript, sourceScript)
 	out, err := exec.Command(node, "-e", js).CombinedOutput()
-	if want := "Order ••••••• Note\np=Order input=••••••• input=Oslo textarea=••••••• div=••••••• div=Note\nrefused\n"; err != nil || string(out) != want {
+	if want := "Order ••••••• •••••••• Note\np=Order input=••••••• input=Oslo textarea=••••••• div=••••••• div=•••••••• div=Note input=•••••••\nrefused\n"; err != nil || string(out) != want {
 		t.Errorf("%v\n%s\nwant\n%s", err, out, want)
 	}
 }
@@ -115,7 +116,7 @@ func TestEveryScriptThatGivesTextAsksFirst(t *testing.T) {
 		"focus": focusScript, "map": mapScript, "fill": fillScript, "text": pageTextScript, "source": sourceScript,
 		"cover": actionableScript, "cover of a frame": frameHitScript,
 	} {
-		if own := strings.ReplaceAll(script, candidatesJS, ""); !strings.Contains(own, "__mobiumSecret(") {
+		if own := strings.ReplaceAll(script, candidatesJS, ""); !strings.Contains(own, "__mobiumSecret(") && !strings.Contains(own, "__mobiumText(") {
 			t.Errorf("%s does not ask", name)
 		}
 	}

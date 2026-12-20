@@ -681,7 +681,11 @@ func runOnce(j job, t Test, opts Options, call Caller, attempt int) ([]*Failure,
 			if running {
 				return nil
 			}
-			b, _ := json.Marshal(s.longForm())
+			shown := *s
+			if s.Expect == nil {
+				shown.Arguments = agent.Untyped(s.Name, s.argumentsOrEmpty())
+			}
+			b, _ := json.Marshal(shown.longForm())
 			p := DebugPoint{Project: j.project.Name, Title: j.file.Title(t), Step: step, Call: string(b),
 				Map: func() string { return settledMap(call, dev) }}
 			switch opts.Debug(p) {

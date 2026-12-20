@@ -172,7 +172,16 @@ func (h *Handlers) alertOn(ctx context.Context, s *session, args map[string]inte
 			return nil, fmt.Errorf("typing into the dialog failed, which on iOS means it "+
 				"has no text field — a plain alert has nothing to type into: %w", err)
 		}
-		view.Typed = typed
+		// What went into a secure prompt is not echoed, nor when the dialog
+		// could not be read to tell.
+		if treeErr != nil || holdsPassword(tree) {
+			if reading {
+				return Result(fmt.Sprintf("typed %d characters into the dialog %q, which has a password field — not echoed",
+					len([]rune(typed)), text), view), nil
+			}
+		} else {
+			view.Typed = typed
+		}
 		if reading {
 			return Result(fmt.Sprintf("typed %q into the dialog %q", typed, text), view), nil
 		}
@@ -461,6 +470,16 @@ func markedBy(bs []uitree.Entry, accept bool) string {
 		}
 	}
 	return ""
+}
+
+// holdsPassword says whether a password field is on the screen.
+func holdsPassword(t *uitree.Tree) bool {
+	found := false
+	t.Walk(func(n *uitree.Node) bool {
+		found = found || n.Password
+		return !found
+	})
+	return found
 }
 
 // AlertView is the result of app_alert.

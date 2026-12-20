@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"os"
@@ -408,5 +409,24 @@ func TestAlertDoesNotReadAFailedSnapshotAsCalm(t *testing.T) {
 	d.err = nil
 	if _, err := alertOn(t, d, map[string]interface{}{}); err != nil {
 		t.Fatalf("a readable calm screen failed: %v", err)
+	}
+}
+
+// What goes into a secure prompt is not echoed, whether or not the call
+// answers it too, nor is what goes into one that could not be read.
+func TestAlertDoesNotEchoAPassword(t *testing.T) {
+	for _, secure := range []bool{true, false} {
+		for _, args := range []map[string]interface{}{{"text": "hunter2"}, {"text": "hunter2", "action": "accept"}} {
+			d := &alertDriver{text: "Sign in"}
+			d.screens = []*uitree.Tree{{Root: &uitree.Node{Class: "XCUIElementTypeAlert", Displayed: true, Children: []*uitree.Node{
+				{Class: "XCUIElementTypeSecureTextField", Password: secure, Displayed: true}}}}}
+			res, err := alertOn(t, d, args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if said, _ := json.Marshal(res); d.typed != "hunter2" || strings.Contains(string(said), "hunter2") == secure {
+				t.Errorf("secure %t, %v: typed %q, said %s", secure, args, d.typed, said)
+			}
+		}
 	}
 }

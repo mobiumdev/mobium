@@ -103,10 +103,12 @@ func TestNoTypingToolIsTracedWithItsText(t *testing.T) {
 		map[string]interface{}{"name": "app_tap", "arguments": map[string]interface{}{"target": "css=#go"}},
 		map[string]interface{}{"name": "app_fill", "args": typed},
 		map[string]interface{}{"name": "app_fill", "arguments": "Sup3rSecret!"},
+		map[string]interface{}{"name": "fill", "arguments": typed},
+		map[string]interface{}{"name": "app_fill", "arguments": map[string]interface{}{"value": "Sup3rSecret!", "text": 7777777}},
 	}}
 	st.rec.After(traceBefore(st, "app_batch", batch, nil), nil, "")
 	out := traceOf(t, st)
-	if strings.Contains(out, "Sup3rSecret") || strings.Count(out, "(12 characters, not recorded)") != 5 || !strings.Contains(out, "css=#go") {
+	if strings.Contains(out, "Sup3rSecret") || strings.Contains(out, "7777777") || strings.Count(out, "(12 characters, not recorded)") != 5 || !strings.Contains(out, "css=#go") {
 		t.Errorf("want four calls and a batch, and no text:\n%s", out)
 	}
 	if typed["text"] != "Sup3rSecret!" {

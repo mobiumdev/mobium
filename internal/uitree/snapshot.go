@@ -292,7 +292,7 @@ func coveredSiblingText(n *Node) string {
 		if sib == n || Actionable(sib) || sib.Bounds.Empty() || !enclosesRect(n.Bounds, sib.Bounds) {
 			continue
 		}
-		if s := clean(sib.Text); s != "" {
+		if s := clean(sib.words()); s != "" {
 			parts = append(parts, s)
 		} else if s := descendantText(sib, 2); s != "" {
 			parts = append(parts, s)
@@ -416,7 +416,7 @@ func descendantText(n *Node, maxDepth int) string {
 			if Actionable(c) || c.shaped || c.Class == "XCUIElementTypeImage" {
 				continue
 			}
-			s := clean(c.Text)
+			s := clean(c.words())
 			if s == "" {
 				s = clean(c.Label)
 			}
