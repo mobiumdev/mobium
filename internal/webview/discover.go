@@ -103,10 +103,21 @@ func Sockets(ctx context.Context, adb *device.ADB) ([]Socket, error) {
 	sort.Slice(sockets, func(i, j int) bool { return sockets[i].Name < sockets[j].Name })
 	frozen := frozenPIDs(ctx, adb, sockets)
 	for i := range sockets {
-		sockets[i].Frozen = frozen[sockets[i].PID]
+		owner := sockets[i].PID
+		if owner == "" {
+			owner = browserOwner
+		}
+		sockets[i].Frozen = frozen[owner]
 	}
 	return sockets, nil
 }
+
+// browsers are the apps that publish chrome_devtools_remote, whose name does
+// not say which process holds it.
+const browsers = "com.android.chrome com.chrome.beta com.chrome.dev com.chrome.canary org.chromium.chrome"
+
+// browserOwner is their key in frozenPIDs' answer.
+const browserOwner = "browser"
 
 // frozenPIDs reads, in one shell call, which of the sockets' processes the
 // cached-apps freezer holds. On the Android 15 emulator a WebView in the
@@ -115,27 +126,41 @@ func Sockets(ctx context.Context, adb *device.ADB) ([]Socket, error) {
 // answering at all, so the nightly's emulator had to be killed (CHALLENGES
 // 379). A frozen process is not one an agent can be looking at, so its
 // socket is left alone. Where the cgroup file cannot be read nothing is
-// frozen, which is how it was before.
+// frozen, which is how it was before. A browser's socket counts as frozen
+// when every browser running is (CHALLENGES 515).
 func frozenPIDs(ctx context.Context, adb *device.ADB, sockets []Socket) map[string]bool {
 	var pids []string
+	browser := false
 	for _, s := range sockets {
 		if s.PID != "" {
 			pids = append(pids, s.PID)
+		} else {
+			browser = true
 		}
 	}
 	frozen := map[string]bool{}
-	if len(pids) == 0 {
+	if len(sockets) == 0 {
 		return frozen
 	}
-	out, err := adb.Shell(ctx, "for p in "+strings.Join(pids, " ")+
-		`; do echo "$p $(cat /sys/fs/cgroup/uid_*/pid_$p/cgroup.freeze 2>/dev/null)"; done`)
+	const state = `$(cat /sys/fs/cgroup/uid_*/pid_$p/cgroup.freeze 2>/dev/null)`
+	var script []string
+	if len(pids) > 0 {
+		script = append(script, "for p in "+strings.Join(pids, " ")+`; do echo "$p `+state+`"; done`)
+	}
+	if browser {
+		script = append(script, "for p in $(pidof "+browsers+"); do echo \"browser "+state+"\"; done")
+	}
+	out, err := adb.Shell(ctx, strings.Join(script, "; "))
 	if err != nil {
 		return frozen
 	}
 	for _, line := range strings.Split(string(out), "\n") {
-		if f := strings.Fields(line); len(f) == 2 && f[1] == "1" {
-			frozen[f[0]] = true
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
 		}
+		was, seen := frozen[f[0]]
+		frozen[f[0]] = len(f) == 2 && f[1] == "1" && (was || !seen)
 	}
 	return frozen
 }

@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-514 defects, 386 were found only by running against a real device. Forty-seven
+515 defects, 387 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other eighty-one — 4, 5, 6, 14, 23,
@@ -10955,6 +10955,20 @@ The read-back caught it each time, as a failure: "typed "ab" and it holds
 
 The request now says `replace`, for `keyboard`, `fill` and `type` alike: none
 wrong in 140. A double was not seen from `fill` or `type`.
+
+### 515. Chrome, frozen behind an app, stopped adb on the Android 15 emulator
+
+**Found by:** the release checklist, 2026-12-19: the emulator stopped
+answering adb in `frames.sh`, on two AVDs the same evening. It is 379 again,
+by the way that entry left open: Chrome's socket does not name its process, so
+it was asked whatever its state. Reproduced with MobiumApp in front and Chrome
+frozen (`am freeze --sticky`): `contexts` took 20 s five times, and adb was
+gone in the sixth.
+
+The browsers running are now looked up by name, and the socket is left alone
+when all of them are frozen. The same six listings took 0.1 s each, adb
+answering after every one. A browser Mobium does not know by name is still
+asked.
 
 ## Findings that were not defects
 

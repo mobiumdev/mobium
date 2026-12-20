@@ -80,3 +80,37 @@ esac
 		t.Fatalf("sockets = %+v, want one, not frozen", sockets)
 	}
 }
+
+// Chrome's socket does not name its process, so the browsers running are asked.
+func TestContextsLeaveAFrozenBrowserAlone(t *testing.T) {
+	for states, want := range map[string]bool{
+		"browser 1":            true,
+		"browser 0":            false,
+		"browser 1\nbrowser 0": false,
+		"browser 0\nbrowser 1": false,
+		"browser":              false,
+		"":                     false,
+	} {
+		dir := t.TempDir()
+		logPath := filepath.Join(dir, "calls.log")
+		bin := fakecmd.Script(t, dir, "adb", "echo \"$@\" >> "+fakecmd.Path(logPath)+`
+case "$*" in
+  *"cat /proc/net/unix"*) echo "0000: 00000002 00000000 00010000 0001 01 1 @chrome_devtools_remote" ;;
+  *"pidof com.android.chrome"*) echo "`+strings.ReplaceAll(states, "\n", `"; echo "`)+`" ;;
+  *forward*tcp:0*) echo 1 ;;
+esac
+`)
+		t.Setenv("MOBIUM_ADB_PATH", bin)
+		adb, err := device.New("emulator-5554")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Contexts(context.Background(), adb); err != nil {
+			t.Fatal(err)
+		}
+		data, _ := os.ReadFile(logPath)
+		if left := !strings.Contains(string(data), "localabstract:chrome_devtools_remote"); left != want {
+			t.Errorf("%q: left alone = %v, want %v:\n%s", states, left, want, data)
+		}
+	}
+}
