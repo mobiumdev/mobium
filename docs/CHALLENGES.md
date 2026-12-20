@@ -10914,7 +10914,9 @@ the same characters.
 ### 513. Native passwords reached output by six side ways
 
 **Found by:** a review that followed typed and held text to every output,
-2026-12-19. Each was shown by a test first; none was seen on a device.
+2026-12-19. Each was shown by a test first. Two were then seen on the Android 15
+emulator, in Aegis: the wait's error gave the master password, and so did the
+trace that recorded it. The same steps after the fix gave it nowhere.
 
 43 kept a password field's text out of its own label, and other paths read it
 for other ends:
