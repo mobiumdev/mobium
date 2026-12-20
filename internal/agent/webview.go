@@ -20,10 +20,102 @@ import (
 // ref resolves by re-running the page map and matching on the same identity.
 // Both re-resolve before acting, for the same reason: the screen moves.
 type webRef struct {
-	Selector string // CSS selector, when the element has a durable one
-	Label    string
-	Role     string
-	Index    int // position in the page map, the fallback identity
+	webview.Element // as it was mapped
+	// Alone says no other element looked the same when the page was mapped,
+	// so its looks name it on a page that has since drawn it again.
+	Alone bool
+	// Nameless says it is a field another has the same name as, or none, so
+	// that only the text in it tells the two apart.
+	Nameless bool
+}
+
+// looksLike compares what a page that draws an element again keeps.
+func (r webRef) looksLike(e webview.Element) bool {
+	if sel := r.Selector(); sel != "" {
+		return e.Selector() == sel
+	}
+	return e.Selector() == "" && e.Name == r.Name && e.NeutralRole() == r.NeutralRole() && e.Frame == r.Frame
+}
+
+// still says the element with the ref's key is what the ref named: a list may
+// give a row's element to another row, with another name. The frame is not
+// compared, since one with no id is named by its place, which moves. An id
+// it did not have may be given it later, as a menu's is when it opens.
+func (r webRef) still(e webview.Element) bool {
+	if r.TestID != "" && e.TestID != r.TestID || r.ID != "" && e.ID != r.ID ||
+		e.NeutralRole() != r.NeutralRole() || r.Nameless && e.Label != r.Label {
+		return false
+	}
+	return e.Name == r.Name || r.Selector() != "" && r.Alone
+}
+
+// find is the ref's element among a page's, or -1; drawnAgain says it was
+// found by its looks. They find it only where they named one element when it
+// was mapped and name one now, which no ref of that map has (CHALLENGES 511).
+func (r webRef) find(els []webview.Element, refs map[string]webRef) (match int, drawnAgain bool) {
+	if r.Key != "" {
+		for i, e := range els {
+			if e.Key == r.Key && r.still(e) {
+				return i, false
+			}
+		}
+	}
+	match = -1
+	for i, e := range els {
+		if !r.looksLike(e) {
+			continue
+		}
+		if match >= 0 {
+			return -1, false
+		}
+		match = i
+	}
+	if match < 0 || !r.Alone {
+		return -1, false
+	}
+	if key := els[match].Key; key != "" {
+		for _, other := range refs {
+			if other.Key == key {
+				return -1, false
+			}
+		}
+	}
+	return match, true
+}
+
+// webRefs is a ref for each of a page's elements, in order.
+func webRefs(els []webview.Element) []webRef {
+	refs := make([]webRef, len(els))
+	for i, e := range els {
+		refs[i] = webRef{Element: e, Alone: true}
+		for j, other := range els {
+			if i != j && refs[i].looksLike(other) {
+				refs[i].Alone = false
+				refs[i].Nameless = refs[i].Nameless || e.NeutralRole() == "input" && other.Name == e.Name
+			}
+		}
+	}
+	return refs
+}
+
+// filled has a nameless field's ref know the field by what Mobium has just put
+// in it. The page is read again, since it may have rewritten the text.
+func (h *Handlers) filled(ctx context.Context, s *session, target string) {
+	table := h.refs[s.dev.Serial]
+	if table == nil || !table.web[target].Nameless {
+		return
+	}
+	els, err := s.web.Map(ctx)
+	if err != nil {
+		return // the fill is done; the ref is refused when next used
+	}
+	ref := table.web[target]
+	for _, e := range els {
+		if e.Key == ref.Key {
+			ref.Label = e.Label
+			table.web[target] = ref
+		}
+	}
 }
 
 // webviewClass is how a WebView appears in the native hierarchy. Its rectangle
@@ -452,10 +544,11 @@ func (h *Handlers) listWeb(ctx context.Context, s *session, els []webview.Elemen
 	table := &refTable{entries: map[string]uitree.Locator{}, web: map[string]webRef{}}
 	view := MapView{Elements: []ElementView{}, Context: s.webCtx, Device: s.dev.Serial}
 	var lines []string
+	refs := webRefs(els)
 	for i, e := range els {
 		ref := fmt.Sprintf("@e%d", i+1)
 		role := e.NeutralRole()
-		table.web[ref] = webRef{Selector: e.Selector(), Label: e.Label, Role: role, Index: i}
+		table.web[ref] = refs[i]
 		if keep != nil && !keep[i] {
 			continue
 		}
@@ -488,7 +581,7 @@ func (h *Handlers) listWeb(ctx context.Context, s *session, els []webview.Elemen
 		if frameErr == nil {
 			item.Bounds = boundsView(frame.ToDevice(e.X, e.Y, e.W, e.H))
 		}
-		if sel := e.Selector(); sel != "" {
+		if sel := e.Selector(); sel != "" && refs[i].Alone {
 			item.Locator = &LocatorView{Kind: "css", Value: sel, Exact: true}
 		} else {
 			item.Locator = deriveWebLocator(els, i)
@@ -523,8 +616,8 @@ func (h *Handlers) listWeb(ctx context.Context, s *session, els []webview.Elemen
 	return Result(strings.Join(lines, "\n"), view), nil
 }
 
-// deriveWebLocator is, for a page element with no id and no test id, the
-// locator its whole text gives it, narrowed by role where the text alone
+// deriveWebLocator is, for a page element with no id or test id of its own,
+// the locator its whole text gives it, narrowed by role where the text alone
 // names several, checked against the page as a locator would be resolved,
 // or nil when neither names it alone. Without it map gave such an element
 // only a ref, and a recording wrote the ref into a test that ran on another
@@ -568,8 +661,7 @@ func firstSentence(s string) string {
 // resolveWeb re-maps the page and finds the element a ref names, returning its
 // rectangle in device pixels.
 //
-// Matching prefers a CSS selector, then the label and role, then the position
-// in the map. Anything cached from the previous map would be a coordinate that
+// webRef.find is the matching. Anything cached from the previous map would be a coordinate that
 // the page may have scrolled out from under.
 func (h *Handlers) resolveWeb(ctx context.Context, s *session, target string) (uitree.Rect, error) {
 	rect, _, _, err := h.findWeb(ctx, s, target)
@@ -605,26 +697,33 @@ func (h *Handlers) findWeb(ctx context.Context, s *session, target string) (uitr
 		return uitree.Rect{}, webview.Element{}, nil, err
 	}
 
-	match := -1
-	for i, e := range els {
-		if ref.Selector != "" && e.Selector() == ref.Selector {
-			match = i
-			break
+	match, drawnAgain := ref.find(els, table.web)
+	if drawnAgain {
+		// Hidden is not drawn again: a form's first step, put away, still has
+		// its Next, and the one shown is the second's.
+		held, err := webview.Held(ctx, s.web, ref.Element)
+		if err != nil {
+			return uitree.Rect{}, webview.Element{}, nil, err
 		}
-		if ref.Selector == "" && e.Label == ref.Label && e.NeutralRole() == ref.Role {
-			match = i
-			break
+		if held {
+			match = -1
 		}
 	}
 	if match < 0 {
-		// Fall back to position only when the page still has an element
-		// there, and say so rather than silently tapping the wrong one.
-		if ref.Index < len(els) {
-			return uitree.Rect{}, webview.Element{}, nil, mobiumerr.New(mobiumerr.NoSuchElement,
-				"%s (%q) is no longer on the page — the content changed, run app_map again",
-				target, ref.Label)
+		// The name, not the label: a field's label is the text in it.
+		what := target
+		if ref.Name != "" {
+			what = fmt.Sprintf("%s (%q)", target, ref.Name)
 		}
-		return uitree.Rect{}, webview.Element{}, nil, mobiumerr.New(mobiumerr.NoSuchElement, "%s (%q) is no longer on the page", target, ref.Label)
+		for _, e := range els {
+			if ref.looksLike(e) {
+				return uitree.Rect{}, webview.Element{}, nil, mobiumerr.New(mobiumerr.NoSuchElement,
+					"%s is no longer on the page as it was mapped, and what looks like it there may be "+
+						"another — run app_map again", what)
+			}
+		}
+		return uitree.Rect{}, webview.Element{}, nil, mobiumerr.New(mobiumerr.NoSuchElement,
+			"%s is no longer on the page — the content changed, run app_map again", what)
 	}
 
 	e := els[match]
@@ -1020,6 +1119,7 @@ func (h *Handlers) webFill(ctx context.Context, s *session, target string,
 			return nil, mobiumerr.New(mobiumerr.NotConfirmed, "set %s and read it back different — the page "+
 				"rewrote or refused the value", target)
 		case f.Status == "ok":
+			h.filled(ctx, s, target)
 			if f.Password {
 				return Result(fmt.Sprintf("typed %d characters into %s in %s, a password field — not echoed",
 					len([]rune(text)), target, s.webCtx), ActionView{Action: "type", Target: target, Context: s.webCtx}), nil
