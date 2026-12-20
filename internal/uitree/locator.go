@@ -518,7 +518,7 @@ func (l Locator) Matches(n *Node) bool {
 	}
 	switch l.Kind {
 	case KindText:
-		return l.field(n.Text)
+		return l.field(n.Matchable())
 	case KindLabel:
 		return l.field(n.Label) || (namedByHint(n) && l.field(n.Hint))
 	case KindTestID:
@@ -954,7 +954,7 @@ func (l Locator) labelOnly(n *Node) bool {
 // map names the button by them; text="Checkout",role=button found nothing
 // (CHALLENGES 435).
 func (l Locator) controlNamedBy(n *Node) *Node {
-	if l.Kind != KindText || l.Role == "" || !l.field(n.Text) || HasRole(n, l.Role) {
+	if l.Kind != KindText || l.Role == "" || !l.field(n.Matchable()) || HasRole(n, l.Role) {
 		return nil
 	}
 	for p, depth := n.Parent, 0; p != nil && depth < 3; p, depth = p.Parent, depth+1 {
@@ -1135,6 +1135,16 @@ func anchored(n *Node, t *Tree) (Locator, bool) {
 // field holds, which some apps report as typed (CHALLENGES 43, 513).
 func (n *Node) words() string {
 	if n.Password {
+		return ""
+	}
+	return n.Text
+}
+
+// Matchable is a node's text where a caller's may be compared with it. What a
+// password field holds is left out: a match would confirm a guess at it, a
+// piece at a time (CHALLENGES 516). Its placeholder is not.
+func (n *Node) Matchable() string {
+	if n.Password && !n.ShowingHint && (n.Hint == "" || n.Text != n.Hint) {
 		return ""
 	}
 	return n.Text
