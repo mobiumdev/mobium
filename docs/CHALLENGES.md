@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-516 defects, 388 were found only by running against a real device. Forty-seven
+517 defects, 389 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other eighty-one — 4, 5, 6, 14, 23,
@@ -10982,6 +10982,24 @@ a part of it matched, so it could be found a letter at a time. `tap`, `wait`,
 
 `text=` now never matches what a password field holds. It still matches the
 placeholder of an empty one, where the platform says it is showing one.
+
+### 517. A message over 8 KB often never reached a real iPhone's web page
+
+**Found by:** `web-type.sh`, `web-actionability.sh` and `frames.sh` on an iPhone
+15 Plus, iOS 27.2.1, 2026-12-19, checking 512: "Runtime.evaluate did not answer
+within 30s", and so did every call after it. The simulator passed all three.
+
+512 took the script that maps a page from 6 KB to 8 KB. It hung 10 times in 14
+where the old one never did, and still hung when sent and not run. What it said
+did not matter, only its length: random letters got through 9 times in 9 at
+7000 bytes, 2 in 9 at 8000 and never at 20000. The build before 512 did the
+same with a long `eval`, so the fault is as old as web pages on a phone. Spaces
+for padding hid it for three rounds.
+
+Written at most 4096 bytes at a time, every message up to 40000 bytes got
+through, and 60000 hung 7 times in 7 while 80000 never did. With 2 ms between
+the writes none hung, 60000 and 200000 included. Why the phone needs it is not
+known.
 
 ## Findings that were not defects
 
