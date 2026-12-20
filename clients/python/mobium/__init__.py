@@ -35,4 +35,4 @@ __all__ = [
     "NoSuchContextError", "NoSuchAlertError", "UnsupportedError", "NotConfirmedError", "NotPermittedError",
     "TimedOutError", "InvalidArgumentError", "DeviceServerError", "InternalError",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -331,7 +331,7 @@ export async function connect({ device, driver, binary, callTimeoutMs, session }
     await conn.request('initialize', {
       protocolVersion: '2024-11-05',
       capabilities: {},
-      clientInfo: { name: 'mobium-js', version: '0.1.0' },
+      clientInfo: { name: 'mobium-js', version: '0.2.0' },
     })
   } catch (e) {
     // A handshake that fails leaves a process nobody will ever close -- and a

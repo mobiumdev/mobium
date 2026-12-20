@@ -153,7 +153,7 @@ final class ReleaseTests {
     static void needsAReleaseVersion() throws Exception {
         Path cache = Files.createTempDirectory("mobium-cache");
         try (Server s = serve("darwin", "arm64", new byte[] { 1 }, null)) {
-            for (String v : new String[] { null, "unpackaged", "0.1.0-SNAPSHOT", "0.0.0.dev3" }) {
+            for (String v : new String[] { null, "unpackaged", "0.2.0-SNAPSHOT", "0.0.0.dev3" }) {
                 String msg = refusal(() -> Release.binary(v, "darwin", "arm64", cache));
                 yes("release: version " + v + " is refused naming MOBIUM_BIN_PATH", msg.contains("MOBIUM_BIN_PATH"));
             }
@@ -170,10 +170,10 @@ final class ReleaseTests {
         }
     }
 
-    /** A published release, downloaded and run: MOBIUM_NETWORK_TESTS=1, MOBIUM_RELEASE (default 0.2.0-rc1). */
+    /** A published release, downloaded and run: MOBIUM_NETWORK_TESTS=1, MOBIUM_RELEASE (default 0.2.0). */
     static void fromGitHub() throws Exception {
         if (!"1".equals(System.getenv("MOBIUM_NETWORK_TESTS"))) return;
-        String version = System.getenv().getOrDefault("MOBIUM_RELEASE", "0.2.0-rc1");
+        String version = System.getenv().getOrDefault("MOBIUM_RELEASE", "0.2.0");
         Release.base = "https://github.com/mobiumdev/mobium/releases/download";
         Path bin = Release.binary(version, Release.os(), Release.arch(), Files.createTempDirectory("mobium-cache"));
         Process p = new ProcessBuilder(bin.toString(), "--version").redirectErrorStream(true).start();

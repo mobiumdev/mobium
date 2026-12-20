@@ -93,7 +93,7 @@ CROSS := windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin
 # dist builds the release archives: every CROSS target, static and with no
 # build paths in it, as mobium_<version>_<os>_<arch> — a .tar.gz, or a .zip
 # for Windows — holding the binary, the license and its notices, and the
-# README, with SHA256SUMS over them all. `make dist VERSION=0.1.0` for a
+# README, with SHA256SUMS over them all. `make dist VERSION=0.2.0` for a
 # release; the release workflow runs it on a tag.
 DIST := dist
 

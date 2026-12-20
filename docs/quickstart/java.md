@@ -91,7 +91,7 @@ Settings is on every Android and iOS device with nothing to install. The row and
 ### Android
 
 ```sh
-MOBIUM_PLATFORM=android java -cp ~/.m2/repository/dev/mobium/mobium/0.1.0-SNAPSHOT/mobium-0.1.0-SNAPSHOT.jar Quickstart.java
+MOBIUM_PLATFORM=android java -cp ~/.m2/repository/dev/mobium/mobium/0.2.0-SNAPSHOT/mobium-0.2.0-SNAPSHOT.jar Quickstart.java
 ```
 
 What it printed on an Android 17 emulator:
@@ -116,7 +116,7 @@ session ended
 ### iOS
 
 ```sh
-MOBIUM_PLATFORM=ios java -cp ~/.m2/repository/dev/mobium/mobium/0.1.0-SNAPSHOT/mobium-0.1.0-SNAPSHOT.jar Quickstart.java
+MOBIUM_PLATFORM=ios java -cp ~/.m2/repository/dev/mobium/mobium/0.2.0-SNAPSHOT/mobium-0.2.0-SNAPSHOT.jar Quickstart.java
 ```
 
 What it printed on an iOS 27.0 simulator:
@@ -149,7 +149,7 @@ The first start on a device is slow: it installs the UiAutomator2 server on Andr
   <dependency>
     <groupId>dev.mobium</groupId>
     <artifactId>mobium</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
   </dependency>
   ```
 
@@ -165,7 +165,7 @@ The first start on a device is slow: it installs the UiAutomator2 server on Andr
       mavenCentral()
   }
 
-  dependencies { implementation("dev.mobium:mobium:0.1.0-SNAPSHOT") }
+  dependencies { implementation("dev.mobium:mobium:0.2.0-SNAPSHOT") }
 
   application { mainClass = "Quickstart" }
   ```

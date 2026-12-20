@@ -56,7 +56,7 @@ Then depend on the version it installed. Maven:
 <dependency>
   <groupId>dev.mobium</groupId>
   <artifactId>mobium</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.2.0-SNAPSHOT</version>
   <scope>test</scope>
 </dependency>
 ```
@@ -64,7 +64,7 @@ Then depend on the version it installed. Maven:
 Gradle, with `mavenLocal()` among its repositories:
 
 ```kotlin
-testImplementation("dev.mobium:mobium:0.1.0-SNAPSHOT")
+testImplementation("dev.mobium:mobium:0.2.0-SNAPSHOT")
 ```
 
 The jar declares `Automatic-Module-Name: dev.mobium` for the module path, and

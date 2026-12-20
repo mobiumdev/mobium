@@ -135,7 +135,7 @@ CLIENTS = [
                    "mkdir quickstart && cd quickstart",
         "run": {
             "dir": "",
-            "cmd": "MOBIUM_PLATFORM={p} java -cp ~/.m2/repository/dev/mobium/mobium/0.1.0-SNAPSHOT/mobium-0.1.0-SNAPSHOT.jar Quickstart.java",
+            "cmd": "MOBIUM_PLATFORM={p} java -cp ~/.m2/repository/dev/mobium/mobium/0.2.0-SNAPSHOT/mobium-0.2.0-SNAPSHOT.jar Quickstart.java",
         },
         "start": "`Mobium.builder().platform(...).app(...).start()`",
         "quit": "`device.quit()`, or leaving try-with-resources",
@@ -143,7 +143,7 @@ CLIENTS = [
             "`./mvnw install` puts the jar in your local Maven repository. In a Maven "
             "project, depend on it with:\n\n"
             "  ```xml\n  <dependency>\n    <groupId>dev.mobium</groupId>\n"
-            "    <artifactId>mobium</artifactId>\n    <version>0.1.0-SNAPSHOT</version>\n"
+            "    <artifactId>mobium</artifactId>\n    <version>0.2.0-SNAPSHOT</version>\n"
             "  </dependency>\n  ```\n\n"
             "  That is the scope this example runs with, from `src/main/java`; in a test "
             "suite, add `<scope>test</scope>` (Gradle: `testImplementation`).\n\n"
@@ -152,7 +152,7 @@ CLIENTS = [
             "  ```kotlin\n  plugins { application }\n\n"
             "  repositories {\n      mavenLocal()     // until dev.mobium:mobium is on Maven Central\n"
             "      mavenCentral()\n  }\n\n"
-            "  dependencies { implementation(\"dev.mobium:mobium:0.1.0-SNAPSHOT\") }\n\n"
+            "  dependencies { implementation(\"dev.mobium:mobium:0.2.0-SNAPSHOT\") }\n\n"
             "  application { mainClass = \"Quickstart\" }\n  ```\n\n"
             "  with `Quickstart.java` in `src/main/java/`, then `gradle run`.",
             "try-with-resources around `start()` quits when it ends. Around "

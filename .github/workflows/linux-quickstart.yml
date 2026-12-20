@@ -147,7 +147,7 @@ jobs:
           cp ~/mobium/docs/quickstart/examples/java/Quickstart.java .
           (cd ~/mobium/clients/java && ./mvnw -q install -DskipTests)
           set -o pipefail
-          MOBIUM_PLATFORM=android java -cp ~/.m2/repository/dev/mobium/mobium/0.1.0-SNAPSHOT/mobium-0.1.0-SNAPSHOT.jar Quickstart.java 2>&1 | tee "$OUT/java-android.txt"
+          MOBIUM_PLATFORM=android java -cp ~/.m2/repository/dev/mobium/mobium/0.2.0-SNAPSHOT/mobium-0.2.0-SNAPSHOT.jar Quickstart.java 2>&1 | tee "$OUT/java-android.txt"
 
       - name: .NET
         continue-on-error: true
@@ -155,7 +155,7 @@ jobs:
           mkdir -p ~/qs && cd ~/qs
           dotnet pack ~/mobium/clients/dotnet/Mobium -o ~/mobium-packages
           dotnet new console -o quickstart && cd quickstart
-          dotnet add package Mobium --version 0.1.0 --source ~/mobium-packages
+          dotnet add package Mobium --version 0.2.0 --source ~/mobium-packages
           cp ~/mobium/docs/quickstart/examples/dotnet/Program.cs .
           set -o pipefail
           MOBIUM_PLATFORM=android dotnet run 2>&1 | tee "$OUT/dotnet-android.txt"

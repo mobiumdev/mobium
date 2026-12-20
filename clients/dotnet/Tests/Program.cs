@@ -409,7 +409,7 @@ namespace Mobium.Tests
         private static void TheClientReportsItsAssemblyVersion()
         {
             // One version, in Mobium.csproj; the handshake reads it from there.
-            Eq("clientInfo version", "0.1.0", Connection.ClientVersion);
+            Eq("clientInfo version", "0.2.0", Connection.ClientVersion);
         }
 
         private static void CallTimeoutMustBePositive()

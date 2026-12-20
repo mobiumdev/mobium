@@ -169,7 +169,7 @@ func TestReleaseBinaryRefusesAnArchiveWithNoChecksum(t *testing.T) {
 
 func TestReleaseBinaryNeedsAReleaseVersion(t *testing.T) {
 	f := serve(t, "darwin", "arm64", []byte("x"), nil)
-	for _, v := range []string{"", "v0.0.0-20261008020356-5b57d8f0eb84", "v0.2.1-0.20261208044808-399f49f2df59", "v0.2.0-rc1+dirty"} {
+	for _, v := range []string{"", "v0.0.0-20261008020356-5b57d8f0eb84", "v0.2.1-0.20261208044808-399f49f2df59", "v0.2.0+dirty"} {
 		_, err := releaseBinary(context.Background(), v, "darwin", "arm64")
 		if err == nil || !strings.Contains(err.Error(), "MOBIUM_BIN_PATH") {
 			t.Errorf("version %q: got %v, want a refusal naming MOBIUM_BIN_PATH", v, err)
@@ -186,22 +186,22 @@ func TestArchiveNameRefusesUnreleasedPlatforms(t *testing.T) {
 			t.Errorf("%s/%s: no refusal", p[0], p[1])
 		}
 	}
-	name, ext, _ := archiveName("v0.2.0-rc1", "windows", "amd64")
-	if name+ext != "mobium_0.2.0-rc1_windows_amd64.zip" {
+	name, ext, _ := archiveName("v0.2.0", "windows", "amd64")
+	if name+ext != "mobium_0.2.0_windows_amd64.zip" {
 		t.Errorf("got %s%s", name, ext)
 	}
 }
 
 // TestReleaseBinaryFromGitHub downloads a published release and runs it.
 // Opt-in, as the other network tests are: MOBIUM_NETWORK_TESTS=1, and
-// MOBIUM_RELEASE to pick the release (default v0.2.0-rc1).
+// MOBIUM_RELEASE to pick the release (default v0.2.0).
 func TestReleaseBinaryFromGitHub(t *testing.T) {
 	if os.Getenv("MOBIUM_NETWORK_TESTS") != "1" {
 		t.Skip("set MOBIUM_NETWORK_TESTS=1 to download a real release")
 	}
 	version := os.Getenv("MOBIUM_RELEASE")
 	if version == "" {
-		version = "v0.2.0-rc1"
+		version = "v0.2.0"
 	}
 	cache := t.TempDir()
 	t.Setenv("HOME", cache)
