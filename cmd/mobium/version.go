@@ -1,6 +1,9 @@
 package main
 
-import "runtime/debug"
+import (
+	"runtime/debug"
+	"strings"
+)
 
 // init fills in the version when the build did not. `make build` stamps it
 // with -ldflags, which `go install github.com/mobiumdev/mobium/cmd/mobium@...`
@@ -13,8 +16,15 @@ func init() {
 		return
 	}
 	if info, ok := debug.ReadBuildInfo(); ok {
-		if v := info.Main.Version; v != "" && v != "(devel)" {
-			version = v
-		}
+		version = moduleVersion(info.Main.Version, version)
 	}
+}
+
+// moduleVersion is the module version as a release spells it: without the
+// tag's "v", as `make build` stamps it (CHALLENGES 518).
+func moduleVersion(v, fallback string) string {
+	if v == "" || v == "(devel)" {
+		return fallback
+	}
+	return strings.TrimPrefix(v, "v")
 }
