@@ -207,7 +207,7 @@ func (h *Handlers) lockedInstead(ctx context.Context, s *session, did string) er
 	}
 	return mobiumerr.New(mobiumerr.DeviceNotReady, "%s, but the device is locked, so it is behind the lock screen "+
 		"and nothing after this would reach it — run `mobium lock unlock` (app_lock with state \"unlock\"), which "+
-		"unlocks a device with no PIN, pattern or password, or unlock it by hand", did)
+		"unlocks a device with no PIN, pattern or password and an emulator with mobium's PIN, or unlock it by hand", did)
 }
 
 // screenNow reads the foreground app and a fingerprint of the screen, so a

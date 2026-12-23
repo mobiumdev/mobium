@@ -836,7 +836,7 @@ func (h *Handlers) lockedNote(ctx context.Context, s *session, tree *uitree.Tree
 		return ""
 	}
 	return "the device is locked, and this is its lock screen — run `mobium lock unlock` (app_lock with state " +
-		"\"unlock\"), which unlocks a device with no PIN, pattern or password, or unlock it by hand"
+		"\"unlock\"), which unlocks a device with no PIN, pattern or password and an emulator with mobium's PIN, or unlock it by hand"
 }
 
 // lockedRead is the answer for a read of the screen that failed: the device
@@ -858,7 +858,7 @@ func (h *Handlers) lockedRead(ctx context.Context, s *session, err error) error 
 	}
 	return mobiumerr.New(mobiumerr.DeviceNotReady, "the screen could not be read because the device is locked — "+
 		"run `mobium lock unlock` (app_lock with state \"unlock\"), which unlocks a device with no PIN, pattern "+
-		"or password, or unlock it by hand").WithDetail("read_error", err.Error())
+		"or password and an emulator with mobium's PIN, or unlock it by hand").WithDetail("read_error", err.Error())
 }
 
 // refuseAsleep refuses a touch on a screen that is off, which reaches nothing.
@@ -873,14 +873,14 @@ func (h *Handlers) refuseAsleep(ctx context.Context, s *session) error {
 	}
 	return mobiumerr.New(mobiumerr.DeviceNotReady, "the screen is off, so a touch reaches nothing — run `mobium "+
 		"lock unlock` (app_lock with state \"unlock\"), which wakes it and unlocks a device with no PIN, pattern "+
-		"or password")
+		"or password and an emulator with mobium's PIN")
 }
 
 // lockedOver refuses a target that a lock screen stands in front of.
 func lockedOver(loc uitree.Locator) error {
 	return mobiumerr.New(mobiumerr.DeviceNotReady, "%s is not on the screen because the device is locked — run "+
 		"`mobium lock unlock` (app_lock with state \"unlock\"), which unlocks a device with no PIN, pattern or "+
-		"password, or unlock it by hand", loc)
+		"password and an emulator with mobium's PIN, or unlock it by hand", loc)
 }
 
 // inferredNote says when which elements are shown was worked out from where

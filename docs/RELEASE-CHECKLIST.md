@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 389 of 518 were found only by
+serious defects in this project have come from: 389 of 520 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -374,8 +374,11 @@ Once, before the first release that publishes them:
       gh run download <release run id> -R mobiumdev/mobium -n packages
       npm login
       for p in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-arm64 win32-x64; do
-        npm publish npm/mobium-$p-<version>.tgz --access public
+        npm publish ./npm/mobium-$p-<version>.tgz --access public
       done
+
+      The `./` is needed: npm reads `npm/<file>` as a GitHub repository,
+      `github.com/npm/<file>`, and fails on git over SSH.
 
       Then set each one's trusted publisher, as for `mobium` below, and
       re-run the failed npm job. It skips the six with a notice and stages
@@ -393,7 +396,7 @@ Once, before the first release that publishes them:
 
       gh run download <release run id> -R mobiumdev/mobium -n packages
       npm login
-      npm publish npm/mobium-<version>.tgz
+      npm publish ./npm/mobium-<version>.tgz
 
 - [ ] npm, after that: the package's settings, Trusted Publisher, GitHub
       Actions: `mobiumdev`, `mobium`, `release.yml`, environment `npm`, with
