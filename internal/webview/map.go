@@ -56,7 +56,31 @@ import (
 // __mobiumTopAt is what is on top at a point of the top page, descending
 // through shadow roots, as Vibium does, and through frames the page can see
 // into; a cross-origin frame is itself the answer.
-const candidatesJS = `function __mobiumCandidates() {
+//
+// __mobiumSecret says a field's text is not for output: a password input, one
+// whose autocomplete says password, or one the page draws as dots. One that
+// was so when last looked at still is: a page's own "show password" makes it
+// a text input.
+const candidatesJS = `function __mobiumSecret(e) {
+  if (!window.__mobiumSecrets) Object.defineProperty(window, '__mobiumSecrets', {value: new WeakSet()});
+  if (window.__mobiumSecrets.has(e)) return true;
+  const dots = e.ownerDocument.defaultView.getComputedStyle(e).webkitTextSecurity;
+  const secret = /^input$/i.test(e.tagName) && e.type === 'password' ||
+    /(^|\s)(current|new)-password(\s|$)/i.test(e.getAttribute('autocomplete') || '') || !!dots && dots !== 'none';
+  if (secret) window.__mobiumSecrets.add(e);
+  return secret;
+}
+// An element's text, what a secret editable one inside it holds given as dots:
+// the longest first, since one may be part of another.
+function __mobiumText(root) {
+  let text = root.innerText || '';
+  if (!text || !root.querySelectorAll) return text;
+  [...root.querySelectorAll('[contenteditable]')].filter(__mobiumSecret).map(e => (e.innerText || '').trim())
+    .filter(s => s).sort((a, b) => b.length - a.length)
+    .forEach(s => { text = text.split(s).join('•'.repeat([...s].length)); });
+  return text;
+}
+function __mobiumCandidates() {
   const sel = 'a,button,input,select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=tab],[role=slider],[onclick],[contenteditable=true]';
   const out = [];
   out.paths = [];
@@ -151,12 +175,22 @@ const mapScript = `(() => {
     try {
       if (!window.__mobiumKeys) {
         Object.defineProperty(window, '__mobiumKeys',
-          {value: {of: new WeakMap(), next: 0, page: performance.timeOrigin + '-' + Math.random().toString(36).slice(2)}});
+          {value: {of: new WeakMap(), text: new WeakMap(), next: 0, page: performance.timeOrigin + '-' + Math.random().toString(36).slice(2)}});
       }
       const k = window.__mobiumKeys;
       if (!k.of.has(e)) k.of.set(e, k.page + ':' + (++k.next));
       return k.of.get(e);
     } catch (_) { return ''; }
+  };
+  // How often a secret field's text was found changed: its ref is told so
+  // when the text is another's, and the text stays in the page.
+  const changes = (e) => {
+    try {
+      const all = window.__mobiumKeys.text, was = all.get(e) || {times: 0};
+      const now = e.isContentEditable ? e.innerText : e.value;
+      if (was.text !== now) all.set(e, {text: now, times: was.times + 1});
+      return all.get(e).times;
+    } catch (_) { return 0; }
   };
   const out = [];
   const cands = __mobiumCandidates();
@@ -169,10 +203,14 @@ const mapScript = `(() => {
     // A range's value is a position, not a name, as a checkbox's is: it
     // printed as "50 (input)" (CHALLENGES 319).
     const labeled = t === 'checkbox' || t === 'radio' || t === 'range';
-    const named = labeled && e.labels && e.labels.length ? e.labels[0].innerText : '';
-    const label = (named || e.innerText || (t === 'range' ? '' : e.value) || e.getAttribute('aria-label') ||
+    // Nor is a secret one: its text is kept out of the label, and so out of
+    // everything that prints one.
+    const secret = __mobiumSecret(e);
+    const tied = e.labels && e.labels.length ? e.labels[0].innerText : '';
+    const named = labeled ? tied : '';
+    const label = (named || (secret ? '' : __mobiumText(e) || (t === 'range' ? '' : e.value)) || e.getAttribute('aria-label') ||
                    e.getAttribute('placeholder') || e.getAttribute('title') ||
-                   e.getAttribute('alt') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+                   e.getAttribute('alt') || (secret ? tied : '') || '').trim().replace(/\s+/g, ' ').slice(0, 60);
     const role = (e.getAttribute('role') || '').toLowerCase();
     const field = (e.tagName === 'INPUT' && !/^(button|submit|reset|image)$/.test(t)) ||
       /^(TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable || role === 'slider';
@@ -183,6 +221,7 @@ const mapScript = `(() => {
     out.push({
       key: key(e),
       name: name,
+      changes: secret ? changes(e) : 0,
       tag: e.tagName.toLowerCase(),
       type: (e.getAttribute('type') || '').toLowerCase(),
       role: e.getAttribute('role') || '',
@@ -253,6 +292,9 @@ type Element struct {
 	// Key is the element's own, the same each time the page is mapped until
 	// the page drops it, and no other element's; "" where the page gave none.
 	Key string `json:"key,omitempty"`
+	// Changes counts the times a secret field's text was found changed, and
+	// stands for the text, which is not given.
+	Changes int `json:"changes,omitempty"`
 	// Name is what the element is called, without what using it changes: a
 	// field's is its label, not the text in it. Label is what a person reads.
 	Name string `json:"name,omitempty"`
@@ -336,8 +378,15 @@ func ClosedFrames(ctx context.Context, p evaluator) (int, error) {
 	return n, nil
 }
 
+// pageTextScript is the page's visible text, an editable element's that is
+// secret replaced by bullets, its length kept. An input's is never in it.
+const pageTextScript = `(() => {
+  ` + candidatesJS + `
+  return document.body ? __mobiumText(document.body) : '';
+})()`
+
 func pageText(ctx context.Context, e evaluator) (string, error) {
-	return e.Evaluate(ctx, `document.body ? document.body.innerText : ""`)
+	return e.Evaluate(ctx, pageTextScript)
 }
 
 // Map returns the page's actionable elements, its cross-origin frames' too.
@@ -522,18 +571,56 @@ var (
 	_ Page = (*IOSSession)(nil)
 )
 
-// sourceScript serializes the document with every password input's value
-// attribute replaced by bullets, keeping the length — in a clone, so the page
+// focusScript says whether the field with focus is secret. A cross-origin
+// frame with focus does not say, and is taken to be.
+const focusScript = `(() => {
+  ` + candidatesJS + `
+  let e = document.activeElement;
+  while (e) {
+    if (e.shadowRoot && e.shadowRoot.activeElement) { e = e.shadowRoot.activeElement; continue; }
+    if (!/^I?FRAME$/.test(e.tagName)) break;
+    let d = null;
+    try { d = e.contentDocument; } catch (_) {}
+    if (!d) return 'true';
+    e = d.activeElement;
+  }
+  return String(!!e && __mobiumSecret(e));
+})()`
+
+// SecretFocus reports whether the page's focused field is one whose text is
+// not for output, as one that could not be asked about is.
+func SecretFocus(ctx context.Context, p Page) bool {
+	raw, err := p.Evaluate(ctx, focusScript)
+	return err != nil || raw != "false"
+}
+
+// sourceScript serializes the document with every secret field's value
+// attribute, or text, replaced by bullets, keeping the length — in a clone, so the page
 // is not touched. What a user types into an input is a property, not an
 // attribute, and outerHTML never carries it; a value written into the
 // markup is an attribute, and would.
 const sourceScript = `(() => {
-  const doc = document.documentElement.cloneNode(true);
+  ` + candidatesJS + `
+  // Copied into a document that runs nothing: a copy made in the page runs its
+  // custom elements, which can add to themselves and put the lists out of step.
+  const inert = document.contentType === 'text/html' ? document.implementation.createHTMLDocument('') :
+    document.implementation.createDocument(null, '', null);
+  const doc = inert.importNode(document.documentElement, true);
+  // The page's own elements say which are secret: a clone has no style. The
+  // two lists are in one order.
+  const copies = [...doc.querySelectorAll('*')], own = [...document.documentElement.querySelectorAll('*')];
+  if (copies.length !== own.length || copies.some((c, i) => c.localName !== own[i].localName))
+    throw new Error('the copy of the page is not the page, so its passwords cannot be left out');
   let redacted = 0;
-  for (const el of doc.querySelectorAll('input[type=password]')) {
-    const v = el.getAttribute('value');
-    if (v) { el.setAttribute('value', '•'.repeat([...v].length)); redacted++; }
-  }
+  own.forEach((e, i) => {
+    const input = /^input$/i.test(e.tagName);
+    if (!input && !/^textarea$/i.test(e.tagName) && !e.hasAttribute('contenteditable') || !__mobiumSecret(e)) return;
+    const held = input ? e.getAttribute('value') : copies[i].textContent;
+    if (!held) return;
+    const dots = '•'.repeat([...held].length);
+    if (input) copies[i].setAttribute('value', dots); else copies[i].textContent = dots;
+    redacted++;
+  });
   const doctype = document.doctype ? new XMLSerializer().serializeToString(document.doctype) + '\n' : '';
   return JSON.stringify({html: doctype + doc.outerHTML, redacted});
 })()`

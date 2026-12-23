@@ -31,5 +31,5 @@ still welcome when Mobium's use of them makes it worse.
 
 ## Supported versions
 
-The latest release is supported: `v0.1.0`, the first. Fixes land on `main`
-and reach users in the next release.
+The latest release is supported: `v0.2.0`. Fixes land on `main` and reach
+users in the next release.

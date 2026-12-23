@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
+	"github.com/mobiumdev/mobium/internal/uitree"
 	"io"
 	"strings"
 	"testing"
@@ -90,6 +91,37 @@ func TestATraceKeepsNoTypedText(t *testing.T) {
 	}
 }
 
+// Every tool that types has its text left out.
+func TestNoTypingToolIsTracedWithItsText(t *testing.T) {
+	st := &sessionTrace{rec: trace.New(trace.Options{})}
+	for _, tool := range []string{"app_type", "app_fill", "app_alert", "app_keyboard"} {
+		st.rec.After(traceBefore(st, tool, map[string]interface{}{"text": "Sup3rSecret!"}, nil), nil, "")
+	}
+	typed := map[string]interface{}{"target": "css=#pw", "text": "Sup3rSecret!"}
+	batch := map[string]interface{}{"steps": []interface{}{
+		map[string]interface{}{"name": "app_fill", "arguments": typed},
+		map[string]interface{}{"name": "app_tap", "arguments": map[string]interface{}{"target": "css=#go"}},
+		map[string]interface{}{"name": "app_fill", "args": typed},
+		map[string]interface{}{"name": "app_fill", "arguments": "Sup3rSecret!"},
+		map[string]interface{}{"name": "fill", "arguments": typed},
+		map[string]interface{}{"name": "app_fill", "arguments": map[string]interface{}{"value": "Sup3rSecret!", "text": 7777777}},
+	}}
+	st.rec.After(traceBefore(st, "app_batch", batch, nil), nil, "")
+	for tool, args := range map[string]map[string]interface{}{
+		"fill": typed, "app_input": {"name": "Sup3rSecret!", "target": "Sup3rSecret!"}, "app_tap": typed,
+		"app_batch": {"actions": batch["steps"]}, "app_clipboard": {"action": "set", "text": "Sup3rSecret"},
+	} {
+		st.rec.After(traceBefore(st, tool, args, nil), nil, "")
+	}
+	out := traceOf(t, st)
+	if strings.Contains(out, "Sup3rSecret") || strings.Contains(out, "7777777") || strings.Count(out, "(12 characters, not recorded)") != 5 || !strings.Contains(out, "css=#go") {
+		t.Errorf("want the typing calls and a batch, and no text:\n%s", out)
+	}
+	if typed["text"] != "Sup3rSecret!" {
+		t.Error("the call itself lost its text")
+	}
+}
+
 // A call whose _meta marks it untraced stays out of a trace running on its
 // device: mobium test's own screenshots and maps, taken for its report, are
 // the runner looking, not the test acting. Any other call is recorded.
@@ -124,5 +156,28 @@ func TestAnExpectsAssertionIsTraced(t *testing.T) {
 	}
 	if n := strings.Count(out, `"assertion"`); n != 1 {
 		t.Errorf("%d calls carry an assertion, want the expect's one", n)
+	}
+}
+
+// In a page's context a field of the page is drawn over a step without its
+// text, and everything else as it reads (CHALLENGES 512).
+func TestATracesMapLeavesOutAPagesFields(t *testing.T) {
+	tree, err := uitree.ParseAndroid([]byte(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" package="a" bounds="[0,0][1080,2400]">
+<node class="android.widget.EditText" package="a" text="address" clickable="true" enabled="true" bounds="[0,0][1080,200]"/>
+<node class="android.webkit.WebView" package="a" bounds="[0,200][1080,2400]">
+<node class="android.widget.EditText" package="a" text="hunter2" clickable="true" enabled="true" bounds="[0,300][500,400]"/>
+<node class="android.widget.Button" package="a" text="Sign in" clickable="true" enabled="true" bounds="[0,500][500,600]"/>
+</node></node></hierarchy>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for inPage, want := range map[bool]string{false: "address|hunter2|Sign in", true: "address|a field of the page|Sign in"} {
+		var labels []string
+		for _, b := range traceBoxes(tree, inPage) {
+			labels = append(labels, b.Label)
+		}
+		if got := strings.Join(labels, "|"); got != want {
+			t.Errorf("in a page's context %v: %s, want %s", inPage, got, want)
+		}
 	}
 }

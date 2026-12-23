@@ -318,3 +318,16 @@ func TestADialogOverAPageIsAnsweredByRule(t *testing.T) {
 		t.Errorf("with no rule: %v, tapped %v", err, d.tapped)
 	}
 }
+
+// A password field in a dialog is not a button captioned with what it holds.
+func TestButtonByCaptionNeverMatchesAPassword(t *testing.T) {
+	for _, secret := range []bool{false, true} {
+		f := &uitree.Node{Class: "android.widget.EditText", Text: "hunter2", TestID: "a:id/pin", Password: secret,
+			Clickable: true, Enabled: true, Displayed: true, Bounds: uitree.Rect{X2: 500, Y2: 100}}
+		root := &uitree.Node{Class: "android.widget.FrameLayout", Displayed: true, Bounds: f.Bounds, Children: []*uitree.Node{f}}
+		f.Parent = root
+		if n, _ := buttonByCaption(&uitree.Tree{Root: root}, "hunter2"); (n == nil) != secret {
+			t.Errorf("password %v: found %v", secret, n)
+		}
+	}
+}

@@ -696,6 +696,21 @@ func TestTheDebuggerStopsBeforeEachStep(t *testing.T) {
 	}
 }
 
+// The debugger prints each step, and not what it types.
+func TestTheDebuggerDoesNotPrintTypedText(t *testing.T) {
+	dir := t.TempDir()
+	p := write(t, dir, "login.test.json", `{"app": "a.b", "tests": [{"name": "in", "steps": [
+		{"fill": {"target": "testid=password", "text": "hunter2"}}]}]}`)
+	var call string
+	run(t, &Config{Dir: dir}, Options{Files: []string{p}, Debug: func(pt DebugPoint) DebugAction {
+		call = pt.Call
+		return DebugContinue
+	}}, &fake{})
+	if strings.Contains(call, "hunter2") || !strings.Contains(call, "testid=password") {
+		t.Errorf("prints %s", call)
+	}
+}
+
 // A config's testDir is its own folder's when relative, and as written when
 // absolute; the absolute one was once looked for inside the config's folder.
 func TestAnAbsoluteTestDirIsTakenAsWritten(t *testing.T) {

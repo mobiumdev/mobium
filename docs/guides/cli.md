@@ -28,14 +28,14 @@ says so. The full list of commands and what each takes is generated:
 
 ```
 $ mobium --version
-mobium version 0.1.0-dev
+mobium version 0.2.0-dev
 
 $ mobium devices
 emulator-5554                          device     (android emulator, model: sdk_gphone64_arm64, Android 15 (API 35), navigation: gestures)
 ```
 
-This was a build from source, which says `0.1.0-dev`; a release's binary
-says `mobium version 0.1.0`.
+This was a build from source, which says `0.2.0-dev`; a release's binary
+says `mobium version 0.2.0`.
 
 (Trimmed: the Mac also listed its iOS simulators, shut down, and a phone.)
 To start one, `mobium boot <avd | simulator>` boots an Android emulator by its
@@ -309,7 +309,7 @@ sessions and the refs between commands, and exits after 30 idle minutes:
 ```
 $ mobium daemon status
 Daemon running (pid 4156, up 8s)
-  version 0.1.0-dev
+  version 0.2.0-dev
   socket  ~/.mobium/daemon/mobium.sock
 ```
 
@@ -324,7 +324,7 @@ dev.mobium.mobiumapp
 
 $ MOBIUM_SESSION=ci-android mobium daemon status
 Daemon running (pid 4384, up 1s)
-  version 0.1.0-dev
+  version 0.2.0-dev
   socket  ~/.mobium/daemon/mobium-ci-android.sock
   session ci-android
 ```

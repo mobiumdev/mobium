@@ -502,8 +502,15 @@ func judge(ctx context.Context, cond string, nodes []*uitree.Node, notOnScreen s
 		v := fieldValue(n)
 		return v == want, n, fmt.Sprintf("its value is %q", v), nil
 	}
-	// condText
+	// condText, refused for a password as its value is.
+	if n.Password {
+		return false, nil, "", mobiumerr.New(mobiumerr.InvalidArgument, "%s is a password field, and its "+
+			"text is never read — wait for what the app shows once it is accepted", loc)
+	}
 	for _, m := range nodes {
+		if m.Password {
+			continue
+		}
 		t := nodeText(m)
 		if (exact && t == want) || (!exact && strings.Contains(t, want)) {
 			return true, m, fmt.Sprintf("its text is %q", t), nil

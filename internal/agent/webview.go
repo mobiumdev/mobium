@@ -43,7 +43,7 @@ func (r webRef) looksLike(e webview.Element) bool {
 // it did not have may be given it later, as a menu's is when it opens.
 func (r webRef) still(e webview.Element) bool {
 	if r.TestID != "" && e.TestID != r.TestID || r.ID != "" && e.ID != r.ID ||
-		e.NeutralRole() != r.NeutralRole() || r.Nameless && e.Label != r.Label {
+		e.NeutralRole() != r.NeutralRole() || r.Nameless && (e.Label != r.Label || e.Changes != r.Changes) {
 		return false
 	}
 	return e.Name == r.Name || r.Selector() != "" && r.Alone
@@ -75,7 +75,7 @@ func (r webRef) find(els []webview.Element, refs map[string]webRef) (match int, 
 	}
 	if key := els[match].Key; key != "" {
 		for _, other := range refs {
-			if other.Key == key {
+			if other.Key == key && key != r.Key {
 				return -1, false
 			}
 		}
@@ -112,7 +112,7 @@ func (h *Handlers) filled(ctx context.Context, s *session, target string) {
 	ref := table.web[target]
 	for _, e := range els {
 		if e.Key == ref.Key {
-			ref.Label = e.Label
+			ref.Label, ref.Changes = e.Label, e.Changes
 			table.web[target] = ref
 		}
 	}

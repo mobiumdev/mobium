@@ -8,7 +8,7 @@
 #
 #   packaging/clients.sh <version> <out> <dist>
 #
-# <version> is the tag's, without its v: 0.1.0, or 0.1.0-rc2. <dist> is what
+# <version> is the tag's, without its v: 0.2.0. <dist> is what
 # `make dist VERSION=<version>` wrote. It works on a copy of the clients, so
 # the tree keeps its own versions. Needs python3 and node with npm.
 set -euo pipefail
@@ -20,11 +20,9 @@ out=$(cd "$2" && pwd)
 dist=$(cd "$3" && pwd)
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-# PEP 440 spells a prerelease 0.1.0rc2, and a pull request's 0.0.0-pr12 is a
-# development release.
+# PEP 440 spells a pull request's 0.0.0-pr12 as a development release.
 case $v in
   *-pr*) pyv=${v/-pr/.dev} ;;
-  *-rc*) pyv=${v/-rc/rc} ;;
   *-*) echo "$v has no PEP 440 spelling here" >&2; exit 1 ;;
   *) pyv=$v ;;
 esac

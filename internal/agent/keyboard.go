@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
+	"github.com/mobiumdev/mobium/internal/webview"
 )
 
 // keyboard is app_keyboard: whether the soft keyboard is up and which field
@@ -77,9 +79,18 @@ func (h *Handlers) keyboardOn(ctx context.Context, s *session, args map[string]i
 	}
 
 	if hasText {
+		// Before and after, since the app may move focus on as the text arrives.
+		secret := secretFocus(ctx, s)
 		f, err := kb.TypeIntoFocus(ctx, text)
+		if mobiumerr.CodeOf(err) == mobiumerr.NotConfirmed && (secret || secretFocus(ctx, s)) {
+			return nil, mobiumerr.New(mobiumerr.NotConfirmed, "typed %d characters into a password field, and they did not "+
+				"read back as typed — what it holds is not given", len([]rune(text)))
+		}
 		if err != nil {
 			return nil, err
+		}
+		if secretFocus(ctx, s) || secret {
+			f = asPassword(f)
 		}
 		view.Focused = fieldView(f)
 		if f != nil {
@@ -106,9 +117,14 @@ func (h *Handlers) keyboardOn(ctx context.Context, s *session, args map[string]i
 	}
 	view.Shown = up
 	if view.Focused == nil {
+		// Before and after, since focus may move while it is read.
+		secret := secretFocus(ctx, s)
 		f, err := kb.FocusedField(ctx)
 		if err != nil && mobiumerr.CodeOf(err) != mobiumerr.Unsupported {
 			return nil, err
+		}
+		if f != nil && (secretFocus(ctx, s) || secret) {
+			f = asPassword(f)
 		}
 		view.Focused = fieldView(f)
 	}
@@ -144,6 +160,30 @@ func (h *Handlers) keyboardOn(ctx context.Context, s *session, args map[string]i
 		fmt.Fprintf(&b, "; the keyboard is %s", map[bool]string{true: "up", false: "hidden"}[up])
 	}
 	return Result(b.String(), view), nil
+}
+
+// secretFocus asks the page, in a page's context, whether the field with focus
+// is secret: the platform does not mark a password the page has shown, or one
+// it draws as dots (CHALLENGES 512). One that does not answer, as behind its
+// own prompt(), is taken to say yes.
+func secretFocus(ctx context.Context, s *session) bool {
+	if s.web == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, secretFocusWait)
+	defer cancel()
+	return webview.SecretFocus(ctx, s.web)
+}
+
+const secretFocusWait = 2 * time.Second
+
+func asPassword(f *mobiumdriver.FocusedField) *mobiumdriver.FocusedField {
+	field := mobiumdriver.FocusedField{Kind: "field"}
+	if f != nil {
+		field = *f
+	}
+	field.Password = true
+	return &field
 }
 
 // fieldView is the focused field as reported, its value redacted when it is

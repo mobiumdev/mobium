@@ -518,7 +518,7 @@ func (l Locator) Matches(n *Node) bool {
 	}
 	switch l.Kind {
 	case KindText:
-		return l.field(n.Text)
+		return l.field(n.Matchable())
 	case KindLabel:
 		return l.field(n.Label) || (namedByHint(n) && l.field(n.Hint))
 	case KindTestID:
@@ -954,7 +954,7 @@ func (l Locator) labelOnly(n *Node) bool {
 // map names the button by them; text="Checkout",role=button found nothing
 // (CHALLENGES 435).
 func (l Locator) controlNamedBy(n *Node) *Node {
-	if l.Kind != KindText || l.Role == "" || !l.field(n.Text) || HasRole(n, l.Role) {
+	if l.Kind != KindText || l.Role == "" || !l.field(n.Matchable()) || HasRole(n, l.Role) {
 		return nil
 	}
 	for p, depth := n.Parent, 0; p != nil && depth < 3; p, depth = p.Parent, depth+1 {
@@ -1059,8 +1059,8 @@ func Derive(n *Node, t *Tree) Locator {
 	if n.Label != "" {
 		candidates = append(candidates, Locator{Kind: KindLabel, Value: n.Label, Exact: true})
 	}
-	if n.Text != "" {
-		candidates = append(candidates, Locator{Kind: KindText, Value: n.Text, Exact: true})
+	if n.words() != "" {
+		candidates = append(candidates, Locator{Kind: KindText, Value: n.words(), Exact: true})
 	}
 	for _, c := range candidates {
 		if len(c.Resolve(t)) == 1 {
@@ -1131,12 +1131,31 @@ func anchored(n *Node, t *Tree) (Locator, bool) {
 	return Locator{}, false
 }
 
+// words is a node's text where it may name something: never what a password
+// field holds, which some apps report as typed (CHALLENGES 43, 513).
+func (n *Node) words() string {
+	if n.Password {
+		return ""
+	}
+	return n.Text
+}
+
+// Matchable is a node's text where a caller's may be compared with it. What a
+// password field holds is left out: a match would confirm a guess at it, a
+// piece at a time (CHALLENGES 516). Its placeholder is not.
+func (n *Node) Matchable() string {
+	if n.Password && !n.ShowingHint && (n.Hint == "" || n.Text != n.Hint) {
+		return ""
+	}
+	return n.Text
+}
+
 // anchorWords is what a node says, by label or else by text, up to a colon
 // that may introduce a value.
 func anchorWords(m *Node) (Kind, string) {
 	kind, s := KindLabel, strings.TrimSpace(m.Label)
 	if s == "" {
-		kind, s = KindText, strings.TrimSpace(m.Text)
+		kind, s = KindText, strings.TrimSpace(m.words())
 	}
 	if i := strings.Index(s, ": "); i > 0 {
 		s = s[:i]

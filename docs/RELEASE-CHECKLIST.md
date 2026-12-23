@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 384 of 511 were found only by
+serious defects in this project have come from: 389 of 517 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -161,14 +161,14 @@ Start the emulator, then `mobium daemon stop` so nothing serves a stale build.
       session**. This is the one that breaks silently — a page's target is
       announced once per connection, so a missing `_rpc_forwardDidClose:`
       makes the second attach fail on a page that is plainly there
-- [ ] `./docs/checks/frames.sh <udid>`, `shadow-dom.sh <udid>`, `web-twins.sh <udid>`,
+- [ ] `./docs/checks/frames.sh <udid>`, `shadow-dom.sh <udid>`, `web-twins.sh <udid>`, `web-secrets.sh <udid>`,
       `console-load.sh <udid>`, `safari-zoom.sh <udid>` and
       `zoomed-page.sh <udid>` pass — a WebView's frames with the console
-      captured from each load (CHALLENGES 430), web components (426, 432), refs to look-alikes (511), a
+      captured from each load (CHALLENGES 430), web components (426, 432), refs to look-alikes (511), secret fields (512), a
       page's console from its start (427), and taps on a page Safari zoomed
       into a field (429) or zoomed and panned (433). All but the first serve
       their own pages from the Mac. Run them on an emulator too:
-      `shadow-dom.sh`, `web-twins.sh`, `console-load.sh`, `zoomed-page.sh` and `frames.sh`
+      `shadow-dom.sh`, `web-twins.sh`, `web-secrets.sh`, `console-load.sh`, `zoomed-page.sh` and `frames.sh`
       take an Android serial
 - [ ] `./docs/checks/app-list.sh <udid>` and `app-list.sh <emulator>`
       pass — an app list refuses another app's launch and a link that would
@@ -340,11 +340,10 @@ version, and installs each into an empty project to read the version back
 (`packaging/clients.sh`). The release workflow then publishes the Python
 client to PyPI and stages the JavaScript client on npm, both by trusted
 publishing, so no token is stored anywhere. A staged npm version goes live
-only when a maintainer approves it with 2FA. A tag with a pre-release part, `v0.1.0-rc2`, is
-`0.1.0rc2` on PyPI and `0.1.0-rc2` on npm under the `next` dist-tag. pip
-takes a prerelease without `--pre` while no final version exists, and npm
-put its first version on `latest` as well as `next`: a final `0.1.0` moves
-both registries' default install off the candidate. A version number MUST
+only when a maintainer approves it with 2FA. A version is
+`<major>.<minor>.<patch>` and nothing more: the workflow refuses a tag with a
+suffix. What is to be released is checked before the tag, from the `packages`
+and `dist` artifacts of the pull request that names the version. A version number MUST
 NOT be reused: neither registry takes it again, even after a deletion.
 
 Both carry the binary. PyPI gets a wheel per platform, from the release
@@ -369,13 +368,13 @@ Once, before the first release that publishes them:
 - [ ] npm: each of the six `@mobium/<os>-<cpu>` platform packages
       published once by hand, so a trusted publisher can be set on it. The
       `mobium` organization owns the `@mobium` scope. Use the first
-      candidate tag's own build. Its npm job fails on the first platform
+      tag's own build. Its npm job fails on the first platform
       package, which does not exist yet, so nothing is staged:
 
       gh run download <release run id> -R mobiumdev/mobium -n packages
       npm login
       for p in darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-arm64 win32-x64; do
-        npm publish npm/mobium-$p-<version>.tgz --tag next --access public
+        npm publish npm/mobium-$p-<version>.tgz --access public
       done
 
       Then set each one's trusted publisher, as for `mobium` below, and
@@ -394,7 +393,7 @@ Once, before the first release that publishes them:
 
       gh run download <release run id> -R mobiumdev/mobium -n packages
       npm login
-      npm publish npm/mobium-<version>.tgz --tag next
+      npm publish npm/mobium-<version>.tgz
 
 - [ ] npm, after that: the package's settings, Trusted Publisher, GitHub
       Actions: `mobiumdev`, `mobium`, `release.yml`, environment `npm`, with
@@ -419,18 +418,13 @@ Each release, after the workflow's `pypi` and `npm` jobs:
 - [ ] `git tag clients/go/v<version> && git push origin clients/go/v<version>`
       on the same commit; then `go list -m github.com/mobiumdev/mobium/clients/go@v<version>`
       resolves
-- [ ] `pip install mobium==<PEP 440 version>` in a clean venv (an exact pin
-      takes a release candidate without `--pre`), `npm install mobium@<version>`
+- [ ] `pip install mobium==<version>` in a clean venv, `npm install mobium@<version>`
       in an empty folder, and `go get github.com/mobiumdev/mobium/clients/go@v<version>`,
       each followed by its quick start in [quickstart/](quickstart/), with no
       other `mobium` on PATH. The pip and npm installs MUST bring the binary:
       `mobium --version` from the venv and `npx mobium --version` report
       `<version>`. Do this on macOS, Linux and Windows.
-- [ ] `npm view mobium dist-tags`: a release candidate is on `next`, and
-      `latest` has not moved off the last final version. A final version is
-      on `latest`; move `next` to it too, with
-      `npm dist-tag add mobium@<version> next`, or `next` keeps offering an
-      older candidate
+- [ ] `npm view mobium dist-tags`: `latest` is this version
 
 ## The MCP Registry
 

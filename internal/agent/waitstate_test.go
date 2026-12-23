@@ -106,14 +106,16 @@ func TestWaitForAnEmptyValueSeesPastThePlaceholder(t *testing.T) {
 // A password's value is never compared, so a wait can neither leak it nor
 // print it.
 func TestWaitForValueRefusesAPassword(t *testing.T) {
-	h, sess, _ := withFake(t, field(t, "android.widget.EditText", `text="hunter2" password="true"`))
-	_, err := wait(h, sess, map[string]interface{}{"target": "testid=f", "condition": "value", "text": "hunter2",
-		"timeout_ms": 5000})
-	if mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
-		t.Fatalf("a password was compared: %v", err)
-	}
-	if strings.Contains(err.Error(), "hunter2") {
-		t.Errorf("the refusal printed the password: %v", err)
+	for _, cond := range []string{"value", "text"} {
+		h, sess, _ := withFake(t, field(t, "android.widget.EditText", `text="hunter2" password="true"`))
+		_, err := wait(h, sess, map[string]interface{}{"target": "testid=f", "condition": cond, "text": "hunter",
+			"timeout_ms": 5000})
+		if mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+			t.Fatalf("%s: a password was compared: %v", cond, err)
+		}
+		if strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("%s: the refusal printed the password: %v", cond, err)
+		}
 	}
 }
 

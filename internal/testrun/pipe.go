@@ -55,7 +55,7 @@ func DialPipe(binary string, env ...string) (*Pipe, error) {
 	if _, err := p.request("initialize", map[string]interface{}{
 		"protocolVersion": "2024-11-05",
 		"capabilities":    map[string]interface{}{},
-		"clientInfo":      map[string]interface{}{"name": "mobium-test", "version": "0.1.0"},
+		"clientInfo":      map[string]interface{}{"name": "mobium-test", "version": "0.2.0"},
 	}); err != nil {
 		p.Close()
 		return nil, err

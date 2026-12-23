@@ -259,7 +259,7 @@ func buttonByCaption(tree *uitree.Tree, caption string) (*uitree.Node, []string)
 		if !n.Within(scope) {
 			continue
 		}
-		if strings.EqualFold(strings.TrimSpace(n.Text), want) || strings.EqualFold(strings.TrimSpace(n.Label), want) ||
+		if strings.EqualFold(strings.TrimSpace(n.Matchable()), want) || strings.EqualFold(strings.TrimSpace(n.Label), want) ||
 			strings.EqualFold(strings.TrimSpace(e.Label), want) {
 			return n, nil
 		}

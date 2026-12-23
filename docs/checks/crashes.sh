@@ -62,7 +62,7 @@ if [ "$PLATFORM" = android ]; then
   # A read with room for everything since the probe: a just-booted device
   # logged more than the default hundred lines after it, and the probe was
   # counted as skipped — correct of the tool, and a false failure here.
-  got=$($M logs --source device --lines 100000 --json | json '[e["message"] for e in d["entries"] if e["tag"]=="MobiumCheck"]')
+  got=$($M logs --source device --lines 1000 --json | json '[e["message"] for e in d["entries"] if e["tag"]=="MobiumCheck"]')
   case "$got" in *"the positive control"*) ;; *) fail "a line logged between reads was not returned: $got" ;; esac
   echo "    logs           a line written between reads is the next read's      ok"
 
@@ -185,7 +185,7 @@ echo "    crashes        read in full by id, the cause in it                  ok
 # returns only what is new since the last, so a second read would not see
 # lines the first one already handed out — which failed this check once,
 # with the line plainly in the log.
-applog=$($M logs --source device --app "$APP" --lines 20000)
+applog=$($M logs --source device --app "$APP" --lines 1000)
 if [ "$PLATFORM" = iphone ]; then
   echo "$applog" | grep -q "Unhandled JS Exception: Error: mobium-crash-control" \
     || fail "the crash is reported but the log does not say which error caused it"

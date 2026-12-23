@@ -160,7 +160,7 @@ class Connection:
             {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {},
-                "clientInfo": {"name": "mobium-python", "version": "0.1.0"},
+                "clientInfo": {"name": "mobium-python", "version": "0.2.0"},
             },
         )
         self._notify("notifications/initialized")

@@ -158,13 +158,13 @@ namespace Mobium.Tests
             var cache = TempDir();
             using (var s = Serve("darwin", "arm64", new byte[] { 1 }, null))
             {
-                foreach (var v in new[] { null, "0.1.0-dev", "0.1.0-SNAPSHOT", "not a version" })
+                foreach (var v in new[] { null, "0.2.0-dev", "0.2.0-SNAPSHOT", "not a version" })
                 {
                     var msg = Refusal(() => Release.Binary(v, "darwin", "arm64", cache));
                     _yes("release: version " + (v ?? "none") + " is refused naming MOBIUM_BIN_PATH", msg.Contains("MOBIUM_BIN_PATH"));
                 }
                 _eq("release: no version looked for", 0, s.Requests);
-                _eq("release: this tree's package is not a release", "0.1.0-dev", Release.PackageVersion());
+                _eq("release: this tree's package is not a release", "0.2.0-dev", Release.PackageVersion());
             }
         }
 
@@ -179,11 +179,11 @@ namespace Mobium.Tests
             }
         }
 
-        /// <summary>A published release, downloaded and run: MOBIUM_NETWORK_TESTS=1, MOBIUM_RELEASE (default 0.2.0-rc1).</summary>
+        /// <summary>A published release, downloaded and run: MOBIUM_NETWORK_TESTS=1, MOBIUM_RELEASE (default 0.2.0).</summary>
         private static void FromGitHub()
         {
             if (Environment.GetEnvironmentVariable("MOBIUM_NETWORK_TESTS") != "1") return;
-            var version = Environment.GetEnvironmentVariable("MOBIUM_RELEASE") ?? "0.2.0-rc1";
+            var version = Environment.GetEnvironmentVariable("MOBIUM_RELEASE") ?? "0.2.0";
             Release.Base = "https://github.com/mobiumdev/mobium/releases/download";
             var bin = Release.Binary(version, Release.Os(), Release.Arch(), TempDir());
             var p = Process.Start(new ProcessStartInfo(bin, "--version") { RedirectStandardOutput = true, UseShellExecute = false })!;

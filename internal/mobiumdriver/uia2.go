@@ -604,20 +604,28 @@ func (u *UIA2) SetText(ctx context.Context, n *uitree.Node, text string) error {
 	}
 	u.filled = filledField{}
 	if n.Focused || !n.Virtual {
-		return u.w3c.setElementValue(ctx, elID, text)
+		return u.replaceText(ctx, elID, text)
 	}
 	if n.TakesText {
 		f := filledField{el: elID, text: text}
 		if inSnapshot(n, func(at *uitree.Node) bool { return at.Focused }) > 0 {
 			f.focusWas = u.focusedElement(ctx)
 		}
-		if err := u.w3c.setElementValue(ctx, elID, text); err != nil {
+		if err := u.replaceText(ctx, elID, text); err != nil {
 			return err
 		}
 		u.filled = f
 		return nil
 	}
-	return u.withFocus(ctx, elID, func() error { return u.w3c.setElementValue(ctx, elID, text) })
+	return u.withFocus(ctx, elID, func() error { return u.replaceText(ctx, elID, text) })
+}
+
+// replaceText sets a field's whole text. Not asked to replace, the server adds
+// to what the field held, unless the field still shows it just after being
+// cleared (CHALLENGES 514).
+func (u *UIA2) replaceText(ctx context.Context, elID, text string) error {
+	return u.w3c.do(ctx, http.MethodPost, u.w3c.sessionPath("/element/"+elID+"/value"),
+		map[string]interface{}{"text": text, "replace": true}, nil)
 }
 
 // withFocus clicks a field to give it focus, runs do, and puts away a
@@ -664,7 +672,7 @@ func (u *UIA2) focusFilled(ctx context.Context) error {
 	if now != "" && now != f.focusWas {
 		return nil
 	}
-	err := u.withFocus(ctx, f.el, func() error { return u.w3c.setElementValue(ctx, f.el, f.text) })
+	err := u.withFocus(ctx, f.el, func() error { return u.replaceText(ctx, f.el, f.text) })
 	if mobiumerr.CodeOf(err) == mobiumerr.NoSuchElement || staleApp(err) {
 		return nil // it has left the screen
 	}

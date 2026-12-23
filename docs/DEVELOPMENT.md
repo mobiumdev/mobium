@@ -110,7 +110,7 @@ Each client's tests start a fake `mobium` and need no device:
 | Python | `make clients` | `pip install ./clients/python` in a virtualenv |
 | JavaScript | `make clients` | `npm install ./clients/javascript` |
 | Go | `make test` | `go mod edit -replace=github.com/mobiumdev/mobium/clients/go=<path to this clone>/clients/go` in your module |
-| Java | `make java` | `cd clients/java && ./mvnw install`, then depend on `dev.mobium:mobium:0.1.0-SNAPSHOT` |
+| Java | `make java` | `cd clients/java && ./mvnw install`, then depend on `dev.mobium:mobium:0.2.0-SNAPSHOT` |
 | .NET | `make dotnet` | `dotnet pack clients/dotnet/Mobium -o ./nupkgs`, then `dotnet add package Mobium --source ./nupkgs` |
 
 The examples in [quickstart/examples/](quickstart/examples/) are a ready-made

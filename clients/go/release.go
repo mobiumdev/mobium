@@ -70,7 +70,7 @@ func ReleaseBinary(ctx context.Context) (string, error) {
 }
 
 func releaseBinary(ctx context.Context, version, goos, goarch string) (string, error) {
-	// Go stamps a build from a checkout with build metadata (v0.2.0-rc1+dirty)
+	// Go stamps a build from a checkout with build metadata (v0.2.0+dirty)
 	// or a pseudo-version: neither is a release.
 	if version == "" || strings.Contains(version, "+") || pseudoVersion.MatchString(version) {
 		return "", fmt.Errorf("this Go client was not fetched at a release tag, so there is no release binary to match it: "+

@@ -66,7 +66,7 @@ def build(pure: str, dist: str, version: str, out: str) -> list[str]:
     prefix = "-py3-none-any.whl"
     if not base.endswith(prefix):
         sys.exit(f"{base} is not a pure py3-none-any wheel")
-    stem = base[: -len(prefix)]  # mobium-0.1.0
+    stem = base[: -len(prefix)]  # mobium-0.2.0
     dist_info = stem + ".dist-info"
     data = stem + ".data"
 

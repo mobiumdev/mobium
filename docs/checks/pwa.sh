@@ -122,7 +122,7 @@ APK=""; INSTALLED=""
 # home screen alone cannot tell a clip deleted from one hidden on a page.
 CLIPS=""
 [ "$PLATFORM" = ios ] && CLIPS="$HOME/Library/Developer/CoreSimulator/Devices/$DEV/data/Library/WebClips"
-clips() { [ -n "$CLIPS" ] && ls "$CLIPS" 2>/dev/null | sort; }
+clips() { if [ -n "$CLIPS" ]; then ls "$CLIPS" 2>/dev/null | sort; fi; }
 clips > "$CHECK_TMP/clips-before"
 [ "$PLATFORM" = android ] && APK=$(squooshApk)
 ICON=""

@@ -95,7 +95,9 @@ SAID=$($M type "$(ref "password")" "$SECRET")
 echo "$SAID" | grep -q "$SECRET" && fail "the result printed the password: $SAID"
 echo "$SAID" | grep -q "not echoed" || fail "the result does not say the password was not echoed: $SAID"
 [ "$($M eval "passwordIs('$SECRET')")" = "true" ] || fail "the password field does not hold what was typed"
-row "password" "confirmed by the page, not echoed"
+SAID=$($M map; $M find css=input; $M map --json)
+echo "$SAID" | grep -q "$SECRET" && fail "map or find printed the password the field holds"
+row "password" "confirmed by the page, not echoed, and not in the map"
 
 # --- with the keyboard up --------------------------------------------------
 # A tap on a field raises the keyboard, which shrinks the page's viewport and

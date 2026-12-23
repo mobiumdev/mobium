@@ -203,7 +203,35 @@ func lockdownTLS(conn net.Conn, rec *pairRecord) (net.Conn, error) {
 		return nil, fmt.Errorf("TLS with the phone: %w", err)
 	}
 	_ = c.SetDeadline(time.Time{})
-	return c, nil
+	return steppedConn{c}, nil
+}
+
+// maxPhoneWrite is the most one write sends a phone over TLS. The web
+// inspector took a message written whole about half the time once it was past
+// 8 KB, and none of 40 KB, and then answered nothing more; in writes of 4096
+// with a pause between it took every one (CHALLENGES 517).
+const maxPhoneWrite = 4096
+
+// phoneWritePause is that pause. Without it some lengths still hung: 60000
+// bytes every time, 80000 never.
+const phoneWritePause = 2 * time.Millisecond
+
+// steppedConn writes no more than maxPhoneWrite at a time. Its writer holds
+// other writers off until a message is whole, as a TLS connection's must.
+type steppedConn struct{ net.Conn }
+
+func (c steppedConn) Write(b []byte) (int, error) {
+	sent := 0
+	for {
+		if sent > 0 {
+			time.Sleep(phoneWritePause)
+		}
+		n, err := c.Conn.Write(b[sent:min(len(b), sent+maxPhoneWrite)])
+		sent += n
+		if err != nil || sent >= len(b) {
+			return sent, err
+		}
+	}
 }
 
 // lockdownCall sends one request in lockdown's framing — four bytes of

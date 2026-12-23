@@ -7,15 +7,15 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-511 defects, 384 were found only by running against a real device. Forty-seven
+517 defects, 389 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other eighty — 4, 5, 6, 14, 23,
+design rather than in the platform. The other eighty-one — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
 363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427, 461, 484,
-488, 489, 491, 492, 503, 505 and 511 — came from reading code, the compiler, a test, a linter,
+488, 489, 491, 492, 503, 505, 511 and 513 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -10867,6 +10867,144 @@ Map again after a list or a step changes.
 `map` also printed a test id or id that two elements share as each one's
 locator. It now prints one that names the element alone, or none.
 `web-twins.sh` holds a page to what it received.
+
+### 512. `map` printed the password a web field held
+
+**Found by:** mapping a login page after a fill, on an Android 15 emulator
+and an iOS 26.5 simulator, 2026-12-19.
+
+A page element's label is its text, else its value, else its name, and
+nothing asked whether the field was a password. So `map` and `find` gave a
+filled password as its field's label, where 43 had stopped a native screen
+from doing so. A PIN in a text field that the page draws as dots
+(`-webkit-text-security`) was printed by `fill` too.
+
+A field is now secret when it is a password input, when its `autocomplete`
+says password, or when the page draws it as dots; and it stays so after the
+page's own "show password" has made it a text input. Its label is its name,
+a fill does not echo it, nor does `keyboard` in the page's context, `text` and
+`source` give bullets for it, and a trace's map leaves out the text of a page's fields. `web-secrets.sh` fills
+each kind and searches what Mobium says for it.
+
+The same check found that a trace kept what `keyboard --text` typed, into a
+native password field too: only `type`, `fill` and an alert's text were left
+out of a call's arguments, and not from a batch's steps. And `source` paired the page with a copy of it by
+place, where a custom element that adds to itself when copied put the two out
+of step, and the passwords in the markup were printed, in Chrome and in a
+WKWebView. The copy is now made where nothing runs.
+
+`autocomplete="new-password"` is also put on plain fields, to keep a browser
+from filling them. Their text is left out too.
+
+**Not caught:**
+
+- From `NATIVE_APP`, a web password the page has been asked to show, and one
+  only drawn as dots. The platform marks neither as a password.
+- A password already shown before Mobium first looked at the page, or one
+  whose field the page replaces to show it, with no `autocomplete` to say so.
+- A one-time code or a card number, which the page shows as plain text.
+- A screenshot shows what the screen shows.
+
+The keyboard in a page's context takes a field in a cross-origin frame, which
+the page cannot ask about, for a password, and does not echo it.
+
+A short secret in an editable element is replaced wherever the page's text has
+the same characters.
+
+### 513. Native passwords reached output by six side ways
+
+**Found by:** a review that followed typed and held text to every output,
+2026-12-19. Each was shown by a test first. Two were then seen on the Android 15
+emulator, in Aegis: the wait's error gave the master password, and so did the
+trace that recorded it. The same steps after the fix gave it nowhere.
+
+43 kept a password field's text out of its own label, and other paths read it
+for other ends:
+
+- A locator. `map --json` gave a field with no id `text="hunter2"`, and an
+  unnamed icon beside one `role=button within text=hunter2`; a row around a
+  disabled one was named by it. An app has to report the text as typed, as
+  Aegis does.
+- `wait --for text`, whose failure quoted what the field held. It is refused,
+  as `--for value` was.
+- `alert --text`, which echoed what it typed into a secure prompt.
+- `keyboard --text` in a form that moves focus on from a PIN: the error quoted
+  the PIN, and on iOS it could be typed again into the next field, in the
+  clear. A field is now a password if it was one before or after, and nothing
+  is typed again into another.
+- A trace, when a call was refused: a typed text under a name the tool does
+  not have, or a number, or a tool or batch step that does not exist. And the
+  text of `app_clipboard`.
+- `mobium test --debug`, which printed each step whole, and a `fill` whose text
+  begins with a hyphen, which came back as an unknown flag.
+
+`mobium inspect` writes what a person types into the test it records, and says
+so ([guides/inspector.md](guides/inspector.md)).
+
+**Not caught:** a password the app itself is showing, after its "show password":
+the platform no longer marks the field. And a trace keeps what a caller searches
+or waits for.
+
+### 514. `keyboard --text` doubled a field's text in Chrome, now and then
+
+**Found by:** `web-secrets.sh` on an Android 15 emulator, 2026-12-19, failing
+once after passing all day. Typing "ab" four times into a page's field, in
+Chrome, went wrong in 20 fields of 140.
+
+UiAutomator2's server does not type: it sets a field's text. Not asked to
+replace, it reads the field, clears it, reads it again, and adds the old text
+to the new one if the field now reads empty. If it still reads as it did, the
+server takes what is left for a placeholder and drops it. Mobium sent the old
+text and the new together, taking a replacement for what the server always
+does, and so a page that had caught up with the clear held the old text twice.
+The read-back caught it each time, as a failure: "typed "ab" and it holds
+"ababab"".
+
+The request now says `replace`, for `keyboard`, `fill` and `type` alike: none
+wrong in 140. A double was not seen from `fill` or `type`.
+
+### 515. Chrome, frozen behind an app, stopped adb on the Android 15 emulator
+
+**Found by:** the release checklist, 2026-12-19: the emulator stopped
+answering adb in `frames.sh`, on two AVDs the same evening. It is 379 again,
+by the way that entry left open: Chrome's socket does not name its process, so
+it was asked whatever its state. Reproduced with MobiumApp in front and Chrome
+frozen (`am freeze --sticky`): `contexts` took 20 s five times, and adb was
+gone in the sixth.
+
+The browsers running are now looked up by name, and the socket is left alone
+when all of them are frozen. The same six listings took 0.1 s each, adb
+answering after every one. A browser Mobium does not know by name is left out
+while a known one is frozen.
+
+### 516. `text=` confirmed a guess at a password
+
+**Found by:** the check of 513 in Aegis on the Android 15 emulator,
+2026-12-19: with its password typed, `find text=hunter` answered with the
+password field. Nothing printed what it held, and a caller did not need it to:
+a part of it matched, so it could be found a letter at a time. `tap`, `wait`,
+`within` and a dialog's button by its caption compared it the same way.
+
+`text=` now never matches what a password field holds. It still matches the
+placeholder of an empty one, where the platform says it is showing one.
+
+### 517. A message over 8 KB often never reached a real iPhone's web page
+
+**Found by:** `web-type.sh`, `web-actionability.sh` and `frames.sh` on an iPhone
+15 Plus, iOS 27.2.1, 2026-12-19, checking 512: "Runtime.evaluate did not answer
+within 30s", and so did every call after it. The simulator passed all three.
+
+512 took the script that maps a page from 6 KB to 8 KB. It hung 10 times in 14
+where the old one never did, and still hung when sent and not run. What it said
+did not matter, only its length: random letters got through 9 times in 9 at
+7000 bytes, 2 in 9 at 8000 and never at 20000. The build before 512 did the
+same with a long `eval`, so the fault is as old as web pages on a phone. Spaces
+for padding hid it for three rounds.
+
+Written at most 4096 bytes at a time, every message up to 40000 bytes got
+through, and 60000 hung 7 times in 7 while 80000 never did. With 2 ms between
+the writes none hung, 60000 and 200000 included. Why the phone needs it is not
+known.
 
 ## Findings that were not defects
 
