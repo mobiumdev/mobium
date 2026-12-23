@@ -7,19 +7,19 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-518 defects, 389 were found only by running against a real device. Forty-seven
-more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
+520 defects, 389 were found only by running against a real device. Forty-eight
+more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510 and 520 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other eighty-two — 4, 5, 6, 14, 23,
+design rather than in the platform. The other eighty-three — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
 363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427, 461, 484,
-488, 489, 491, 492, 503, 505, 511, 513 and 518 — came from reading code, the compiler, a test, a linter,
+488, 489, 491, 492, 503, 505, 511, 513, 518 and 519 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
-a fresh clone, checking a release's install lines, type-checking — or writing — the documentation site's examples,
+a fresh clone, checking a release's install lines, following the release checklist, type-checking — or writing — the documentation site's examples,
 reviewing the questions of the documentation's evaluation set, synthesized
 sounds, the host's own shell, a clean Windows machine, a person at a
 Windows laptop's keyboard, scanning the public repositories, and the threat model.
@@ -11020,6 +11020,28 @@ the version differently from every other.
 
 The module version now loses its "v" as well. A build between tags gives the
 pseudo-version the same way: `0.0.0-<date>-<commit>`.
+
+### 519. The release checklist's npm loop asked GitHub for each package
+
+**Found by:** following `RELEASE-CHECKLIST.md` to publish v0.2.0's six
+platform packages, 2026-12-23. `npm publish npm/mobium-darwin-arm64-0.2.0.tgz`
+ran `git ls-remote ssh://git@github.com/npm/mobium-darwin-arm64-0.2.0.tgz.git`
+and failed. Nothing was published.
+
+npm reads `<owner>/<name>` as a GitHub repository before a file. Both
+`npm publish` lines in the checklist now start the path with `./`, which is
+what published the six.
+
+### 520. The lock screen's remedy said it could not do what it does
+
+**Found by:** the Python quick start on an Android 15 emulator with mobium's
+PIN, booted cold, 2026-12-23, installed from PyPI 0.2.0. The launch was
+refused because the device was locked, and the error said `mobium lock unlock`
+"unlocks a device with no PIN, pattern or password". It typed mobium's PIN and
+unlocked the emulator (502).
+
+So a reader with that emulator would have unlocked it by hand. The five
+errors that give this remedy now name the emulator with mobium's PIN as well.
 
 ## Findings that were not defects
 
