@@ -7,19 +7,19 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-517 defects, 389 were found only by running against a real device. Forty-seven
+518 defects, 389 were found only by running against a real device. Forty-seven
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508 and 510 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other eighty-one — 4, 5, 6, 14, 23,
+design rather than in the platform. The other eighty-two — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
 363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427, 461, 484,
-488, 489, 491, 492, 503, 505, 511 and 513 — came from reading code, the compiler, a test, a linter,
+488, 489, 491, 492, 503, 505, 511, 513 and 518 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
-a fresh clone, type-checking — or writing — the documentation site's examples,
+a fresh clone, checking a release's install lines, type-checking — or writing — the documentation site's examples,
 reviewing the questions of the documentation's evaluation set, synthesized
 sounds, the host's own shell, a clean Windows machine, a person at a
 Windows laptop's keyboard, scanning the public repositories, and the threat model.
@@ -11005,6 +11005,21 @@ Written at most 4096 bytes at a time, every message up to 40000 bytes got
 through, and 60000 hung 7 times in 7 while 80000 never did. With 2 ms between
 the writes none hung, 60000 and 200000 included. Why the phone needs it is not
 known.
+
+### 518. A binary from `go install` put a "v" before its version
+
+**Found by:** checking v0.2.0's install lines after it was published,
+2026-12-23. `go install github.com/mobiumdev/mobium/cmd/mobium@v0.2.0` printed
+`mobium version v0.2.0`. The release archives, wheels and npm packages print
+`mobium version 0.2.0`.
+
+`make build` stamps the version without the tag's "v". A `go install` build
+cannot be stamped, so it takes the module version the toolchain records, and
+that keeps the "v". A bug report from the one route that needs no clone named
+the version differently from every other.
+
+The module version now loses its "v" as well. A build between tags gives the
+pseudo-version the same way: `0.0.0-<date>-<commit>`.
 
 ## Findings that were not defects
 
