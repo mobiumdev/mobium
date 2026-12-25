@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-523 defects, 391 were found only by running against a real device. Forty-eight
+524 defects, 392 were found only by running against a real device. Forty-eight
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510 and 520 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other eighty-four — 4, 5, 6, 14, 23,
@@ -11105,6 +11105,31 @@ does an iOS alert's own; a row that only goes sideways is named as one. iOS says
 it too: a table there can hold rows it has yet to
 make. Whether an agent now finishes the task is not measured. `locators.sh`
 holds it on both platforms.
+
+### 524. A position between two steps of a two-thumb slider was refused
+
+**Found by:** a review of the change that added the refusal, then the Android 15
+emulator and an iOS simulator, 2026-12-19 (#431). Morpho Market's price range
+goes from $0 to $60 in $1 steps. Filled to 0.46, $27.60, a thumb stopped on $27
+or $28, five drags long, and the fill was refused: five positions of eight on
+Android, one of eight on iOS.
+
+A drag was judged by how near the thumb stopped, and between two steps 17 pixels
+apart it cannot stop within 5.
+
+**Fixed:** two drags that differ by more than half the way and end on the same
+place show that the slider has steps, and none in between. The nearer of the two
+places either side of the position is then the answer.
+
+Two earlier rules were wrong, both in simulation, and reported a miss as filled.
+A thumb that stays put is not on the nearer step: an app may hold it, by a gap it
+keeps between the two. Nor does one drag that stays and a longer one that crosses
+show a step: some sliders jump to the finger past a threshold.
+
+Not covered: Horizon OS, where a drag moves a thumb further than the finger, and
+a position beside a thumb that starts at the screen's edge. On iOS a thumb is
+drawn about 3 pixels off its value, so 0.09, $5.40, takes $6.
+`range-slider.sh` holds it.
 
 ## Findings that were not defects
 
