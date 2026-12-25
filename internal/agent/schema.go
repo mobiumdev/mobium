@@ -2511,7 +2511,9 @@ func GetToolSchemas() []Tool {
 		{
 			Name: "app_find",
 			Description: "Find elements matching a locator and return their refs, without " +
-				"tapping. Locator kinds: text, label, testid, role, class, path. Roles: " +
+				"tapping or scrolling. On Android a list holds only the rows in view, so no match " +
+				"may mean further down: the answer says when a list scrolls, and app_scroll_to " +
+				"looks there. Locator kinds: text, label, testid, role, class, path. Roles: " +
 				strings.Join(roles, ", ") + ".",
 			InputSchema: map[string]interface{}{
 				"type": "object",

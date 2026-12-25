@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-522 defects, 390 were found only by running against a real device. Forty-eight
+523 defects, 391 were found only by running against a real device. Forty-eight
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510 and 520 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other eighty-four — 4, 5, 6, 14, 23,
@@ -11085,6 +11085,26 @@ for its target is sent to the new one, unless it names a frame or an object of
 the page that left. One that was delivered may have run, so it is not sent
 again: it fails at once and says the page moved. `console-load.sh` follows a
 link to another site and back.
+
+### 523. A field below the fold was answered for as if there were none
+
+**Found by:** the weekly agent evaluation on the Android 15 emulator,
+2026-12-24 (#440). `find role=input` on MobiumApp's Dialog Demo said "No
+element matches role=input", with a field two scrolls down. The agent took the
+screen to have no field and gave the task up, as it had on 2026-11-06. `wait`
+timed out with "it is not on screen". On iOS the same `find` lists the field.
+
+Android's tree holds only the rows of a list that are in view. The miss was
+true of the tree and not of the screen.
+
+**Fixed:** when nothing matches and a list on the screen scrolls, `find` and
+`wait` say what the list does not show may not have been searched, and name
+`app_scroll_to`. `find` has it in `notes` as well, and the Inspector shows it. A
+list behind a dialog, a menu, a popover or another screen does not count, nor
+does an iOS alert's own; a row that only goes sideways is named as one. iOS says
+it too: a table there can hold rows it has yet to
+make. Whether an agent now finishes the task is not measured. `locators.sh`
+holds it on both platforms.
 
 ## Findings that were not defects
 

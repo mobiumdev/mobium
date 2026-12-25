@@ -242,7 +242,10 @@ func (h *Handlers) waitOn(ctx context.Context, s *session, args map[string]inter
 		// read refused it; Android's tree holds the dialog's window alone, so
 		// there the same wait timed out. The predicate is pickOne's, so wait
 		// and act agree on both platforms. CHALLENGES 145.
-		notOnScreen := "it is not on screen"
+		notOnScreen, further := "it is not on screen", furtherNote(t)
+		if further != "" {
+			notOnScreen += "; " + further
+		}
 		if d := t.Dialog(); d != nil {
 			var shown []*uitree.Node
 			for _, n := range nodes {
@@ -313,6 +316,9 @@ func (h *Handlers) waitOn(ctx context.Context, s *session, args map[string]inter
 			return true, nil
 		}
 		saw = desc
+		if cond == condCount && !negate && len(nodes) < count && further != "" {
+			saw += "; " + further
+		}
 		return false, nil
 	})
 
