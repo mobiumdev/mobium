@@ -11,6 +11,8 @@
 #   and filled with a position: 0.5, 0.25, 0.75, 0.1 and the ends land
 #   exactly, as the app's own line says — "Price: $15 – $45" — while the
 #   thumbs start at the screen's edges, where a drag is the back gesture.
+# - A position between two $1 steps goes to the nearer: 0.41 is $24.60, and
+#   was refused, the thumb left on $24 or $25 (524).
 # - A fill the other thumb blocks says what it reads — on Android the
 #   thumb is then drawn under the other and only one is in the tree — and
 #   presses nothing on its way; the app is still in front after every fill.
@@ -66,6 +68,12 @@ fill "Range start" 0.1 'Price: $6 – $45'
 fill "Range end" 1 'Price: $6 – $60'
 fill "Range start" 0 'Price: $0 – $60'
 row "ends" "0.1, then each thumb to its end"
+
+fill "Range start" 0.41 'Price: $25 – $60'
+fill "Range start" 0.46 'Price: $28 – $60'
+fill "Range start" 0.21 'Price: $13 – $60'
+fill "Range start" 0 'Price: $0 – $60'
+row "between" "0.41, 0.46 and 0.21 are between steps, and take the nearer"
 
 fill "Range end" 0.5 'Price: $0 – $30'
 out=$($M fill 'label="Range start"' 0.9 2>&1) || fail "a blocked fill failed: $out"

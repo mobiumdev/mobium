@@ -44,10 +44,20 @@ type thumbDrive struct {
 // gain: each drag that moved the thumb without stopping at a stop teaches the
 // next how far the thumb goes per pixel of finger. A thumb that does not end
 // at the position is refused, never reported as moved.
+//
+// But a slider with steps has no thumb between two of them: $1 steps are 17
+// pixels apart on that track, so $24.60 has a stop 7 pixels to one side and 10
+// to the other, and every drag ended on one or the other until the fill was
+// refused (CHALLENGES 524). Once two steps are known to have the position
+// between them and no other step (neighbors), the nearer is where it is.
 func dragThumb(ctx context.Context, n *uitree.Node, position float64, d thumbDrive) error {
-	const drags = 5
+	// A thumb that five drags do not move is refused; one that moves is worth
+	// the more it takes to find two steps.
+	const drags, more = 5, 7
 	slop := d.slop
 	fit := dragFit{gain: 1, lag: float64(slop), slop: float64(slop)}
+	var runs []thumbRun
+	blocked := false // the finger went past the track's end and the thumb stayed
 	for attempt := 0; ; attempt++ {
 		track, other, ok := uitree.RangeThumb(n)
 		if !ok {
@@ -80,10 +90,13 @@ func dragThumb(ctx context.Context, n *uitree.Node, position float64, d thumbDri
 			if abs(at-ox) <= n.Bounds.Width()/2 && pastOther(n, other, x, ox, tol) {
 				return nil
 			}
-			if attempt == drags {
+			if there, ok := across(runs, at, x); ok && abs(at-x) <= abs(there-x) && neighbors(runs, abs(there-at)) {
+				return nil
+			}
+			if attempt >= drags && (blocked || attempt == drags+more || !anyMoved(runs)) {
 				return mobiumerr.New(mobiumerr.NotConfirmed, "%q stopped at %.2f of its track after %d drags, "+
 					"not at %g: a drag on this screen moves the thumb %.1f times as far as the finger, and "+
-					"no drag landed it", n.Label, along(track, inset, at), drags, position, fit.gain).
+					"no drag landed it", n.Label, along(track, inset, at), attempt, position, fit.gain).
 					WithRemedy("read the slider's value in app_map; app_fill again from where it stopped, or drag " +
 						"the thumb with app_swipe, as a finger would")
 			}
@@ -99,6 +112,9 @@ func dragThumb(ctx context.Context, n *uitree.Node, position float64, d thumbDri
 		// from where it takes hold, which is moved in from a screen's sides.
 		need := float64(x - fromX)
 		want := fit.travel(need)
+		if t, ok := probe(runs, at, x, tol, fit.slop); ok && d.maxGain <= 1 && fromX == at {
+			want = t
+		}
 		// Until a drag has said what the gain is, one toward the other thumb
 		// stops where the most gain expected would still leave the two apart:
 		// a Compose thumb carried onto the other on a Horizon OS panel hid
@@ -140,8 +156,157 @@ func dragThumb(ctx context.Context, n *uitree.Node, position float64, d thumbDri
 		now, _ := moved.Bounds.Center()
 		stopped := now <= track.X1+inset+tol || now >= track.X2-inset-tol || abs(now-ox) <= tol
 		fit.add(float64(to-fromX), float64(now-fromX), stopped)
+		// Only where a drag moves a thumb no further than the finger, which
+		// is every phone's measured, are steps looked for.
+		if d.maxGain <= 1 && fromX == at {
+			runs = append(runs, thumbRun{at, to, now, stopped})
+			blocked = abs(now-at) <= 1 && (to <= track.X1 || to >= track.X2)
+		}
 		n = moved
 	}
+}
+
+// thumbRun is a drag: where the thumb was held, where the finger and the thumb
+// ended, and whether an end of the track or the other thumb stopped it.
+type thumbRun struct {
+	from, finger, thumb int
+	held                bool
+}
+
+func (r thumbRun) travel() int { return abs(r.finger - r.from) }
+func (r thumbRun) moved() int  { return abs(r.thumb - r.from) }
+
+func anyMoved(runs []thumbRun) bool {
+	for _, r := range runs {
+		if r.moved() > 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// across is the nearest place to x a drag has left the thumb, on the other side
+// of it from at.
+func across(runs []thumbRun, at, x int) (int, bool) {
+	best, found := 0, false
+	for _, r := range runs {
+		if p := r.thumb; r.moved() > 1 && p != x && (p > x) != (at > x) && (!found || abs(p-x) < abs(best-x)) {
+			best, found = p, true
+		}
+	}
+	return best, found
+}
+
+// travels is the shortest and longest finger travel of the drags that took the
+// thumb exactly gap, or ok is false. One held by an end says nothing: it goes
+// no further however long the drag.
+func travels(runs []thumbRun, gap int) (least, most int, ok bool) {
+	for _, r := range runs {
+		if r.held || abs(r.moved()-gap) > 1 {
+			continue
+		}
+		if t := r.travel(); !ok {
+			least, most, ok = t, t, true
+		} else {
+			least, most = min(least, t), max(most, t)
+		}
+	}
+	return least, most, ok
+}
+
+// neighbors reports whether two places gap apart are a slider's steps with none
+// between. Every finger travel that ends on one step is within a step's width of
+// the others that do, so two that differ by more than half of gap say a step is
+// wider than that, and gap is one step. A thumb without steps goes further for
+// the longer drag, whether it trails the finger or jumps to it, and one that
+// stayed where it was says nothing at all.
+func neighbors(runs []thumbRun, gap int) bool {
+	least, most, ok := travels(runs, gap)
+	return ok && most-least > gap/2+1
+}
+
+// suspectSteps reports whether a drag, after one that moved the thumb, left it
+// where it was or took it back to a place it had been. Drags that only miss go
+// on teaching the fit.
+func suspectSteps(runs []thumbRun) bool {
+	for i, r := range runs {
+		if r.moved() <= 1 {
+			if anyMoved(runs[:i]) {
+				return true
+			}
+			continue
+		}
+		for _, was := range runs[:i] {
+			if abs(r.thumb-was.thumb) <= 1 || was.moved() > 1 && abs(r.thumb-was.from) <= 1 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// probe is the finger's travel for the next drag from at on a slider suspected
+// of steps: across x, or, once drags have ended either side of it, one that says
+// whether the two places are neighbors.
+func probe(runs []thumbRun, at, x, tol int, slop float64) (float64, bool) {
+	if !suspectSteps(runs) {
+		return 0, false
+	}
+	toward := math.Copysign(1, float64(x-at))
+	there, ok := across(runs, at, x)
+	if !ok {
+		stayed := 0
+		for _, r := range runs {
+			if r.moved() <= 1 && abs(r.from-at) <= 1 && (r.finger > r.from) == (x > at) {
+				stayed = max(stayed, r.travel())
+			}
+		}
+		if stayed == 0 {
+			return 0, false
+		}
+		// Nearly twice as far past the slop: what stayed was under half a
+		// step, so this is under one.
+		return toward * (float64(stayed) + 0.9*max(float64(stayed)-slop, float64(abs(x-at)), float64(tol+1))), true
+	}
+	gap := abs(there - at)
+	lag := lagOver(runs, gap, slop)
+	least, most, seen := travels(runs, gap)
+	// The travels that end a step away run from half a step past the lag to one
+	// and a half. Two that are a little inside either end tell the most.
+	near, far := lag+0.7*float64(gap), lag+1.3*float64(gap)+1
+	switch {
+	case neighbors(runs, gap):
+		return toward * (lag + float64(gap)), true
+	case !seen || float64(least)-near > far-float64(most):
+		return toward * max(1, near), true
+	}
+	return toward * far, true
+}
+
+// lagOver is the finger travel a drag loses on a slider whose step is gap: slop,
+// held to what the drags say. One that stayed fell short of half a step, one
+// that went further passed one and a half, and one that went gap did neither.
+func lagOver(runs []thumbRun, gap int, slop float64) float64 {
+	step := float64(gap)
+	lo, hi := math.Inf(-1), math.Inf(1)
+	least, most, seen := travels(runs, gap)
+	if seen {
+		lo, hi = float64(most)-1.5*step, float64(least)-0.5*step
+	}
+	for i, r := range runs {
+		t := float64(r.travel())
+		switch {
+		case r.held:
+		case r.moved() <= 1 && anyMoved(runs[:i]) && (!seen || r.travel() < least):
+			lo = max(lo, t-0.5*step)
+		case r.moved() > gap+1 && (!seen || r.travel() > most):
+			hi = min(hi, t-1.5*step)
+		}
+	}
+	if lo > hi {
+		return slop
+	}
+	return max(lo, min(hi, slop))
 }
 
 // dragFit is how a thumb follows a finger, learned from the drags so far:

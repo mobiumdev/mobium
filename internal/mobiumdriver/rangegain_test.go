@@ -21,10 +21,13 @@ type fakeRange struct {
 	track       uitree.Rect
 	half        int
 	drags       int
-	hideMet     bool    // the start thumb leaves the tree when the two meet
-	maxGain     float64 // the drive's, 1 unless set
-	trueSlop    int     // the slop the slider has, where it is not the one assumed
-	steps       int     // the slider's steps, where it has them
+	hideMet     bool                // the start thumb leaves the tree when the two meet
+	maxGain     float64             // the drive's, 1 unless set
+	trueSlop    int                 // the slop the slider has, where it is not the one assumed
+	steps       int                 // the slider's steps, where it has them
+	cap, gap    int                 // as far as the app lets the start thumb go, and the least it keeps between the two
+	jumps       bool                // past the slop the thumb goes to the finger, not the slop behind it
+	lost        func(drag int) bool // the drags the device drops
 }
 
 const fakeSlop, fakeInset = 21, 5
@@ -43,6 +46,9 @@ func newFakeRange(t *testing.T, gain float64, start, end float64) *fakeRange {
 
 func (f *fakeRange) drag(x1, _, x2, _ int) error {
 	f.drags++
+	if f.lost != nil && f.lost(f.drags) {
+		return nil
+	}
 	d := x2 - x1
 	eff := 0.0
 	slop := f.slop
@@ -51,6 +57,9 @@ func (f *fakeRange) drag(x1, _, x2, _ int) error {
 	}
 	if a := abs(d) - slop; a > 0 {
 		eff = math.Copysign(float64(a)*f.gain, float64(d))
+		if f.jumps {
+			eff = float64(d) * f.gain
+		}
 	}
 	lo, hi := f.track.X1+f.inset, f.track.X2-f.inset
 	snap := func(x int) int {
@@ -63,7 +72,11 @@ func (f *fakeRange) drag(x1, _, x2, _ int) error {
 	// Material's RangeSlider moves the thumb nearer the press, and of two
 	// on one point the one the drag can move.
 	if ds, de := abs(x1-f.start), abs(x1-f.end); ds < de || ds == de && d < 0 {
-		f.start = max(lo, min(f.end, snap(f.start+int(math.Round(eff)))))
+		most := f.end - f.gap
+		if f.cap != 0 {
+			most = min(most, f.cap)
+		}
+		f.start = max(lo, min(most, snap(f.start+int(math.Round(eff)))))
 	} else {
 		f.end = max(f.start, min(hi, snap(f.end+int(math.Round(eff)))))
 	}
