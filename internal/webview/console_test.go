@@ -46,11 +46,13 @@ func TestInstallScriptDoesNotClobber(t *testing.T) {
 	if !strings.Contains(script, "original.apply(console, arguments)") {
 		t.Error("the shim swallows console output instead of passing it on")
 	}
-	// window.onerror must be chained. The published recipe is
-	// `window.onerror = console.error.bind(console)`, which discards whatever
-	// the app installed — a test tool changing the app under test.
-	if !strings.Contains(script, "previous.apply(this, arguments)") {
-		t.Error("the shim replaces window.onerror instead of chaining to it")
+	// window.onerror is the page's: one set here is replaced by the page's own
+	// assignment, and one set after it would replace the page's.
+	if strings.Contains(script, "window.onerror") {
+		t.Error("the shim touches window.onerror, which is the page's")
+	}
+	if !strings.Contains(script, `window.addEventListener("error"`) {
+		t.Error("the shim does not listen for uncaught errors")
 	}
 	// Installing twice must not wrap the console twice, or every message
 	// would be recorded once per installation.

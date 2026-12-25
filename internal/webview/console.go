@@ -35,11 +35,13 @@ const consoleBufferLimit = 500
 //   - **The original console methods are still called.** Capturing output by
 //     swallowing it would make the browser's own devtools go quiet, and anyone
 //     debugging by hand would find the tool had taken their logs away.
-//   - **`window.onerror` is chained, not replaced.** The usual published
-//     recipe is `window.onerror = console.error.bind(console)`, which discards
-//     whatever handler the app installed. An app that reports its own errors
-//     would silently stop doing so — a test tool changing the behavior of the
-//     thing under test, which is the one thing it must never do.
+//   - **Uncaught errors are heard by a listener, not `window.onerror`.** The
+//     capture runs before the page's scripts, so a page that assigned its own
+//     handler replaced one set there, and its errors were lost (CHALLENGES
+//     521). A listener leaves the page's handler alone, and is not replaced.
+//     It listens in the capture phase, so a page's listener that stops the
+//     event does not hide it, and takes only what the window itself was sent:
+//     a failed image or script is heard there too, and is not an error thrown.
 const installConsoleScript = `(() => {
   if (window.__mobiumConsole) { return "already"; }
   const buf = [];
@@ -64,12 +66,10 @@ const installConsoleScript = `(() => {
       if (original) { try { original.apply(console, arguments); } catch (e) {} }
     };
   });
-  const previous = window.onerror;
-  window.onerror = function (message, source, line) {
-    push("error", message + " (" + (source || "?") + ":" + (line || "?") + ")");
-    if (typeof previous === "function") { return previous.apply(this, arguments); }
-    return false;
-  };
+  window.addEventListener("error", (e) => {
+    if (e.target !== window || typeof e.message !== "string") { return; }
+    push("error", e.message + " (" + (e.filename || "?") + ":" + (e.lineno || "?") + ")");
+  }, true);
   window.addEventListener("unhandledrejection", (e) => {
     push("error", "Unhandled promise rejection: " + ((e && e.reason) || "?"));
   });

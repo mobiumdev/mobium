@@ -6,7 +6,12 @@
 # - entered, the log is emptied, and a link is followed to a page that logs
 #   an error and throws in its own scripts as it loads: both are read back;
 # - the page reloaded, both are read back again;
-# - a warning logged after that is read back, so capture goes on after a load.
+# - a warning logged after that is read back, so capture goes on after a load;
+# - a page that assigns its own window.onerror has the error it throws as it
+#   loads and one thrown by a tap read back, once each, its own handler still
+#   called for both, and an image that fails to load is not read as an error;
+# - a page that stops every error event, and has an ErrorEvent class of its
+#   own, has its error read back too (CHALLENGES 521).
 #
 #   docs/checks/console-load.sh <android-emulator | ios-simulator>
 #
@@ -52,6 +57,19 @@ cat > "$TMP/second.html" <<'EOF'
 <body style="font-size:22px"><h1>Second</h1>
 <script>throw new Error("thrown at load 456");</script></body></html>
 EOF
+cat > "$TMP/own.html" <<'EOF'
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Own</title>
+<script>window.seen = []; window.onerror = function (m) { window.seen.push(m); return false; };</script></head>
+<body style="font-size:22px"><h1>Own handler</h1><img src="missing.png" alt="">
+<button id="boom" onclick="setTimeout(function () { throw new Error('own tap 654') }, 0)">Throw</button>
+<script>setTimeout(function () { throw new Error("own load 321"); }, 0);</script></body></html>
+EOF
+cat > "$TMP/stops.html" <<'EOF'
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stops</title>
+<script>class ErrorEvent {} window.addEventListener("error", function (e) { e.stopImmediatePropagation(); }, true);</script></head>
+<body style="font-size:22px"><h1>Stops errors</h1>
+<script>setTimeout(function () { throw new Error("stopped 987"); }, 0);</script></body></html>
+EOF
 check_serve "$TMP"
 if [ "$KIND" = android ]; then adb -s "$DEV" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null; fi
 
@@ -88,4 +106,32 @@ row "reload" "both read back again"
 $M eval 'console.warn("later 789"); "warned"' >/dev/null
 $M logs | grep -q "later 789" || fail "a warning after the load was not read back"
 row "after" "a warning logged later is read back"
+
+# once <text> <what>: the text is in $got exactly once.
+once() {
+  n=$(echo "$got" | grep -c "$1" || true)
+  [ "$n" = 1 ] || fail "$2 is read back $n times, not once: $got"
+}
+$M eval 'location.href = "own.html"; "going"' >/dev/null
+sleep 2
+got=$($M logs)
+once "own load 321" "the error thrown while loading"
+# A failed image has no message and no file name to look for: count instead.
+n=$(echo "$got" | grep -c '^\[error\]' || true)
+[ "$n" = 1 ] || fail "$n errors read back, not the one thrown; an image failed to load as well: $got"
+$M tap css=#boom >/dev/null
+sleep 1
+got=$($M logs)
+once "own tap 654" "the error a tap threw"
+seen=$($M eval 'String(window.seen)')
+for e in "own load 321" "own tap 654"; do
+  echo "$seen" | grep -q "$e" || fail "the page's own window.onerror was not called for \"$e\": $seen"
+done
+row "own handler" "both errors read back once, the page's handler called"
+
+$M eval 'location.href = "stops.html"; "going"' >/dev/null
+sleep 2
+got=$($M logs)
+once "stopped 987" "the error of a page that stops error events"
+row "stopped" "an error whose event the page stops is read back"
 echo "--- passed"
