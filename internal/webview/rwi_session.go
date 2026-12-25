@@ -3,6 +3,7 @@ package webview
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"strings"
@@ -31,6 +32,12 @@ type IOSSession struct {
 	// the errors it has collected that no read has used yet.
 	errorsOn bool
 	uncaught []string
+	// atLoadScript is what runAtLoad registered, for the page's next target.
+	atLoadScript string
+	// coming is the targets the page is moving to, not yet its own.
+	coming map[string]*turnedOn
+	// done is closed when the session is, and ends followTarget.
+	done chan struct{}
 }
 
 // AttachIOS opens a page for evaluation.
@@ -86,7 +93,12 @@ func AttachIOS(ctx context.Context, insp *Inspector, c Context) (*IOSSession, er
 // messages through.
 func (s *IOSSession) setup(ctx context.Context) error {
 	msgs, unsubscribe := s.in.subscribe()
-	defer unsubscribe()
+	following := false
+	defer func() {
+		if !following {
+			unsubscribe()
+		}
+	}()
 
 	if err := s.in.send("_rpc_forwardSocketSetup:", map[string]any{
 		"WIRConnectionIdentifierKey":  s.in.id,
@@ -119,18 +131,26 @@ func (s *IOSSession) setup(ctx context.Context) error {
 			if body == nil {
 				continue
 			}
-			if body["method"] != "Target.targetCreated" {
+			ev, ok := targetEventOf(body)
+			if !ok || ev.Method != "Target.targetCreated" {
 				continue
 			}
-			params, _ := body["params"].(map[string]any)
-			info, _ := params["targetInfo"].(map[string]any)
-			id, _ := info["targetId"].(string)
-			if id == "" {
+			id := ev.Params.TargetInfo.ID
+			if ev.provisional() {
+				s.expect(id)
+				continue
+			}
+			if id == "" || ev.Params.TargetInfo.Type == "frame" {
 				continue
 			}
 			s.mu.Lock()
 			s.targetID = id
+			s.done = make(chan struct{})
+			done := s.done
 			s.mu.Unlock()
+			// The same channel, so no event falls between the two.
+			following = true
+			go s.followTarget(msgs, unsubscribe, done)
 			return nil
 		}
 	}
@@ -160,43 +180,78 @@ func socketData(msg rwiMessage) map[string]any {
 // it unwrapped answers "'Runtime' domain was not found", which reads like a
 // missing feature rather than a missing envelope and is the single most
 // misleading error in this protocol.
+//
+// A command WebKit refused because its target was gone never ran, so it is
+// sent again to the target the page has now, unless it names something of the
+// page that left. One that was delivered may have run, so it is not sent
+// again: the page left before answering, and that is the answer.
 func (s *IOSSession) call(ctx context.Context, method string, params map[string]any) (json.RawMessage, error) {
-	s.mu.Lock()
-	s.nextID++
-	inner := s.nextID
-	outer := s.nextID + 100000
-	target := s.targetID
-	s.mu.Unlock()
-
-	if target == "" {
-		return nil, mobiumerr.New(mobiumerr.NoSuchContext, "this page has no target; it was closed or never finished opening")
+	for {
+		s.mu.Lock()
+		target := s.targetID
+		s.mu.Unlock()
+		if target == "" {
+			return nil, mobiumerr.New(mobiumerr.NoSuchContext, "this page has no target; it was closed or never finished opening")
+		}
+		result, err := s.callOn(ctx, target, method, params)
+		if !errors.Is(err, errTargetMissing) {
+			return result, err
+		}
+		if err := s.nextTarget(ctx, target); err != nil {
+			return nil, err
+		}
+		if ofOnePage(params) {
+			return nil, errMoved(method)
+		}
 	}
+}
 
-	// Subscribe before sending: the reply can arrive before Write returns.
-	msgs, unsubscribe := s.in.subscribe()
-	defer unsubscribe()
+// errTargetMissing is callOn's answer when WebKit no longer had the target.
+var errTargetMissing = mobiumerr.New(mobiumerr.NoSuchContext, "the inspector's target is gone")
 
+func (s *IOSSession) newID() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nextID++
+	return s.nextID
+}
+
+// outerID is the envelope's id for the command inside it with id inner.
+func outerID(inner int) int { return inner + 100000 }
+
+// sendTo sends one command to target, without waiting for its reply.
+func (s *IOSSession) sendTo(target string, inner int, method string, params map[string]any) error {
 	command, err := json.Marshal(map[string]any{"id": inner, "method": method, "params": params})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	envelope, err := json.Marshal(map[string]any{
-		"id": outer, "method": "Target.sendMessageToTarget",
+		"id": outerID(inner), "method": "Target.sendMessageToTarget",
 		"params": map[string]any{"targetId": target, "message": string(command)},
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if err := s.in.send("_rpc_forwardSocketData:", map[string]any{
+	return s.in.send("_rpc_forwardSocketData:", map[string]any{
 		"WIRConnectionIdentifierKey":  s.in.id,
 		"WIRApplicationIdentifierKey": s.app,
 		"WIRPageIdentifierKey":        s.page,
 		"WIRSenderKey":                s.in.id,
 		"WIRSocketDataKey":            envelope,
-	}); err != nil {
+	})
+}
+
+func (s *IOSSession) callOn(ctx context.Context, target, method string, params map[string]any) (json.RawMessage, error) {
+	// Subscribe before sending: the reply can arrive before Write returns.
+	msgs, unsubscribe := s.in.subscribe()
+	defer unsubscribe()
+
+	inner := s.newID()
+	if err := s.sendTo(target, inner, method, params); err != nil {
 		return nil, err
 	}
 
+	delivered, left := false, false
 	timeout := time.After(rwiTimeout)
 	for {
 		select {
@@ -209,7 +264,25 @@ func (s *IOSSession) call(ctx context.Context, method string, params map[string]
 				return nil, s.in.failure("waiting for " + method)
 			}
 			body := socketData(msg)
-			if body == nil || body["method"] != "Target.dispatchMessageFromTarget" {
+			if body == nil {
+				continue
+			}
+			// WebKit answers the envelope as it passes the command on, or
+			// refuses it. The target's end can be read before either, from
+			// before the command was sent, and says nothing of it alone.
+			if id, ok := body["id"].(float64); ok && int(id) == outerID(inner) {
+				if body["error"] != nil {
+					return nil, refusedEnvelope(method, body["error"])
+				}
+				delivered = true
+			}
+			if ev, ok := targetEventOf(body); ok && ev.gone(target) {
+				left = true
+			}
+			if delivered && left {
+				return nil, errMoved(method)
+			}
+			if body["method"] != "Target.dispatchMessageFromTarget" {
 				continue
 			}
 			params, _ := body["params"].(map[string]any)
@@ -230,6 +303,16 @@ func (s *IOSSession) call(ctx context.Context, method string, params map[string]
 			return reply.Result, nil
 		}
 	}
+}
+
+// refusedEnvelope reads WebKit's refusal to pass a command on.
+func refusedEnvelope(method string, refusal any) error {
+	e, _ := refusal.(map[string]any)
+	text, _ := e["message"].(string)
+	if strings.Contains(text, "Missing target") {
+		return errTargetMissing
+	}
+	return mobiumerr.New(mobiumerr.DeviceServer, "%s: %s", method, text)
 }
 
 // evalGroup is the object group Evaluate's handles are kept in, released
@@ -384,6 +467,10 @@ func (s *IOSSession) Close() error {
 	})
 	s.mu.Lock()
 	s.targetID = ""
+	if s.done != nil {
+		close(s.done)
+		s.done = nil
+	}
 	s.mu.Unlock()
 	return err
 }
