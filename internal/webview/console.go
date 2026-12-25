@@ -157,8 +157,25 @@ func (s *IOSSession) runAtLoad(ctx context.Context, script string) error {
 	if err := s.enablePage(ctx); err != nil {
 		return err
 	}
-	_, err := s.call(ctx, "Page.setBootstrapScript", map[string]any{"source": script})
-	return err
+	s.mu.Lock()
+	before := s.targetID
+	s.mu.Unlock()
+	if _, err := s.call(ctx, "Page.setBootstrapScript", map[string]any{"source": script}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.atLoadScript = script
+	now := s.targetID
+	var commands []command
+	if now != before {
+		// The page moved meanwhile, and its new target was given no script.
+		commands = s.missing(&turnedOn{page: s.pageOn, console: true})
+		s.pageOn = true
+	}
+	s.mu.Unlock()
+	s.sendAll(now, commands)
+	s.prepareComing()
+	return nil
 }
 
 // Console returns what the page has logged since the last call, installing the

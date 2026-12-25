@@ -28,6 +28,7 @@ func (s *IOSSession) watchErrors(ctx context.Context) error {
 	}
 	s.errorsOn = true
 	s.mu.Unlock()
+	defer s.prepareComing()
 
 	msgs, unsubscribe := s.in.subscribe()
 	ready := make(chan struct{})

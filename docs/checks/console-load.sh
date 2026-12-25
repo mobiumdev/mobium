@@ -11,7 +11,10 @@
 #   loads and one thrown by a tap read back, once each, its own handler still
 #   called for both, and an image that fails to load is not read as an error;
 # - a page that stops every error event, and has an ErrorEvent class of its
-#   own, has its error read back too (CHALLENGES 521).
+#   own, has its error read back too (CHALLENGES 521);
+# - a link followed to another site, localhost to 127.0.0.1, and then back:
+#   the page answers at once, and what it logged and threw as it loaded is
+#   read back (CHALLENGES 522).
 #
 #   docs/checks/console-load.sh <android-emulator | ios-simulator>
 #
@@ -49,7 +52,7 @@ at_exit cleanup
 
 cat > "$TMP/first.html" <<'EOF'
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>First</title></head>
-<body style="font-size:22px"><h1>First</h1><a id="next" href="second.html">Second page</a></body></html>
+<body style="font-size:22px"><h1>First</h1><a id="next" href="second.html">Second page</a><p><a href="http://127.0.0.1:__PORT__/second.html">Other site</a></p></body></html>
 EOF
 cat > "$TMP/second.html" <<'EOF'
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Second</title>
@@ -71,6 +74,7 @@ cat > "$TMP/stops.html" <<'EOF'
 <script>setTimeout(function () { throw new Error("stopped 987"); }, 0);</script></body></html>
 EOF
 check_serve "$TMP"
+sed "s/__PORT__/$PORT/" "$TMP/first.html" > "$TMP/first.tmp" && mv "$TMP/first.tmp" "$TMP/first.html"
 if [ "$KIND" = android ]; then adb -s "$DEV" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null; fi
 
 $M open "http://localhost:$PORT/first.html?$TOKEN" >/dev/null
@@ -134,4 +138,25 @@ sleep 2
 got=$($M logs)
 once "stopped 987" "the error of a page that stops error events"
 row "stopped" "an error whose event the page stops is read back"
+
+# host <want>: the page answers with its host, and does not take 30 s to.
+host() {
+  start=$(date +%s)
+  got=$($M eval 'location.host' 2>&1) || fail "after a link to another site the page does not answer: $got"
+  [ "$got" = "$1:$PORT" ] || fail "the page is on $got, not $1:$PORT"
+  took=$(($(date +%s) - start))
+  [ "$took" -lt 10 ] || fail "the page took $took s to answer after a link to another site"
+}
+$M eval 'location.href = "first.html"; "going"' >/dev/null
+sleep 2
+$M logs >/dev/null
+$M tap 'text="Other site"' >/dev/null
+sleep 2
+host 127.0.0.1
+loaded "after a link to another site"
+$M eval "location.href = 'http://localhost:$PORT/second.html'; 'going'" >/dev/null
+sleep 2
+host localhost
+loaded "after going back to the first site"
+row "other site" "answers at once, load-time error and throw read back, twice"
 echo "--- passed"

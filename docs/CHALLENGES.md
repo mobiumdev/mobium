@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-521 defects, 389 were found only by running against a real device. Forty-eight
+522 defects, 390 were found only by running against a real device. Forty-eight
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510 and 520 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other eighty-four — 4, 5, 6, 14, 23,
@@ -11060,6 +11060,31 @@ listens in the capture phase, so a page that stops the event does not hide the
 error, and takes only events sent to the window itself, so a failed image is
 not read as one. `console-load.sh` holds all three. A page that replaces a
 `console` method as it loads can still hide those lines.
+
+### 522. A page that moved to another site stopped answering on iOS
+
+**Found by:** checking 521 on a real iPhone, iOS 27.2.1, 2026-12-24: MobiumApp's
+WebView sent to another site answered nothing more (#441). A tapped link in
+Safari on the iOS 26.5 simulator did the same. `eval`, `map` and `logs` each
+waited 30 seconds and failed. Entering the context again got the page back,
+and `logs` then said a page that had thrown logged nothing.
+
+WebKit gives a page a new target when it moves to another site. It announces
+the new one as provisional, says when it takes over, and destroys the old one.
+Mobium kept the target it attached to. WebKit refused each command at once,
+"Missing target for given targetId", and that reply was not read.
+
+**Fixed:** the session follows the page to its new target. The provisional
+target is given the capture and the domains the old one had, about 45 ms
+before it took over on the simulator, so what the page throws as it loads is
+kept: 20 moves of 20 there. On the iPhone the capture was in place after 20
+moves of 20. A context entered during a move is given the same.
+WebKit lists a page's targets in no order, a frame's or the provisional one
+first at times, so the session takes neither for the page. A command refused
+for its target is sent to the new one, unless it names a frame or an object of
+the page that left. One that was delivered may have run, so it is not sent
+again: it fails at once and says the page moved. `console-load.sh` follows a
+link to another site and back.
 
 ## Findings that were not defects
 
