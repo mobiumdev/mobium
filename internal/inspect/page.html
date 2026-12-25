@@ -300,7 +300,7 @@ code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
       $('found').className = f.error ? 'bad' : hits.length === 1 ? 'ok' : 'muted';
       $('found').textContent = f.error ? f.error :
         hits.length === 1 ? '1 match — a test can use it as it is.' :
-        hits.length === 0 ? 'No match on this screen.' :
+        hits.length === 0 ? ['No match on this screen.', ...(f.notes || [])].join(' ') :
         `${hits.length} matches, outlined — an action would refuse it as ambiguous; narrow it with ,role=… or pick one from the screen.`;
     } catch (e) { $('found').textContent = String(e); }
     draw();

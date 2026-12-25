@@ -20,7 +20,10 @@
 #     part of every title, and "Item" is none of them;
 #   - nth picks one of what is shown, in reading order: the third Delete is
 #     Item 3's;
-#   - a switch is scoped like a button: Starred within Item 3.
+#   - a switch is scoped like a button: Starred within Item 3;
+#   - a row further down is never just "not there": `find` and `wait` either
+#     have it, as iOS does, or say the list scrolls and name app_scroll_to,
+#     and after that scroll `find` has it (CHALLENGES 523).
 #
 # Passed on the iPhone 17 Pro simulator (iOS 26.5) and the Android 15
 # emulator. Nothing here changes the device: Starred is the app's own.
@@ -47,6 +50,20 @@ $M launch "$APP" >/dev/null
 $M scroll-to 'text="Table Demo"' >/dev/null 2>&1 || true
 $M tap 'text="Table Demo"' >/dev/null || fail "MobiumApp has no Table Demo — rebuild it (mobium-app's Table Demo)"
 $M wait testid=tableOutcome >/dev/null || fail "the Table Demo did not open"
+
+# further <what> <answer>: a miss that says where to look next.
+further() {
+  case "$2" in *app_scroll_to*) ;; *) fail "$1 answers a row further down as if there were none: $2" ;; esac
+}
+# On iOS the row is in the tree, so find lists it and wait says it is off screen.
+got=$($M find 'text="Item 25"' 2>&1)
+case "$got" in "No element matches"*) further find "$got" ;; esac
+got=$($M wait 'text="Item 25"' --timeout 1s 2>&1) && fail "Item 25 is on screen already, so this proves nothing"
+further wait "$got"
+$M scroll-to 'text="Item 25"' >/dev/null || fail "no Item 25 after the scroll the answer names"
+$M find 'text="Item 25"' 2>&1 | grep -q "^No element matches" && fail "Item 25 is on screen and find has none"
+row "further down" "find and wait name the scroll, and it finds the row"
+$M scroll-to 'text="Item 1"' --direction up >/dev/null || fail "could not scroll back to Item 1"
 
 # outcome <text>: the app says it received exactly that.
 outcome() {

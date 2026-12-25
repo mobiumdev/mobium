@@ -219,6 +219,7 @@ func target(e agent.ElementView) string {
 type Found struct {
 	Locator string              `json:"locator"`
 	Matches []agent.ElementView `json:"matches"`
+	Notes   []string            `json:"notes,omitempty"`
 	Error   string              `json:"error,omitempty"`
 }
 
@@ -236,9 +237,10 @@ func (s *Server) find(w http.ResponseWriter, r *http.Request) {
 	} else {
 		var v struct {
 			Elements []agent.ElementView `json:"elements"`
+			Notes    []string            `json:"notes"`
 		}
 		decode(res.StructuredContent, &v)
-		out.Matches = v.Elements
+		out.Matches, out.Notes = v.Elements, v.Notes
 	}
 	reply(w, out)
 }

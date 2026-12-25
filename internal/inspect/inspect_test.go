@@ -174,7 +174,25 @@ func (f *finder) call(tool string, args map[string]interface{}) (*agent.ToolsCal
 	case `label="More",role=button,nth=3`:
 		els = []agent.ElementView{more(500)}
 	}
-	return &agent.ToolsCallResult{StructuredContent: map[string]interface{}{"elements": els}}, nil
+	out := map[string]interface{}{"elements": els}
+	if loc == "testid=below" {
+		out["notes"] = []string{"a list on this screen scrolls"}
+	}
+	return &agent.ToolsCallResult{StructuredContent: out}, nil
+}
+
+// What find says of a miss reaches the page: a field below the fold was "No
+// match on this screen." and no more (CHALLENGES 523).
+func TestFindPassesOnWhatAMissSays(t *testing.T) {
+	s, err := New((&finder{}).call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.addr = "127.0.0.1:4321"
+	w := do(s, "POST", "127.0.0.1:4321", "/"+s.Token+"/find", `{"locator":"testid=below"}`)
+	if !strings.Contains(w.Body.String(), `"notes":["a list on this screen scrolls"]`) {
+		t.Errorf("answered %s", w.Body)
+	}
 }
 
 // A ref lasts one map, so an element map gave no locator of its own — one

@@ -808,6 +808,51 @@ func loadingNote(tree *uitree.Tree) string {
 		"where this map does — app_scroll_to waits for it to load, or map again once it has"
 }
 
+// furtherNote says a miss may be further down a list, or "" when nothing in
+// reach scrolls. Android's tree holds only the rows in view, so a field below
+// the fold read as one that did not exist, and an agent gave its task up twice
+// (CHALLENGES 523). iOS lists most rows out of view, but not those a table has
+// yet to make.
+//
+// What is behind a dialog, a menu, a popover or another screen is not in
+// reach, and the keyboard's own list holds no element of the app. An iOS alert
+// keeps its text in a scroll view of its own, and is answered, not scrolled.
+// A row that only goes sideways is named as one: app_scroll_to refuses to
+// scroll it down (CHALLENGES 358).
+func furtherNote(tree *uitree.Tree) string {
+	dialog, menu, keyboard := tree.Dialog(), tree.OpenMenu(), tree.Keyboard()
+	if dialog != nil && (dialog.Class == "XCUIElementTypeAlert" || dialog.Class == "XCUIElementTypeSheet") {
+		return ""
+	}
+	in := func(n, front *uitree.Node) bool { return n == front || n.Within(front) }
+	list, sideways := false, false
+	tree.WalkFront(func(n *uitree.Node) bool {
+		if !n.Scrollable || n.Bounds.Empty() || tree.CoveredByScreen(n) || keyboard != nil && in(n, keyboard) {
+			return true
+		}
+		for _, front := range []*uitree.Node{dialog, menu} {
+			if front != nil && !in(n, front) {
+				return true
+			}
+		}
+		if strings.HasSuffix(n.Class, "HorizontalScrollView") {
+			sideways = true
+		} else {
+			list = true
+		}
+		return true
+	})
+	switch {
+	case list:
+		return "a list on this screen scrolls, and what it does not show may not have been searched — " +
+			"app_scroll_to with this locator and a direction looks further"
+	case sideways:
+		return "a row on this screen scrolls sideways, and what it does not show may not have been searched — " +
+			"app_scroll_to with this locator and direction right or left looks further"
+	}
+	return ""
+}
+
 // hiddenNote says how much of a real phone's own screen was left out: its
 // notifications and system UI are its owner's (CHALLENGES 422).
 func hiddenNote(tree *uitree.Tree) string {
@@ -1183,6 +1228,11 @@ func (h *Handlers) find(ctx context.Context, args map[string]interface{}) (*Tool
 	if err != nil {
 		return nil, err
 	}
+	return h.findOn(ctx, s, args)
+}
+
+// findOn is app_find once the device is resolved.
+func (h *Handlers) findOn(ctx context.Context, s *session, args map[string]interface{}) (*ToolsCallResult, error) {
 	dev, driver := s.dev, s.driver
 	raw := stringArg(args, "locator")
 	if raw == "" {
@@ -1232,7 +1282,12 @@ func (h *Handlers) find(ctx context.Context, args map[string]interface{}) (*Tool
 		if h.lockedNote(ctx, s, tree) != "" {
 			return nil, lockedOver(loc)
 		}
-		return Result(fmt.Sprintf("No element matches %s", loc), view), nil
+		text := fmt.Sprintf("No element matches %s", loc)
+		if note := furtherNote(tree); note != "" {
+			view.Notes = append(view.Notes, note)
+			text += "\n" + note
+		}
+		return Result(text, view), nil
 	}
 	return Result(strings.Join(lines, "\n"), view), nil
 }
