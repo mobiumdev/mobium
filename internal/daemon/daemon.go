@@ -172,9 +172,6 @@ func (d *Daemon) Shutdown() {
 	})
 }
 
-// SocketPath is where the daemon is listening; empty before Run binds.
-func (d *Daemon) SocketPath() string { return d.socketPath }
-
 func (d *Daemon) touchActivity() {
 	d.mu.Lock()
 	d.lastActivity = time.Now()

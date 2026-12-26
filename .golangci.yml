@@ -60,7 +60,7 @@ linters:
     staticcheck:
       checks:
         - all
-        # ST1005 wants error strings uncapitalised and without trailing
+        # ST1005 wants error strings uncapitalized and without trailing
         # punctuation. This project requires the opposite: an
         # error that suggests a remedy must suggest one that can work, and
         # several errors here are multi-line prose telling the reader what to

@@ -67,12 +67,8 @@ func (s *Server) Run() error {
 	}
 }
 
-// HandleRequest parses and routes one JSON-RPC message, returning nil for a
-// notification. Exported for tests that drive the protocol without stdio.
-func (s *Server) HandleRequest(data []byte) *Response {
-	return s.handleRequest(data)
-}
-
+// handleRequest parses and routes one JSON-RPC message, returning nil for a
+// notification.
 func (s *Server) handleRequest(data []byte) *Response {
 	var req Request
 	if err := json.Unmarshal(data, &req); err != nil {

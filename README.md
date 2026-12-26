@@ -457,7 +457,7 @@ Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Code
 published before this change was MIT licensed, and stays MIT for anyone who
 has it.
 
-Built binaries statically link a few Go libraries under MIT, BSD and
+Built binaries statically link Go libraries under MIT, BSD and
 Apache-2.0 licenses; they are listed, with their notices, in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The two device-side agents
 (the UiAutomator2 server, Apache-2.0, and WebDriverAgent, whose LICENSE file
