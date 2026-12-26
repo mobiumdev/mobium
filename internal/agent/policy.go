@@ -29,6 +29,9 @@ type Policy struct {
 	// Device, when set, is the only device a call may name; a call that names
 	// none goes to it. mobium mcp --device sets it.
 	Device string
+	// Tools, when not empty, are the only tools an agent is offered and may
+	// call, in a batch's steps too. mobium mcp --tools sets it.
+	Tools []string
 	// MaxCalls, when above zero, is how many tool calls this Mobium makes,
 	// each step of a batch counted; MaxDuration how long after it started
 	// it takes them. Past either, every call is refused. CHALLENGES 491.
@@ -169,8 +172,38 @@ func SplitApps(s string) []string {
 	return apps
 }
 
+// ParseTools reads a comma-separated list of tools. A name that is no tool is
+// refused, so a slip shows where Mobium starts and not as a tool the agent
+// lacks, and so is an empty list, which would otherwise allow every tool.
+func ParseTools(s string) ([]string, error) {
+	tools, known := SplitApps(s), ToolNames()
+	if len(tools) == 0 {
+		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "the tool list is empty: name at least one, e.g. app_map,app_tap, or leave --tools out to offer them all")
+	}
+	for _, t := range tools {
+		if !slices.Contains(known, t) {
+			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%q is not a tool (have: %s)", t, strings.Join(known, ", "))
+		}
+	}
+	return tools, nil
+}
+
+// offers says whether p's tool list, when it has one, holds a tool.
+func (p Policy) offers(tool string) bool {
+	return len(p.Tools) == 0 || slices.Contains(p.Tools, tool)
+}
+
+// permitTool refuses a tool p's list leaves out.
+func (p Policy) permitTool(name string) error {
+	if p.offers(name) {
+		return nil
+	}
+	return mobiumerr.New(mobiumerr.NotPermitted, "%s is not one of the tools this Mobium offers (mobium mcp --tools)", name).
+		WithRemedy("use one of the tools that are listed; only whoever starts Mobium can change the list")
+}
+
 // Merge is p with q's restrictions added: either read-only makes it
-// read-only, and both app lists must allow an app.
+// read-only, and both app lists must allow an app, as both tool lists a tool.
 func (p Policy) Merge(q Policy) Policy {
 	out := Policy{ReadOnly: p.ReadOnly || q.ReadOnly, Device: p.Device,
 		MaxCalls: lowest(p.MaxCalls, q.MaxCalls), MaxDuration: lowest(p.MaxDuration, q.MaxDuration),
@@ -184,6 +217,21 @@ func (p Policy) Merge(q Policy) Policy {
 			out.Device = "\x00none"
 		} else {
 			out.Device = q.Device
+		}
+	}
+	switch {
+	case len(p.Tools) == 0:
+		out.Tools = q.Tools
+	case len(q.Tools) == 0:
+		out.Tools = p.Tools
+	default:
+		for _, t := range p.Tools {
+			if q.offers(t) {
+				out.Tools = append(out.Tools, t)
+			}
+		}
+		if len(out.Tools) == 0 {
+			out.Tools = []string{"\x00none"}
 		}
 	}
 	switch {
@@ -236,7 +284,7 @@ func (h *Handlers) spend(name string) error {
 
 // Active says whether p restricts anything.
 func (p Policy) Active() bool {
-	return p.ReadOnly || len(p.Apps) > 0 || p.Device != "" || len(p.AllowLinks) > 0 || len(p.DenyLinks) > 0
+	return p.ReadOnly || len(p.Apps) > 0 || p.Device != "" || len(p.Tools) > 0 || len(p.AllowLinks) > 0 || len(p.DenyLinks) > 0
 }
 
 func (p Policy) allows(app string) bool {
@@ -280,6 +328,9 @@ func (p Policy) permit(name string, args map[string]interface{}, foreground func
 	opens func(url string) (string, error)) error {
 	if !p.Active() {
 		return nil
+	}
+	if err := p.permitTool(name); err != nil {
+		return err
 	}
 	if named, _ := args["device"].(string); p.Device != "" && named != "" && named != p.Device {
 		return mobiumerr.New(mobiumerr.NotPermitted, "%s names %s, and this Mobium may use only %s",
@@ -473,7 +524,9 @@ func deviceLinkHandler(ctx context.Context, s *session, url string) (string, err
 func (h *Handlers) SetPolicy(p Policy) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.policy = h.policy.Merge(p)
+	merged := h.policy.Merge(p)
+	h.policy = merged
+	h.limits.Store(&merged)
 }
 
 // Policy is what the handlers enforce.

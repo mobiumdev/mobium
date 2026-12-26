@@ -9,23 +9,30 @@ import (
 )
 
 // deviceParam is accepted by every tool that touches a device: it pins the
-// call to one serial when more than one emulator is running.
+// call to one serial when more than one emulator is running. It and driver
+// are in nearly every schema, so each is a few words there and is explained
+// once, in Instructions.
 func deviceParam() map[string]interface{} {
 	return map[string]interface{}{
-		"type": "string",
-		"description": "Device serial to target, e.g. \"emulator-5554\". " +
-			"Omit when only one device is running.",
+		"type":        "string",
+		"description": "Serial or UDID. Omit if only one device runs.",
 	}
 }
+
+// Instructions is what the MCP server says once, when a client connects. Not
+// every client passes it to the model, so no schema depends on it.
+const Instructions = "Most tools take device and driver, both optional. " +
+	"device is a serial or UDID from app_devices, e.g. \"emulator-5554\"; omit it when only one device is running. " +
+	"driver is \"uiautomator2\" (the default for Android: fast, installs a server APK on first use), " +
+	"\"uiautomator\" (Android: installs nothing, slower, cannot type) or " +
+	"\"wda\" (WebDriverAgent: iOS simulators and iPhones); omit it for the device's default."
 
 func withDevice(props map[string]interface{}) map[string]interface{} {
 	props["device"] = deviceParam()
 	props["driver"] = map[string]interface{}{
-		"type": "string",
-		"description": "Driver to use: \"uiautomator2\" (default for Android; fast, installs " +
-			"a server APK on first use), \"uiautomator\" (Android, installs nothing, slower, " +
-			"cannot type), or \"wda\" (WebDriverAgent: iOS simulators and iPhones).",
-		"enum": []string{"uiautomator2", "uiautomator", "wda"},
+		"type":        "string",
+		"description": "Omit for the default. wda is iOS; uiautomator cannot type.",
+		"enum":        []string{"uiautomator2", "uiautomator", "wda"},
 	}
 	return props
 }

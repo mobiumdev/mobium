@@ -39,6 +39,11 @@ func TestInitialize(t *testing.T) {
 	if res.Capabilities.Tools == nil {
 		t.Error("server did not advertise tools capability")
 	}
+	for _, d := range []string{"uiautomator2", "uiautomator", "wda"} {
+		if !strings.Contains(res.Instructions, `"`+d+`"`) {
+			t.Errorf("the instructions do not explain %s: %q", d, res.Instructions)
+		}
+	}
 }
 
 func TestInitializedIsANotification(t *testing.T) {

@@ -123,10 +123,14 @@ The handshake, as sent and answered:
     "serverInfo": {
       "name": "mobium",
       "version": "0.2.0-dev"
-    }
+    },
+    "instructions": "Most tools take device and driver, both optional. …"
   }
 }
 ```
+
+`instructions`, cut short here, explains `device` and `driver` once. Some clients do not pass it to the model, so each schema also stands
+alone.
 
 `tools/list` answers with every tool, each marked read-only or not;
 [API.md](../API.md) lists and counts them. One, with its description cut
@@ -318,7 +322,7 @@ disconnects.
 
 ## 7. Limiting what an agent can do
 
-Five limits, set by whoever starts Mobium and never by a call, so the
+Six limits, set by whoever starts Mobium and never by a call, so the
 agent cannot lift them. Links have two more, an allow list and a deny list:
 [the links guide](links.md) covers them.
 
@@ -326,6 +330,7 @@ agent cannot lift them. Links have two more, an allow list and a deny list:
 claude mcp add mobium -- mobium mcp --read-only              # look, never act
 claude mcp add mobium -- mobium mcp --apps dev.mobium.shop    # act only in this app
 claude mcp add mobium -- mobium mcp --device emulator-5554    # use only this device
+claude mcp add mobium -- mobium mcp --tools app_map,app_find,app_tap,app_type,app_screenshot  # offer only these
 claude mcp add mobium -- mobium mcp --max-calls 200 --max-duration 30m  # bound the run
 ```
 
@@ -364,6 +369,24 @@ machine, a phone plugged in included:
 ```
 app_launch names emulator-5554, and this Mobium may use only B2580DC0-1C76-4B2E-ADD3-802A58033078
 next: leave device out: every call goes to B2580DC0-1C76-4B2E-ADD3-802A58033078; the device is set where Mobium is started (mobium mcp --device)
+```
+
+**`--tools`**, a comma-separated list, is the only tools the agent is offered
+and may call. A tool left out is not in `tools/list`, and calling it is
+refused. A batch with such a step is refused before its first step runs, and
+`app_batch` itself must be on the list to be used. A name that is no tool is
+refused when Mobium starts. With `--read-only`, a tool must pass both, and
+Mobium does not start when none does. Descriptions and remedies may still name
+a tool that is not offered.
+
+It is also how to fit a small model. A client that gives the model every
+tool's name, description and input schema gives it 111 KB for all 80, and
+6 KB for the five above (2026-12-26). A client that loads tools on demand
+does not need it.
+
+```
+app_text is not one of the tools this Mobium offers (mobium mcp --tools)
+next: use one of the tools that are listed; only whoever starts Mobium can change the list
 ```
 
 **`--max-calls`** is how many tool calls the agent may make, each step of

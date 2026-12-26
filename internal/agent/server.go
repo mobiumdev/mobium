@@ -142,6 +142,7 @@ func Route(req Request, h *Handlers, version string,
 			ProtocolVersion: ProtocolVersion,
 			Capabilities:    ServerCapabilities{Tools: &ToolsCapability{}},
 			ServerInfo:      ServerInfo{Name: "mobium", Version: version},
+			Instructions:    Instructions,
 		}, nil
 	case "initialized", "notifications/initialized":
 		return nil, nil
@@ -165,6 +166,12 @@ func CallTool(params json.RawMessage, h *Handlers) (interface{}, *Error) {
 		return nil, &Error{Code: InvalidParams, Message: "Invalid params", Data: err.Error()}
 	}
 	if Stateless(p.Name) {
+		// It goes round permitCall, which holds every other tool to the policy.
+		if limits := h.limits.Load(); limits != nil {
+			if err := limits.permitTool(p.Name); err != nil {
+				return ErrorResult(err), nil
+			}
+		}
 		res, err := h.callStateless(p.Name, p.Arguments, nil)
 		if err != nil {
 			return ErrorResult(err), nil
