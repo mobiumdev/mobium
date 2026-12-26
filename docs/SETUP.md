@@ -873,7 +873,8 @@ so.** A phone plugged into a node is usually somebody's, and a grid run on it
 would install, tap and change settings; so a physical device is routed to
 only when the node's own environment sets `MOBIUM_GRID_PHONES=1` — the
 node's choice, never the caller's. Until then it is listed as not offered,
-and a run that asks for it by serial is told so.
+and a run that asks for it by serial is told so. The node's own desktop, a
+Mac or a Windows PC, is listed and never lent.
 
 **`mobium grid status`** prints each node's devices — platform, OS, model,
 state — who holds each and for how long, the nodes not answering, and the

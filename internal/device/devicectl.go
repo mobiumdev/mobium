@@ -538,11 +538,33 @@ type devicectlApps struct {
 // --include-default-apps or --include-all-apps included those, alongside 69
 // of Apple's. Measured on an iPhone 15 Plus, iOS 26.6.2.
 func (d *Devicectl) ListApps(ctx context.Context, includeSystem bool) ([]InstalledApp, error) {
-	raw, err := d.run(ctx, "device", "info", "apps", "--device", d.Phone.UDID, "--include-all-apps")
+	raw, err := d.allApps(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return parsePhoneApps(raw, includeSystem)
+}
+
+// allApps is devicectl's list of every app on the phone, Apple's included.
+// Such a list is never empty, so an empty one, which devicectl has given with
+// "success", is a list it could not read and not a phone without apps
+// (CHALLENGES 538).
+func (d *Devicectl) allApps(ctx context.Context) (json.RawMessage, error) {
+	raw, err := d.run(ctx, "device", "info", "apps", "--device", d.Phone.UDID, "--include-all-apps")
+	if err != nil {
+		return nil, err
+	}
+	var list devicectlApps
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return nil, fmt.Errorf("parse devicectl app list: %w", err)
+	}
+	if len(list.Apps) == 0 {
+		return nil, mobiumerr.New(mobiumerr.DeviceServer, "could not read the apps on %s: devicectl reported success and listed none, not even Apple's own",
+			d.Phone.Label()).
+			WithRemedy("this says nothing about which apps are installed; `xcrun devicectl device info apps --include-all-apps --device <udid>` " +
+				"shows devicectl's own answer, and another version of Xcode may give the list")
+	}
+	return raw, nil
 }
 
 func parsePhoneApps(raw json.RawMessage, includeSystem bool) ([]InstalledApp, error) {

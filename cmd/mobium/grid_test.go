@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mobiumdev/mobium/internal/agent"
 	"github.com/mobiumdev/mobium/internal/grid"
 )
 
@@ -80,6 +81,29 @@ func TestGridMatchesOSAndModel(t *testing.T) {
 		t.Setenv("MOBIUM_GRID_OS", c.wantOS)
 		if got := matches(d(c.model, c.os)); got != c.match {
 			t.Errorf("model %q os %q against model=%q os=%q: %v, want %v", c.model, c.os, c.wantModel, c.wantOS, got, c.match)
+		}
+	}
+}
+
+// A node's own desktop is listed beside its devices. It is not a phone, and
+// the setting that lends phones does not lend it (CHALLENGES 539).
+func TestANodesOwnDesktopIsNeverOffered(t *testing.T) {
+	list := agent.DevicesView{Devices: []agent.DeviceView{
+		{ID: "macos", Platform: "macos"},
+		{ID: "windows", Platform: "windows"},
+		{ID: "UDID", Platform: "ios"},
+		{ID: "SIM", Platform: "ios", Emulator: true},
+	}}
+	const desktop = "not offered (the node's own desktop)"
+	for phones, want := range map[string][]string{
+		"":  {desktop, desktop, "not offered (a phone; MOBIUM_GRID_PHONES=1 on the node lends it)", "free"},
+		"1": {desktop, desktop, "free", "free"},
+	} {
+		t.Setenv("MOBIUM_GRID_PHONES", phones)
+		for i, d := range nodeDevices(list) {
+			if got := heldBy(deviceView{gridDevice: d}); got != want[i] || d.Offered != (want[i] == "free") {
+				t.Errorf("MOBIUM_GRID_PHONES=%q, %s: offered %v, %q, want %q", phones, d.ID, d.Offered, got, want[i])
+			}
 		}
 	}
 }

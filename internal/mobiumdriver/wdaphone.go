@@ -86,11 +86,13 @@ func (w *WDA) startPhone(ctx context.Context, progress func(string)) error {
 	}
 	if progress != nil {
 		// xcodebuild installs the runner if it is missing and says nothing,
-		// so ask the phone first. A listing that fails costs only the notice.
+		// so ask the phone first, and say so when it cannot be asked.
 		if apps, err := w.phone.ListApps(ctx, false); err == nil {
 			if notice := device.PhoneWDAInstallNotice(team, p, apps); notice != "" {
 				progress(notice)
 			}
+		} else {
+			progress("could not read whether WebDriverAgent is on " + p.Label() + "; it is installed if it is missing")
 		}
 		progress("starting WebDriverAgent on " + p.Label())
 	}

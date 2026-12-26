@@ -95,7 +95,7 @@ func phoneHitModule() (string, error) {
 // is installed: the app list gives each app's bundle path, and the process
 // list each process's executable.
 func (d *Devicectl) AppPID(ctx context.Context, bundleID string) (int, error) {
-	raw, err := d.run(ctx, "device", "info", "apps", "--device", d.Phone.UDID, "--include-all-apps")
+	raw, err := d.allApps(ctx)
 	if err != nil {
 		return 0, err
 	}
