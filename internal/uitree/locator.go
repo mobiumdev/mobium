@@ -137,7 +137,7 @@ func unquoteValue(v string) (inside, rest string, ok bool) {
 			case 't':
 				b.WriteByte('\t')
 			case 'u':
-				if n, err := strconv.ParseUint(v[min(i+1, len(v)):min(i+5, len(v))], 16, 32); err == nil && i+5 <= len(v) {
+				if n, err := strconv.ParseUint(v[min(i+1, len(v)):min(i+5, len(v))], 16, 16); err == nil && i+5 <= len(v) {
 					b.WriteRune(rune(n))
 					i += 4
 				} else {

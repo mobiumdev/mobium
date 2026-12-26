@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -155,7 +156,15 @@ func TestOnlyTheRunsArtifactsAreServed(t *testing.T) {
 	if w := do(s, "GET", s.addr, a+"artifacts/01.png", ""); w.Code != 200 || w.Body.String() != "png" {
 		t.Errorf("an artifact: %d", w.Code)
 	}
-	for _, p := range []string{"../secret.png", "/etc/hosts", "artifacts/../../secret.png", "results.json"} {
+	out := s.setup.Base.OutputDir
+	outside := filepath.Join(t.TempDir(), "secret.png")
+	if err := os.WriteFile(outside, []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(out, "link.png")); err != nil && runtime.GOOS != "windows" {
+		t.Fatal(err) // Windows lets only some accounts make links
+	}
+	for _, p := range []string{"../secret.png", "/etc/hosts", "artifacts/../../secret.png", "results.json", "link.png"} {
 		if w := do(s, "GET", s.addr, a+p, ""); w.Code == 200 {
 			t.Errorf("%s was served", p)
 		}
