@@ -54,7 +54,7 @@ CLIENTS = [
                          "has the JSON. From then on, ask the agent for what you want "
                          "done on the device, and it calls the tools below itself.",
         "save_where": "",
-        "run_note": "The output below was captured when Mobium had 75 tools. It has 78 "
+        "run_note": "The output below was captured when Mobium had 75 tools. It has more "
         "now ([API.md](../API.md)), so the count line you see will differ.",
         "code_intro": "The calls an agent makes, made by a script instead: start the "
                       "server, open with the handshake, then one `tools/call` per step. "
@@ -165,10 +165,11 @@ CLIENTS = [
                  "also runs on .NET Framework 4.6.1+.",
         "install_note": "Not on NuGet yet. Until it is, it installs from a local package built from a clone of the "
                         "latest release; after "
-                        "that, `dotnet add package Mobium` needs nothing else.",
+                        "that, `dotnet add package Mobium` needs nothing else. A build from a clone has a "
+                        "development version, which NuGet adds only with `--prerelease`.",
         "install": (CLONE + "\ndotnet pack ~/mobium/clients/dotnet/Mobium -o ~/mobium-packages\n"
                     "dotnet new console -o quickstart && cd quickstart\n"
-                    "dotnet add package Mobium --source ~/mobium-packages"),
+                    "dotnet add package Mobium --prerelease --source ~/mobium-packages"),
         "save_note": ", replacing the one `dotnet new` generated",
         "run": {"dir": "", "cmd": "MOBIUM_PLATFORM={p} dotnet run"},
         "start": "`Device.Builder().Platform(...).App(...).Start()`",

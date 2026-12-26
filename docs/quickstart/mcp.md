@@ -121,7 +121,7 @@ Settings is on every Android and iOS device with nothing to install. The row and
 
 ## 4. Run it
 
-The output below was captured when Mobium had 75 tools. It has 78 now ([API.md](../API.md)), so the count line you see will differ.
+The output below was captured when Mobium had 75 tools. It has more now ([API.md](../API.md)), so the count line you see will differ.
 
 ### Android
 

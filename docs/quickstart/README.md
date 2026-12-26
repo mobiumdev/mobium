@@ -61,17 +61,12 @@ On macOS, download with `curl`, not a browser: the binaries are not
 notarized, and macOS blocks one a browser saved.
 [SETUP.md](../SETUP.md#installing-a-release) has that in full, and Windows.
 
-Or install it with **Go 1.25 or later** ([go.dev/dl](https://go.dev/dl/)):
+Or let a package manager bring it: `npm install -g mobium` puts `mobium` on
+your `PATH`, and `pip install mobium` puts it in the virtual environment's
+`bin`. If npm answers `EACCES`, or you have neither, take the release above.
 
-```sh
-go install github.com/mobiumdev/mobium/cmd/mobium@latest
-mobium --version
-```
-
-It lands in `$(go env GOPATH)/bin`; make sure that is on your `PATH`.
-
-Each client page says how to install that client. Python and JavaScript
-install from PyPI and npm, and Go straight from GitHub; Java and .NET need a
+Each client page says how to install that client in your project. Python and
+JavaScript install from PyPI and npm, and bring the binary too, and Go straight from GitHub; Java and .NET need a
 clone of the repository, since they are not on Maven Central or NuGet yet.
 
 **Working on Mobium itself** — building from source, running the tests,

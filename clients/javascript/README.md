@@ -13,7 +13,7 @@ try {
   const elements = await device.map()
   const row = elements.find((e) => e.label.startsWith('Network & internet'))
   await device.tap(row.ref)
-  await device.waitFor('text=Internet')
+  await device.waitFor('text=Airplane mode')
   await device.screenshot('settings.png')
 } finally {
   await device.quit()   // ends the session on the device

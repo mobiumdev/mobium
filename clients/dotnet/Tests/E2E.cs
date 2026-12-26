@@ -51,7 +51,7 @@ namespace Mobium.Tests
                 Check(found != null && found.Ref.StartsWith("@e", StringComparison.Ordinal), "WaitFor returns a ref");
                 d.Tap(found!.Ref);
                 // A tap returns when delivered, not when the next screen is up.
-                Check(d.WaitFor("text=Internet") != null, "tapping the ref opens its screen");
+                Check(d.WaitFor("text=Airplane mode") != null, "tapping the ref opens its screen");
 
                 d.Press("back");
                 Check(d.ScrollTo("text=About") != null, "ScrollTo reaches a row below the fold");

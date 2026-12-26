@@ -37,17 +37,17 @@ person driving an emulator for it. People get the same commands.
 
 Requirements:
 
-- **A prebuilt binary** for macOS, Linux or Windows (built, not yet declared
-  supported), amd64 or arm64, from a release
-  ([SETUP.md](docs/SETUP.md#installing-a-release)) — or **Go 1.25+** to
-  install it with `go install`
+- **The `mobium` binary** for macOS, Linux or Windows (built, not yet declared
+  supported), amd64 or arm64: `npm install -g mobium`, `pip install mobium` in
+  a virtual environment, or, needing neither, a release archive
+  ([SETUP.md](docs/SETUP.md#installing-a-release))
 - **Android:** platform-tools on `PATH` (or `ANDROID_HOME`, or
   `MOBIUM_ADB_PATH`), and an emulator or a phone with USB debugging on
 - **iOS:** full Xcode and a booted simulator — or an iPhone on a cable, with
   an Apple ID (a free one works) added to Xcode
 
 ```sh
-go install github.com/mobiumdev/mobium/cmd/mobium@latest
+npm install -g mobium
 mobium doctor       # checks the environment; needs no device and no daemon
 ```
 
@@ -173,13 +173,14 @@ are below. The end-to-end flows in
 [docs/checks/](docs/checks/) each drive a real device and assert on what
 happened rather than on an exit code.
 
-| | `uiautomator2` | `uiautomator` | `wda` | `macos` |
+| | `uiautomator2` | `uiautomator` | `wda` | `macos`, `windows` |
 | --- | --- | --- | --- | --- |
-| platform | Android (default) | Android | iOS simulator and iPhone | Mac apps, in a VM |
+| platform | Android (default) | Android | iOS simulator and iPhone | apps on the Mac or PC Mobium runs on |
 | installs on the device | two APKs, once | nothing | one runner, once | nothing |
 | `map` on an emulator | 0.04s | 1.96s | — | — |
 | type into an element | yes | no | yes | yes |
-| two fingers, drag, double tap | yes | no | yes | not yet |
+| drag, double tap | yes | no | yes | yes |
+| two fingers | yes | no | yes | no |
 | a screen that never stops moving | fine | cannot read it | fine | not measured |
 
 **Android** uses the [UiAutomator2 server](https://github.com/appium/appium-uiautomator2-server)
@@ -325,9 +326,9 @@ flowchart LR
     mcp["MCP client"] --> mcpcmd["mobium mcp"]
     daemon["daemon<br/>sessions, @refs"] --> agent
     mcpcmd --> agent["internal/agent<br/>every tool, written once"]
-    agent --> driver["internal/mobiumdriver<br/>uiautomator2 · uiautomator ·<br/>wda · macos · external"]
+    agent --> driver["internal/mobiumdriver<br/>uiautomator2 · uiautomator ·<br/>wda · macos · windows · external"]
     agent --> webview["internal/webview<br/>CDP · Remote Web Inspector"]
-    driver --> devices["emulators, phones,<br/>simulators, iPhones, Macs"]
+    driver --> devices["emulators, phones,<br/>simulators, iPhones, Macs, PCs"]
     webview --> devices
 ```
 
@@ -398,8 +399,7 @@ JSON so a test harness forces no library version onto the app under test. See
 
 ## Drivers for other platforms
 
-Anything Mobium does not drive itself — a Roku, a Windows or Linux desktop
-app, a platform nobody has written yet — is a **driver**: an executable named `mobium-driver-<name>`
+Anything Mobium does not drive itself — a Roku, a Linux desktop app, a platform nobody has written yet — is a **driver**: an executable named `mobium-driver-<name>`
 on your `PATH`, in any language, speaking JSON-RPC on stdio.
 
 ```sh

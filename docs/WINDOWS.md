@@ -470,8 +470,7 @@ nobody suspected, which is the most valuable thing this exercise can find.
 ```powershell
 '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | .\bin\mobium.exe mcp
 ```
-Expect 79 tools — [API.md](API.md) is generated from the source and is the
-live number if this one has drifted again. It has before.
+Expect as many tools as [API.md](API.md) counts.
 
 Then, with an emulator running:
 ```powershell

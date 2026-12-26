@@ -1,6 +1,6 @@
 # Writing a Mobium driver
 
-Mobium drives Android, iOS and Mac apps out of the box. Anything else — a Roku, a Flutter
+Mobium drives Android, iOS, Mac and Windows apps out of the box. Anything else — a Roku, a Flutter
 desktop app, a set-top box, a car head unit, a platform that does not exist yet
 — is a **driver**: a program Mobium starts and talks to over a pipe.
 

@@ -48,11 +48,12 @@ flowchart TB
         uia2["uiautomator2<br/>Android default"]
         dump["uiautomator<br/>Android, no server: uiautomator dump,<br/>or Mobium's reader under a screen reader"]
         wda["wda<br/>iOS simulator and iPhone"]
-        mac["macos<br/>apps on this Mac, in a VM"]
+        mac["macos<br/>apps on this Mac"]
+        win["windows<br/>apps on this PC"]
         ext["external driver<br/>mobium-driver-NAME"]
     end
 
-    tools --> uia2 & dump & wda & mac & ext
+    tools --> uia2 & dump & wda & mac & win & ext
 
     subgraph devicepkg["internal/device — finding and readying devices"]
         adb["adb"]
@@ -67,7 +68,8 @@ flowchart TB
     wda -- "HTTP" --> wdarunner["WebDriverAgent runner<br/>on the simulator or phone"]
     wda --> simctl & devicectl
     mac -- "Accessibility · Quartz events, through purego" --> macapps["the Mac's own apps"]
-    ext -- "JSON-RPC on stdio" --> other["any platform:<br/>a Roku, a Windows app, …"]
+    win -- "UI Automation" --> winapps["the PC's own apps"]
+    ext -- "JSON-RPC on stdio" --> other["any platform:<br/>a Roku, a Linux desktop app, …"]
     web -- "Android: devtools socket" --> adb
     web -- "iPhone: com.apple.webinspector" --> lockdown
 ```

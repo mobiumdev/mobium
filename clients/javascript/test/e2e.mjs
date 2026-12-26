@@ -36,7 +36,7 @@ try {
   check(found && found.ref.startsWith('@e'), 'waitFor returns a ref')
   await d.tap(found.ref)
   // A tap returns when delivered, not when the next screen is up.
-  check((await d.waitFor('text=Internet')) !== null, 'tapping the ref opens its screen')
+  check((await d.waitFor('text=Airplane mode')) !== null, 'tapping the ref opens its screen')
 
   await d.press('back')
   const row = await d.scrollTo('text=About')

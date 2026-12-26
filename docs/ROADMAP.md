@@ -321,17 +321,15 @@ this is what is not.
   receive it, into a package that carries the LICENSE, a README and full
   metadata, and each has been installed from that package into a clean project
   and run on an Android emulator and an iOS simulator — the Java one from both
-  Maven and Gradle. **Python and JavaScript are published** from the
-  `v0.1.0` tag (2026-12-07): `mobium 0.1.0` on PyPI and `mobium@0.1.0` on
-  npm, each installed from its registry and run through its quick start on
-  an Android emulator. The Go module is tagged `clients/go/v0.1.0`. A tag publishes to PyPI and
+  Maven and Gradle. **Python and JavaScript are published** on PyPI
+  and npm since `v0.1.0` (2026-12-07), now 0.2.0. The Go module is tagged
+  `clients/go/v0.2.0`. A tag publishes to PyPI and
   stages on npm, where the maintainer approves it with 2FA
   (docs/RELEASE-CHECKLIST.md, "Client packages"). **From 0.2.0 the Python
   and npm packages carry the binary**: a wheel per platform, and the
   `@mobium/<os>-<cpu>` npm packages, so `pip install mobium` or `npm install
   mobium` needs no separate download; `npx mobium mcp` is the MCP server.
-  The quick starts and the demos drop `go install` once 0.2.0 is out. What
-  remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace
+  What remains is NuGet and the Maven Central Portal (the `dev.mobium` namespace
   was set up with a TXT record on `mobium.dev` on 2026-09-27; there is no TXT
   record there on 2026-12-07, so check the namespace in the Portal first): accounts, a GPG key for Maven
   Central, and their jobs in the release workflow. Every binary carries

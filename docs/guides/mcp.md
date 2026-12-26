@@ -128,9 +128,9 @@ The handshake, as sent and answered:
 }
 ```
 
-`tools/list` answered with 71 tools, 19 of them marked read-only. It now
-answers 78, 22 of them read-only, as [API.md](../API.md) counts. One, with its description
-cut short and its schema reduced to the argument names:
+`tools/list` answers with every tool, each marked read-only or not;
+[API.md](../API.md) lists and counts them. One, with its description cut
+short and its schema reduced to the argument names:
 
 ```json
 {
@@ -157,16 +157,16 @@ cut short and its schema reduced to the argument names:
 
 Every schema says `additionalProperties: false`, so an argument a tool does
 not take is refused rather than ignored. `readOnlyHint` is on every tool:
-true for the 22 that only read — `app_map`, `app_text`, `app_state` and the
+true for those that only read — `app_map`, `app_text`, `app_state` and the
 like — and false for everything that can change the device; tools that act
 also say `destructiveHint` and `idempotentHint` where they can (section 7).
 
-68 of the 79 tools also carry an `outputSchema`: the shape of the
+Most tools also carry an `outputSchema`: the shape of the
 `structuredContent` every successful call returns, so a client can check
 what it is handed. It also admits a failed call's `code`, `message` and
 `retryable`, since some clients check failures against it too. It is generated from the code by Go's type checker
 (`internal/apisurface/outputschema`, run by `make api`), and only for a
-tool that always answers with one type; the other eleven, such as
+tool that always answers with one type; the others, such as
 `app_screenshot`, `app_batch` and `app_logs`, answer with an image or with
 one of several shapes, and carry none. A test holds every schema to empty
 and filled values of its type, and `make ci` fails when one is out of date.
@@ -330,7 +330,7 @@ claude mcp add mobium -- mobium mcp --max-calls 200 --max-duration 30m  # bound 
 ```
 
 **`--read-only`** refuses every call that acts, and `tools/list` offers only
-the tools that can read, 36 of the 78. A tool that reads unless told to act,
+the tools that can read. A tool that reads unless told to act,
 such as `app_alert`, is offered and refuses only the acting form:
 
 ```
@@ -423,5 +423,5 @@ answered from the app's words, marked or not. `mobium mcp
 | Runs as | `mobium <command>` through the daemon | `mobium mcp`, in its own process | `mobium pipe`, spawned by the client, through the daemon |
 | Answers | text, or `--json` | `content` and `structuredContent` | typed results and exceptions |
 
-The same 79 tools behind each, checked by the build: a tool reachable from one
+The same tools behind each, checked by the build: a tool reachable from one
 front door and not another fails it ([API.md](../API.md)).

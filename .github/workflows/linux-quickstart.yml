@@ -47,7 +47,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # 1. Install mobium — exactly the quick start's command.
+      # 1. Install mobium: the latest release, built here.
       - name: Install mobium
         run: |
           go install github.com/mobiumdev/mobium/cmd/mobium@latest
@@ -155,7 +155,7 @@ jobs:
           mkdir -p ~/qs && cd ~/qs
           dotnet pack ~/mobium/clients/dotnet/Mobium -o ~/mobium-packages
           dotnet new console -o quickstart && cd quickstart
-          dotnet add package Mobium --version 0.2.0 --source ~/mobium-packages
+          dotnet add package Mobium --prerelease --source ~/mobium-packages
           cp ~/mobium/docs/quickstart/examples/dotnet/Program.cs .
           set -o pipefail
           MOBIUM_PLATFORM=android dotnet run 2>&1 | tee "$OUT/dotnet-android.txt"

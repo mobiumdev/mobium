@@ -48,7 +48,7 @@ public final class E2E {
             check(found != null && found.ref().startsWith("@e"), "waitFor returns a ref");
             d.tap(found.ref());
             // A tap returns when delivered, not when the next screen is up.
-            check(d.waitFor("text=Internet") != null, "tapping the ref opens its screen");
+            check(d.waitFor("text=Airplane mode") != null, "tapping the ref opens its screen");
 
             d.press("back");
             check(d.scrollTo("text=About") != null, "scrollTo reaches a row below the fold");
