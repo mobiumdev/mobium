@@ -134,7 +134,7 @@ func (h *Handlers) scrollToOn(ctx context.Context, s *session, args map[string]i
 	}
 	node, tree, scrolls, err := h.scrollIntoView(ctx, s, loc, dir, false, h.refName(s.dev.Serial, target))
 	if err != nil {
-		return nil, err
+		return nil, h.missUnderKeyboard(ctx, s, dir, err)
 	}
 	if gest, ok := mobiumdriver.AsGesturer(s.driver); ok {
 		var more int
@@ -316,7 +316,17 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 
 	lastShift := 0 // how far the last full swipe moved the rows
 	for i := 1; i <= maxScrolls; i++ {
-		nudged, dx, dy, err := nudgeInto(ctx, gest, partialIn, partial, horizontal(dir), followTarget)
+		area, err := clearOfKeyboard(ctx, s.driver, container.Bounds, tree)
+		if err != nil {
+			return nil, nil, i - 1, err
+		}
+		var partialArea uitree.Rect
+		if partialIn != nil {
+			if partialArea, err = clearOfKeyboard(ctx, s.driver, partialIn.Bounds, tree); err != nil {
+				return nil, nil, i - 1, err
+			}
+		}
+		nudged, dx, dy, err := nudgeInto(ctx, gest, partialIn, partial, partialArea, horizontal(dir), followTarget)
 		if err != nil {
 			return nil, nil, i, err
 		}
@@ -326,7 +336,7 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 			follow.expect = nil // a full swipe's distance is not known
 		}
 		if !nudged {
-			if err := swipeWithin(ctx, gest, clearOfKeyboard(container.Bounds, tree), dir); err != nil {
+			if err := swipeWithin(ctx, gest, area, dir); err != nil {
 				return nil, nil, i, err
 			}
 		}
@@ -406,9 +416,9 @@ func (h *Handlers) scrollIntoViewFrom(ctx context.Context, s *session, tree *uit
 		if !nudged && towardStart(dir) && moved(prev, now) && measured && d >= 0 {
 			base := lastShift
 			if base <= 0 {
-				base = container.Bounds.Height() / 2
+				base = area.Height() / 2
 				if horizontal(dir) {
-					base = container.Bounds.Width() / 2
+					base = area.Width() / 2
 				}
 			}
 			if d*10 < base*6 && atStart(container, horizontal(dir)) {
@@ -529,19 +539,23 @@ func revealWhole(ctx context.Context, d mobiumdriver.Driver, gest mobiumdriver.G
 		if hi-lo >= span || (lo > clo && hi < chi) || (swipes == 0 && !clippedAt(n, clo, chi, extent)) {
 			return n, tree, swipes, nil
 		}
+		area, err := clearOfKeyboard(ctx, d, c.Bounds, tree)
+		if err != nil {
+			return n, tree, swipes, nil // found, and shown as far as it can be
+		}
+		alo, ahi := extent(&uitree.Node{Bounds: area})
 		// Toward whichever edge it touches: the content moves the other way.
-		step := span / 3
+		step := (ahi - alo) / 3
 		if lo <= clo && hi < chi {
 			step = -step
 		}
-		mid := (clo + chi) / 2
+		mid := (alo + ahi) / 2
 		from, to := mid+step/2, mid-step/2
-		var err error
 		if horiz {
-			y := (c.Bounds.Y1 + c.Bounds.Y2) / 2
+			y := (area.Y1 + area.Y2) / 2
 			err = gest.Swipe(ctx, from, y, to, y, scrollDuration)
 		} else {
-			x := (c.Bounds.X1 + c.Bounds.X2) / 2
+			x := (area.X1 + area.X2) / 2
 			err = gest.Swipe(ctx, x, from, x, to, scrollDuration)
 		}
 		if err != nil {
@@ -831,7 +845,11 @@ func offScreenTarget(pick picker, tree *uitree.Tree) (*uitree.Node, *uitree.Node
 // here says which way the carousel scrolls; where the target lies does.
 // Out on both axes, or neither, the caller's axis stands — and always for
 // app_scroll_to, whose caller named it. CHALLENGES 261.
-func nudgeInto(ctx context.Context, gest mobiumdriver.Gesturer, c, n *uitree.Node, horiz, followTarget bool) (bool, int, int, error) {
+//
+// area is the part of c clear of the keyboard, where the finger goes. It does
+// not decide the axis: a chip out to the right in a carousel half under the
+// keyboard would look out on both.
+func nudgeInto(ctx context.Context, gest mobiumdriver.Gesturer, c, n *uitree.Node, area uitree.Rect, horiz, followTarget bool) (bool, int, int, error) {
 	if c == nil || n == nil {
 		return false, 0, 0, nil
 	}
@@ -858,18 +876,22 @@ func nudgeInto(ctx context.Context, gest mobiumdriver.Gesturer, c, n *uitree.Nod
 	default:
 		return false, 0, 0, nil
 	}
-	if limit := span / 2; d > limit {
+	alo, ahi := area.Y1, area.Y2
+	if horiz {
+		alo, ahi = area.X1, area.X2
+	}
+	if limit := (ahi - alo) / 2; d > limit {
 		d = limit
 	} else if d < -limit {
 		d = -limit
 	}
-	mid := (clo + chi) / 2
+	mid := (alo + ahi) / 2
 	from, to := mid+d/2, mid-d/2
 	if horiz {
-		y := (c.Bounds.Y1 + c.Bounds.Y2) / 2
+		y := (area.Y1 + area.Y2) / 2
 		return true, from - to, 0, gest.Swipe(ctx, from, y, to, y, scrollDuration)
 	}
-	x := (c.Bounds.X1 + c.Bounds.X2) / 2
+	x := (area.X1 + area.X2) / 2
 	return true, 0, from - to, gest.Swipe(ctx, x, from, x, to, scrollDuration)
 }
 
@@ -1070,16 +1092,82 @@ func foldedRow(tree *uitree.Tree, n *uitree.Node) *uitree.Node {
 	return nil
 }
 
-// clearOfKeyboard is the part of r above an iOS keyboard that covers its
-// lower part. A swipe there started on the keys, moved nothing, and the loop
-// took the list for ended (CHALLENGES 424).
-func clearOfKeyboard(r uitree.Rect, tree *uitree.Tree) uitree.Rect {
-	kb := tree.Keyboard()
-	if kb == nil || kb.Bounds.Y1 <= r.Y1 || kb.Bounds.Y1 >= r.Y2 {
-		return r
+// clearOfKeyboard is the part of r a swipe can cross without touching the
+// keyboard: the taller of what is above and below it. On iOS a swipe that
+// starts on the keys moves no list, so the loop took the list for ended
+// (CHALLENGES 424); on Android the list moves and the keyboard types: each
+// one put "Ty" into the person's field (536). The error is for a keyboard that leaves no room.
+//
+// Only a keyboard over the middle half of r's width counts, where swipes go:
+// Gboard's toolbar at the left edge, up while a hardware keyboard is
+// attached, is clear of them.
+func clearOfKeyboard(ctx context.Context, d mobiumdriver.Driver, r uitree.Rect, tree *uitree.Tree) (uitree.Rect, error) {
+	var keys []uitree.Rect
+	if kb := tree.Keyboard(); kb != nil {
+		keys = append(keys, kb.Bounds)
+	} else if kr, ok := mobiumdriver.AsKeyboardRegioner(d); ok {
+		// Asked whatever has focus: a field under the keyboard is not in
+		// Android's tree. Not knowing is not a reason to refuse.
+		keys, _ = kr.KeyboardRegions(ctx)
 	}
-	r.Y2 = kb.Bounds.Y1
-	return r
+	// The tallest band with no keys in it. The keyboard may come in several
+	// rectangles, so each is taken in order from the top.
+	keys = append([]uitree.Rect(nil), keys...)
+	sort.Slice(keys, func(i, j int) bool { return keys[i].Y1 < keys[j].Y1 })
+	best, top := r, r.Y1
+	best.Y2 = r.Y1
+	band := func(end int) {
+		if end-top > best.Height() {
+			best.Y1, best.Y2 = top, end
+		}
+	}
+	left, right := r.X1+r.Width()/4, r.X2-r.Width()/4
+	for _, k := range keys {
+		if k.X1 >= right || k.X2 <= left || k.Y1 >= r.Y2 || k.Y2 <= top {
+			continue
+		}
+		band(k.Y1)
+		top = k.Y2
+	}
+	band(r.Y2)
+	if best.Height() < r.Height()/8 {
+		return r, mobiumerr.New(mobiumerr.DeviceNotReady, "the keyboard is over what the swipe would cross, so it "+
+			"would land on the keys — hide it first: "+hideKeyboard).
+			WithRemedy(hideKeyboardRemedy).
+			WithDetail("keyboard", true)
+	}
+	return best, nil
+}
+
+// missUnderKeyboard adds to a scroll's miss that Android's keyboard is over
+// part of the list: what it covers is not in the tree, and the list's last
+// rows stay under it however far it scrolls. "The end of the list" alone sent
+// an agent away in 6 trials of 10 (CHALLENGES 536). A miss that has a remedy
+// keeps it: a list that goes on is searched by scrolling on.
+func (h *Handlers) missUnderKeyboard(ctx context.Context, s *session, dir string, err error) error {
+	e, ok := mobiumerr.As(err)
+	if !ok || e.Code != mobiumerr.NoSuchElement || e.Remedy != "" || isNearMiss(err) {
+		return err
+	}
+	if _, android := mobiumdriver.AsKeyboardRegioner(s.driver); !android {
+		return err
+	}
+	tree, terr := s.driver.Snapshot(ctx)
+	if terr != nil || tree.Root == nil {
+		return err
+	}
+	over := tree.Root.Bounds
+	if c := scrollContainerFor(tree, dir); c != nil {
+		over = c.Bounds
+	}
+	// By how much it covers, not by "shown", which is true of Gboard's
+	// toolbar too: that one covers a strip at the bottom.
+	clear, kerr := clearOfKeyboard(ctx, s.driver, over, tree)
+	if kerr == nil && over.Height()-clear.Height() < over.Height()/8 {
+		return err
+	}
+	e.Message += "; the keyboard is up and may be covering it — hide it and try again: " + hideKeyboard
+	return e.WithRemedy(hideKeyboardRemedy).WithDetail("keyboard", true)
 }
 
 // reading is what a container is showing, in the two parts that have to be

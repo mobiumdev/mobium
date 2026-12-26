@@ -187,6 +187,11 @@ func (u *UIA2) KeyboardRegions(ctx context.Context) ([]uitree.Rect, error) {
 	return androidKeyboardRegions(ctx, u.adb)
 }
 
+// KeyboardRegions reports where the keyboard takes touches, in pixels.
+func (a *Android) KeyboardRegions(ctx context.Context) ([]uitree.Rect, error) {
+	return androidKeyboardRegions(ctx, a.adb)
+}
+
 // ClipboardPreviewRegions reports where Android's clipboard preview takes
 // touches, in pixels.
 func (u *UIA2) ClipboardPreviewRegions(ctx context.Context) ([]uitree.Rect, error) {

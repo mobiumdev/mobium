@@ -608,7 +608,7 @@ func TestAFoundTargetIsSwipedInByTheDistanceItIsOut(t *testing.T) {
 
 	r := &swipeRecorder{}
 	below := &uitree.Node{Bounds: uitree.Rect{X1: 48, Y1: 2190, X2: 1158, Y2: 2334}}
-	if ok, _, _, err := nudgeInto(ctx, r, list, below, false, false); !ok || err != nil {
+	if ok, _, _, err := nudgeInto(ctx, r, list, below, list.Bounds, false, false); !ok || err != nil {
 		t.Fatalf("no nudge for a target below: %v, %v", ok, err)
 	}
 	// 33 out plus an eighth of 1896 is 270, centered on the list's middle.
@@ -618,7 +618,7 @@ func TestAFoundTargetIsSwipedInByTheDistanceItIsOut(t *testing.T) {
 
 	r = &swipeRecorder{}
 	above := &uitree.Node{Bounds: uitree.Rect{X1: 48, Y1: 81, X2: 1158, Y2: 228}}
-	if ok, _, _, _ := nudgeInto(ctx, r, list, above, false, false); !ok || r.swipes[0][3] <= r.swipes[0][1] {
+	if ok, _, _, _ := nudgeInto(ctx, r, list, above, list.Bounds, false, false); !ok || r.swipes[0][3] <= r.swipes[0][1] {
 		t.Errorf("a target above was not swiped down toward: %v", r.swipes)
 	}
 	// Past the top by 324, plus 237: 561, which is under half the list.
@@ -628,10 +628,10 @@ func TestAFoundTargetIsSwipedInByTheDistanceItIsOut(t *testing.T) {
 
 	r = &swipeRecorder{}
 	tall := &uitree.Node{Bounds: uitree.Rect{X1: 0, Y1: 300, X2: 1206, Y2: 2500}}
-	if ok, _, _, _ := nudgeInto(ctx, r, list, tall, false, false); ok || len(r.swipes) != 0 {
+	if ok, _, _, _ := nudgeInto(ctx, r, list, tall, list.Bounds, false, false); ok || len(r.swipes) != 0 {
 		t.Errorf("a target taller than the list was nudged: %v", r.swipes)
 	}
-	if ok, _, _, _ := nudgeInto(ctx, r, nil, nil, false, false); ok {
+	if ok, _, _, _ := nudgeInto(ctx, r, nil, nil, uitree.Rect{}, false, false); ok {
 		t.Error("nudged with no target")
 	}
 }
@@ -781,7 +781,7 @@ func TestANudgeTravelsTheAxisTheTargetIsOutOn(t *testing.T) {
 	carousel := &uitree.Node{Bounds: uitree.Rect{X1: 16, Y1: 316, X2: 398, Y2: 589}}
 	row := &uitree.Node{Bounds: uitree.Rect{X1: 394, Y1: 316, X2: 756, Y2: 369}}
 	g := &recordingGesturer{}
-	nudged, _, _, err := nudgeInto(context.Background(), g, carousel, row, false, true)
+	nudged, _, _, err := nudgeInto(context.Background(), g, carousel, row, carousel.Bounds, false, true)
 	if err != nil || !nudged {
 		t.Fatalf("nudged %v: %v", nudged, err)
 	}
@@ -790,12 +790,12 @@ func TestANudgeTravelsTheAxisTheTargetIsOutOn(t *testing.T) {
 	}
 	below := &uitree.Node{Bounds: uitree.Rect{X1: 500, Y1: 600, X2: 600, Y2: 650}}
 	g = &recordingGesturer{}
-	if nudged, _, _, _ := nudgeInto(context.Background(), g, carousel, below, false, true); nudged && g.x1 != g.x2 {
+	if nudged, _, _, _ := nudgeInto(context.Background(), g, carousel, below, carousel.Bounds, false, true); nudged && g.x1 != g.x2 {
 		t.Errorf("out on both axes, swiped (%d,%d) to (%d,%d), want the caller's vertical axis", g.x1, g.y1, g.x2, g.y2)
 	}
 	// app_scroll_to named its axis: a "down" there stays vertical.
 	g = &recordingGesturer{}
-	if nudged, _, _, _ := nudgeInto(context.Background(), g, carousel, row, false, false); nudged && g.y1 == g.y2 {
+	if nudged, _, _, _ := nudgeInto(context.Background(), g, carousel, row, carousel.Bounds, false, false); nudged && g.y1 == g.y2 {
 		t.Errorf("an explicit vertical scroll swiped sideways, (%d,%d) to (%d,%d)", g.x1, g.y1, g.x2, g.y2)
 	}
 }
@@ -1309,11 +1309,11 @@ func TestHiddenRowIsNotOnScreen(t *testing.T) {
 	if kb == nil {
 		t.Fatal("no keyboard in the fixture")
 	}
-	clear := clearOfKeyboard(container.Bounds, tree)
-	if clear.Y2 != kb.Bounds.Y1 || clear.Y1 != container.Bounds.Y1 {
+	clear, err := clearOfKeyboard(context.Background(), nil, container.Bounds, tree)
+	if err != nil || clear.Y2 != kb.Bounds.Y1 || clear.Y1 != container.Bounds.Y1 {
 		t.Errorf("the swipe area %v runs under the keyboard at %v", clear, kb.Bounds)
 	}
-	if got := clearOfKeyboard(container.Bounds, &uitree.Tree{Root: &uitree.Node{}}); got != container.Bounds {
+	if got, _ := clearOfKeyboard(context.Background(), nil, container.Bounds, &uitree.Tree{Root: &uitree.Node{}}); got != container.Bounds {
 		t.Errorf("with no keyboard the area changed: %v", got)
 	}
 }

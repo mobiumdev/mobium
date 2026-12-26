@@ -128,6 +128,32 @@ v=$($M text testid=username)
 out=$($M type "$PASSWORD" more 2>&1) && fail "adding to a non-empty password field was accepted: $out"
 echo "$out" | grep -q "app_fill" || fail "the refusal to add to a password did not name app_fill: $out"
 echo "    type, fill     type added, fill replaced, a password refused       ok"
+# A swipe that starts on the keys moves no list on iOS, and Android's keyboard
+# takes it as typing: each put "Ty" into the field (CHALLENGES 536). Typing raises
+# the keyboard on iOS and a tap does on Android.
+$M terminate "$APP" >/dev/null; $M launch "$APP" >/dev/null
+$M scroll-to testid=dialogsBtn >/dev/null
+$M tap testid=dialogsBtn >/dev/null
+$M scroll-to testid=coverField >/dev/null
+$M fill testid=coverField mob >/dev/null
+$M keyboard --hide >/dev/null 2>&1 || $M keyboard --key enter >/dev/null
+if [ "$PLATFORM" = android ]; then $M tap testid=coverField >/dev/null; else $M type testid=coverField ium >/dev/null; fi
+sleep 1
+[ "$($M keyboard --json | json 'd["shown"]')" = True ] || fail "the keyboard did not come up over the Dialog Demo"
+$M swipe down >/dev/null
+$M scroll-to 'text="Dialogs"' --direction up >/dev/null || fail "with the keyboard up the list did not scroll up"
+$M swipe up >/dev/null
+$M wait 'text="Dialogs"' --for hidden --timeout 3s >/dev/null || fail "with the keyboard up, swipe up moved nothing"
+out=$($M scroll-to text=no-such-row 2>&1) && fail "a row that is not there was found"
+$M keyboard --hide >/dev/null 2>&1 || $M keyboard --key enter >/dev/null
+$M scroll-to testid=coverField >/dev/null
+v=$($M text testid=coverField)
+want=mob; [ "$PLATFORM" = ios ] && want=mobium
+[ "$v" = "$want" ] || fail "scrolling with the keyboard up changed the field to [$v], want [$want]"
+if [ "$PLATFORM" = android ]; then
+  echo "$out" | grep -q "the keyboard is up" || fail "the miss did not name the keyboard: $out"
+fi
+echo "    scroll         moved the list, and typed nothing into the field    ok"
 # From the home screen, where nothing has focus: on Android focus outlives a
 # hidden keyboard, so after the password step it would still be there, and
 # this once passed on the password refusal instead of the one it names.

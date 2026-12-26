@@ -1630,17 +1630,18 @@ func appDialogOver(dialog string, loc uitree.Locator, android bool) error {
 const hideKeyboard = "`mobium keyboard --hide` (app_keyboard with hide); on an iPhone, which has no " +
 	"hide key, `mobium keyboard --key enter` (app_keyboard with key \"enter\")"
 
+const hideKeyboardRemedy = "hide the keyboard: app_keyboard with hide, or with key \"enter\" on an iPhone"
+
 // keyboardOver is the refusal for a target the keyboard is over. covered
 // says it was found underneath, as on iOS; otherwise it was not found at all
 // while the keyboard was up — which is how Android shows the same thing, since
 // UiAutomator2 leaves out what the keyboard covers — and the keyboard is only
 // the likely reason, so it is said as one.
 func keyboardOver(loc uitree.Locator, covered bool) error {
-	remedy := "hide the keyboard: app_keyboard with hide, or with key \"enter\" on an iPhone"
 	if covered {
 		return failedCheck(mobiumerr.ElementNotReachable, loc, checkReceivesEvents, "the keyboard is over it",
 			"hide it first: "+hideKeyboard).
-			WithRemedy(remedy).
+			WithRemedy(hideKeyboardRemedy).
 			WithDetail("locator", loc.String()).
 			WithDetail("keyboard", true)
 	}
@@ -1649,7 +1650,7 @@ func keyboardOver(loc uitree.Locator, covered bool) error {
 	// Still a miss, as it was: nothing matched, and the keyboard is only the
 	// likely reason. keyboard says it was up.
 	return mobiumerr.New(mobiumerr.NoSuchElement, msg, loc).
-		WithRemedy("hide the keyboard: app_keyboard with hide, or with key \"enter\" on an iPhone").
+		WithRemedy(hideKeyboardRemedy).
 		WithDetail("locator", loc.String()).
 		WithDetail("keyboard", true)
 }
@@ -2965,18 +2966,35 @@ func (h *Handlers) swipe(ctx context.Context, args map[string]interface{}) (*Too
 	if err != nil {
 		return nil, err
 	}
-	w, hgt := tree.Root.Bounds.Width(), tree.Root.Bounds.Height()
-	if w <= 0 || hgt <= 0 {
-		return nil, mobiumerr.New(mobiumerr.DeviceServer, "could not determine the screen size to swipe across")
+	sx, sy, ex, ey, err := acrossScreen(ctx, s.driver, tree, frac)
+	if err != nil {
+		return nil, err
 	}
-	sx, sy := int(float64(w)*frac[0]), int(float64(hgt)*frac[1])
-	ex, ey := int(float64(w)*frac[2]), int(float64(hgt)*frac[3])
 
 	if err := gest.Swipe(ctx, sx, sy, ex, ey, duration); err != nil {
 		return nil, err
 	}
 	return Result(fmt.Sprintf("swiped %s: (%d,%d) to (%d,%d)", dir, sx, sy, ex, ey),
 		ActionView{Action: "swipe", Target: dir, X: ex, Y: ey}), nil
+}
+
+// acrossScreen is where a swipe by direction starts and ends: the fractions
+// of the screen, or of the part of it clear of the keyboard.
+func acrossScreen(ctx context.Context, d mobiumdriver.Driver, tree *uitree.Tree, frac [4]float64) (sx, sy, ex, ey int, err error) {
+	w, hgt := tree.Root.Bounds.Width(), tree.Root.Bounds.Height()
+	if w <= 0 || hgt <= 0 {
+		return 0, 0, 0, 0, mobiumerr.New(mobiumerr.DeviceServer, "could not determine the screen size to swipe across")
+	}
+	area, err := clearOfKeyboard(ctx, d, uitree.Rect{X2: w, Y2: hgt}, tree)
+	if err != nil {
+		return 0, 0, 0, 0, err
+	}
+	at := func(fx, fy float64) (int, int) {
+		return int(float64(w) * fx), area.Y1 + int(float64(area.Height())*fy)
+	}
+	sx, sy = at(frac[0], frac[1])
+	ex, ey = at(frac[2], frac[3])
+	return sx, sy, ex, ey, nil
 }
 
 // swipeFrom and swipeTo are where a swipe on an element starts and ends, as
@@ -3000,7 +3018,17 @@ func (h *Handlers) swipeOn(ctx context.Context, s *session, gest mobiumdriver.Ge
 	if err != nil {
 		return nil, err
 	}
-	b := node.Bounds
+	root := node
+	for root.Parent != nil {
+		root = root.Parent
+	}
+	b, err := clearOfKeyboard(ctx, s.driver, node.Bounds, &uitree.Tree{Root: root})
+	if err != nil {
+		return nil, err
+	}
+	if aim.Y < b.Y1 || aim.Y >= b.Y2 {
+		aim.Y = (b.Y1 + b.Y2) / 2
+	}
 	along := func(lo, hi int, f float64) int { return lo + int(float64(hi-lo)*f) }
 	sx, sy, ex, ey := aim.X, aim.Y, aim.X, aim.Y
 	switch dir {
