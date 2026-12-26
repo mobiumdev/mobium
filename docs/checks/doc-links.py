@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every in-document link points at a heading that exists.
+"""Check that every link to a heading in these documents finds it.
 
 Written after three broken anchors turned up in CHALLENGES.md at once, one of
 them pre-existing: defect 49 cited `pm grant` as [25] -- which is the dump
@@ -7,12 +7,12 @@ backend's idle problem, pm grant being 26 -- with a slug matching no heading
 at all. Anchors get written from memory, the text around them reads fine, and
 nothing renders differently until somebody clicks.
 
-Only intra-document links (`](#anchor)`) are checked. Cross-file and external
-links are a different job needing a different tool, and pretending otherwise
-would be the incompleteness this repository keeps recording.
+Checked: `](#anchor)`, `](other.md)` and `](other.md#anchor)`. External links
+are a different job needing a different tool.
 
     python3 docs/checks/doc-links.py $(git ls-files '*.md')
 """
+import os
 import re
 import sys
 
@@ -41,6 +41,10 @@ def strip_code(text):
     return text
 
 
+def headings(text):
+    return {slug(m.group(1)) for m in re.finditer(r"^#{1,6}\s+(.*)$", text, re.M)}
+
+
 def main(paths):
     if not paths:
         # The same refusal american-spelling.py makes, for the same reason:
@@ -58,16 +62,24 @@ def main(paths):
             text = open(path, encoding="utf-8").read()
         except OSError:
             continue
-        anchors = {slug(m.group(1))
-                   for m in re.finditer(r"^#{1,6}\s+(.*)$", text, re.M)}
+        anchors = headings(text)
         text = strip_code(text)
         for m in re.finditer(r"\]\(#([^)]+)\)", text):
             if m.group(1) not in anchors:
                 line = text.count("\n", 0, m.start()) + 1
                 print(f"{path}:{line}: #{m.group(1)} matches no heading")
                 broken += 1
+        for m in re.finditer(r"\]\((?!\w+:|/)([^)#\s]+\.md)(?:#([^)\s]+))?\)", text):
+            target = os.path.normpath(os.path.join(os.path.dirname(path), m.group(1)))
+            line = text.count("\n", 0, m.start()) + 1
+            if not os.path.isfile(target):
+                print(f"{path}:{line}: {m.group(1)} does not exist")
+                broken += 1
+            elif m.group(2) and m.group(2) not in headings(open(target, encoding="utf-8").read()):
+                print(f"{path}:{line}: {m.group(1)}#{m.group(2)} matches no heading")
+                broken += 1
 
-    print(f"\n{len(paths)} files, {broken} broken anchors")
+    print(f"\n{len(paths)} files, {broken} broken links")
     return 1 if broken else 0
 
 
