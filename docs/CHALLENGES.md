@@ -7,15 +7,15 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-528 defects, 392 were found only by running against a real device. Forty-eight
+535 defects, 392 were found only by running against a real device. Forty-eight
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510 and 520 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other eighty-eight — 4, 5, 6, 14, 23,
+design rather than in the platform. The other ninety-five — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
 363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427, 461, 484,
-488, 489, 491, 492, 503, 505, 511, 513, 518, 519, 521, 525, 526, 527 and 528 — came from reading code, the compiler, a test, a linter,
+488, 489, 491, 492, 503, 505, 511, 513, 518, 519, 521, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534 and 535 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from
@@ -11178,6 +11178,71 @@ same. On an Android 15 emulator, with nothing tapped, that wait passed in
 
 **Fixed:** they wait for `text=Airplane mode`, which times out with nothing
 tapped, and all five flows pass.
+
+### 529. A name with a backslash left the folder it was downloaded into, on Windows
+
+**Found by:** checking the code beside 530, 2026-12-26. `mobium download --app
+<app> --device-path <folder>` unpacks a tar stream, and refused a name that
+climbs with `/` only. Android allows a backslash in a name, and Windows reads
+one as a folder: a file the app under test had named `..\evil.txt` was
+written beside the folder on Windows 11. macOS and Linux are not affected.
+
+**Fixed:** Go's `filepath.IsLocal`, which knows each system's separators and
+drive letters, decides.
+
+### 530. Two links in an app's archive led out of its folder
+
+**Found by:** following CodeQL's alert on the unpacking of an app sent as
+content (`app_install`'s `content`), 2026-12-25. Each link's text was checked
+and stayed inside; the second, made through the first, did not, and a file was
+written through it.
+
+**Fixed:** the archive is unpacked through an `os.Root`, which follows no link
+out.
+
+### 531. A property list's length wrapped past 64 bits and ended the process
+
+**Found by:** the same alerts. A count from the device was multiplied before
+it was compared with the data's length, so a huge one passed and the decoder
+panicked. No real device has sent one.
+
+**Fixed:** the count is compared by division.
+
+### 532. A recording's box size wrapped and ended the process
+
+**Found by:** a review of 531's fix that looked for the same fault elsewhere,
+2026-12-26. A 64-bit box size in an MP4 near the largest integer wrapped when
+its offset was added, and `findBox` panicked. No real recording has one.
+
+**Fixed:** the size is compared with what is left of the file.
+
+### 533. A stream part's length was believed, whatever it was
+
+**Found by:** the same review. The `Content-Length` of a frame in
+WebDriverAgent's screen stream was allocated before anything was read, so a
+huge one panicked. No real stream has sent one.
+
+**Fixed:** a frame over 64 MB is refused, and so is a header line that does
+not end.
+
+### 534. A short property list could expand without end
+
+**Found by:** the same review. A property list may name one object many times,
+and each is decoded again: 138 bytes became 50 million allocations. The limit
+on depth does not bound that. No real device has sent one.
+
+**Fixed:** what a message expands to is limited by its size, plus 16 MB for
+sharing. The first fix counted a container's contents after making room for
+them, and 1 MB still took 1.5 GB; a second review found that. Now they are
+counted first.
+
+### 535. A screenshot's stated size ended the process
+
+**Found by:** the second review of 534's fix, 2026-12-26. A PNG's header says
+how many pixels follow, and the decoder asks for memory by it: a 65-byte file
+that claimed 2^30 by 2^28 panicked. No real device has sent one.
+
+**Fixed:** the size is read first, and one over twice an 8K screen is refused.
 
 ## Findings that were not defects
 

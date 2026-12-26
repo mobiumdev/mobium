@@ -312,12 +312,71 @@ func TestUntarGz(t *testing.T) {
 	}
 
 	for name, h := range map[string]*tar.Header{
-		"file":    {Name: "../escape", Typeflag: tar.TypeReg, Mode: 0o644},
-		"symlink": {Name: "link", Typeflag: tar.TypeSymlink, Linkname: "../../etc"},
+		"file":             {Name: "../escape", Typeflag: tar.TypeReg, Mode: 0o644},
+		"symlink":          {Name: "link", Typeflag: tar.TypeSymlink, Linkname: "../../etc"},
+		"absolute symlink": {Name: "link", Typeflag: tar.TypeSymlink, Linkname: "/etc/hosts"},
 	} {
 		bad := writeTarGz(t, []*tar.Header{h}, []string{""})
 		if err := untarGz(bad, t.TempDir()); err == nil {
 			t.Errorf("%s escaping the destination was extracted", name)
+		}
+	}
+}
+
+// Each link's text stays inside; the second, made through the first, does not.
+// Every kind of entry is tried through it: each is made by its own call.
+func TestUntarGzRefusesAChainOfLinksOut(t *testing.T) {
+	for name, last := range map[string]tar.Header{
+		"file":                 {Name: "a/b/c/l/file", Typeflag: tar.TypeReg, Mode: 0o644},
+		"file over another":    {Name: "a/b/c/l/keep", Typeflag: tar.TypeReg, Mode: 0o644},
+		"file in a new folder": {Name: "a/b/c/l/sub/file", Typeflag: tar.TypeReg, Mode: 0o644},
+		"folder":               {Name: "a/b/c/l/sub/", Typeflag: tar.TypeDir, Mode: 0o755},
+		"link":                 {Name: "a/b/c/l/link", Typeflag: tar.TypeSymlink, Linkname: "x"},
+		"link over a file":     {Name: "a/b/c/l/keep", Typeflag: tar.TypeSymlink, Linkname: "x"},
+		"the link itself":      {Name: "a/b/c/l", Typeflag: tar.TypeReg, Mode: 0o644},
+	} {
+		root := t.TempDir()
+		dest := filepath.Join(root, "x", "y", "dest")
+		outside := filepath.Join(root, "x", "q")
+		itself := name == "the link itself" // q does not exist: the write would make it
+		if !itself {
+			if err := os.MkdirAll(outside, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(outside, "keep"), []byte("mine"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		body := ""
+		if last.Typeflag == tar.TypeReg {
+			body = "escaped"
+		}
+		bad := writeTarGz(t, []*tar.Header{
+			{Name: "r/", Typeflag: tar.TypeDir, Mode: 0o755},
+			{Name: "a/b/", Typeflag: tar.TypeDir, Mode: 0o755},
+			{Name: "a/b/c", Typeflag: tar.TypeSymlink, Linkname: "../../r"},
+			{Name: "a/b/c/l", Typeflag: tar.TypeSymlink, Linkname: "../../../q"},
+			&last,
+		}, []string{"", "", "", "", body})
+		if err := untarGz(bad, dest); err == nil {
+			t.Errorf("%s: extracted through a link that leaves the destination", name)
+		}
+		if _, err := os.Lstat(filepath.Join(dest, "r")); err != nil {
+			t.Errorf("%s: stopped before the links: %v", name, err)
+		}
+		if itself {
+			if _, err := os.Lstat(outside); err == nil {
+				t.Errorf("%s: written outside the destination", name)
+			}
+			continue
+		}
+		left, err := os.ReadDir(outside)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept, _ := os.ReadFile(filepath.Join(outside, "keep"))
+		if len(left) != 1 || string(kept) != "mine" {
+			t.Errorf("%s: the folder outside was changed: %v, keep holds %q", name, left, kept)
 		}
 	}
 }

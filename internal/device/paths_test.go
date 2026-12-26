@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -101,5 +102,34 @@ func TestTarRoundTripAndEscape(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(out), "escaped.txt")); err == nil {
 		t.Error("the escaping entry was written")
+	}
+}
+
+// Android allows a backslash in a file's name, where Windows reads a folder.
+func TestUntarIntoKeepsABackslashNameInside(t *testing.T) {
+	for _, name := range []string{`..\evil.txt`, `a\..\..\evil.txt`, `\evil.txt`, `C:\evil.txt`} {
+		root := t.TempDir()
+		dst := filepath.Join(root, "dst")
+		var buf bytes.Buffer
+		tw := tar.NewWriter(&buf)
+		if err := tw.WriteHeader(&tar.Header{Name: "./" + name, Typeflag: tar.TypeReg, Mode: 0o644, Size: 1}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		if err := tw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		err := untarInto(&buf, dst)
+		if runtime.GOOS == "windows" && err == nil {
+			t.Errorf("%s: unpacked, and it names a place outside the folder", name)
+		}
+		if runtime.GOOS != "windows" && err != nil {
+			t.Errorf("%s: an ordinary name here, refused: %v", name, err)
+		}
+		if _, err := os.Lstat(filepath.Join(root, "evil.txt")); err == nil {
+			t.Errorf("%s: written outside the folder", name)
+		}
 	}
 }

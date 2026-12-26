@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"image"
 	"image/jpeg"
 	_ "image/png" // screenshots arrive as PNG
 	"os"
@@ -322,7 +321,7 @@ func (h *Handlers) traceAfter(s *session, t *sessionTrace, id string, settle boo
 	if serr != nil || len(png) == 0 {
 		return
 	}
-	img, _, derr := image.Decode(bytes.NewReader(png))
+	img, derr := uitree.DecodeShot(png)
 	if derr != nil {
 		return
 	}

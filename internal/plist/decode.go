@@ -37,12 +37,13 @@ func Unmarshal(data []byte) (any, error) {
 		count:   binary.BigEndian.Uint64(trailer[8:]),
 		root:    binary.BigEndian.Uint64(trailer[16:]),
 		table:   binary.BigEndian.Uint64(trailer[24:]),
+		budget:  objectCost*uint64(len(data)) + maxShared,
 	}
 	if d.offSize == 0 || d.offSize > 8 || d.refSize == 0 || d.refSize > 8 {
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "plist: implausible trailer (offset %d, ref %d bytes)",
 			d.offSize, d.refSize)
 	}
-	if d.table+d.count*uint64(d.offSize) > uint64(len(data)) {
+	if !d.fits(d.table, d.count, uint64(d.offSize)) {
 		return nil, errTruncated
 	}
 	if d.root >= d.count {
@@ -58,11 +59,30 @@ type decoder struct {
 	count   uint64
 	root    uint64
 	table   uint64
+	budget  uint64 // what decoding may still cost; see spend
 }
 
 // maxDepth stops a plist whose containers refer to each other from recursing
 // until the stack gives out. Nothing legitimate in this protocol is deep.
 const maxDepth = 32
+
+// An object may be named more than once, and is decoded each time, so a short
+// message can expand without end. Each reference costs objectCost, and text or
+// data its length, before memory is asked for. A message where nothing is
+// shared never costs more than objectCost for each byte sent; maxShared is
+// what sharing may add.
+const (
+	objectCost = 16
+	maxShared  = 16 << 20
+)
+
+func (d *decoder) spend(n uint64) error {
+	if n > d.budget {
+		return errExpands
+	}
+	d.budget -= n
+	return nil
+}
 
 func (d *decoder) offsetOf(ref uint64) (uint64, error) {
 	if ref >= d.count {
@@ -127,8 +147,11 @@ func (d *decoder) object(ref uint64, depth int) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if at+n > uint64(len(d.data)) {
+		if !d.fits(at, n, 1) {
 			return nil, errTruncated
+		}
+		if err := d.spend(n); err != nil {
+			return nil, err
 		}
 		return append([]byte{}, d.data[at:at+n]...), nil
 
@@ -137,8 +160,11 @@ func (d *decoder) object(ref uint64, depth int) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if at+n > uint64(len(d.data)) {
+		if !d.fits(at, n, 1) {
 			return nil, errTruncated
+		}
+		if err := d.spend(n); err != nil {
+			return nil, err
 		}
 		return string(d.data[at : at+n]), nil
 
@@ -147,8 +173,11 @@ func (d *decoder) object(ref uint64, depth int) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if at+n*2 > uint64(len(d.data)) {
+		if !d.fits(at, n, 2) {
 			return nil, errTruncated
+		}
+		if err := d.spend(n * 2); err != nil {
+			return nil, err
 		}
 		units := make([]uint16, n)
 		for i := uint64(0); i < n; i++ {
@@ -177,6 +206,9 @@ func (d *decoder) object(ref uint64, depth int) (any, error) {
 		n, at, err := d.size(info, body)
 		if err != nil {
 			return nil, err
+		}
+		if !d.fits(at, n, 2) {
+			return nil, errTruncated
 		}
 		refs, err := d.refs(at, n*2)
 		if err != nil {
@@ -222,10 +254,20 @@ func (d *decoder) size(info, body uint64) (n, at uint64, err error) {
 	return readSized(d.data[body+1:body+1+width], byte(width)), body + 1 + width, nil
 }
 
+// fits reports whether n items of size bytes at an offset are inside the
+// data, by division: a device sends n, and n*size can wrap around to fit.
+func (d *decoder) fits(at, n, size uint64) bool {
+	have := uint64(len(d.data))
+	return at <= have && n <= (have-at)/size
+}
+
 func (d *decoder) refs(at, n uint64) ([]uint64, error) {
 	size := uint64(d.refSize)
-	if at+n*size > uint64(len(d.data)) {
+	if !d.fits(at, n, size) {
 		return nil, errTruncated
+	}
+	if err := d.spend(n * objectCost); err != nil {
+		return nil, err
 	}
 	out := make([]uint64, n)
 	for i := uint64(0); i < n; i++ {

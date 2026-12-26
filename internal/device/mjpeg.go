@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -149,6 +150,10 @@ func (r *mjpegRecording) fail(err error) {
 	r.mu.Unlock()
 }
 
+// maxStreamPart caps one frame of a screen stream. A frame is a JPEG of the
+// screen, far below it.
+const maxStreamPart = 64 << 20
+
 // nextMJPEGPart reads one part of a multipart/x-mixed-replace stream and
 // returns its body. Parsed by hand rather than with mime/multipart:
 // WebDriverAgent declares the boundary as "--BoundaryString" and then
@@ -158,11 +163,15 @@ func nextMJPEGPart(br *bufio.Reader) ([]byte, error) {
 	length := -1
 	inHeaders := false
 	for {
-		line, err := br.ReadString('\n')
+		// A line longer than the reader's buffer is no header.
+		raw, err := br.ReadSlice('\n')
+		if errors.Is(err, bufio.ErrBufferFull) {
+			return nil, mobiumerr.New(mobiumerr.DeviceServer, "a stream part's header line does not end")
+		}
 		if err != nil {
 			return nil, err
 		}
-		line = strings.TrimRight(line, "\r\n")
+		line := strings.TrimRight(string(raw), "\r\n")
 		switch {
 		case line == "" && inHeaders:
 			if length < 0 {
@@ -181,7 +190,7 @@ func nextMJPEGPart(br *bufio.Reader) ([]byte, error) {
 			name, value, ok := strings.Cut(line, ":")
 			if ok && strings.EqualFold(strings.TrimSpace(name), "Content-Length") {
 				n, err := strconv.Atoi(strings.TrimSpace(value))
-				if err != nil || n < 0 {
+				if err != nil || n < 0 || n > maxStreamPart {
 					return nil, mobiumerr.New(mobiumerr.DeviceServer, "a stream part's Content-Length is %q", value)
 				}
 				length = n

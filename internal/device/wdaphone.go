@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -435,6 +436,16 @@ func untarGz(src, dest string) error {
 		return fmt.Errorf("open %s: %w", filepath.Base(src), err)
 	}
 	tr := tar.NewReader(gz)
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		return err
+	}
+	// A Root refuses to follow a link out of dest, however many links it takes
+	// to get there; comparing paths as text cannot see that.
+	root, err := os.OpenRoot(dest)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
 	clean := filepath.Clean(dest) + string(os.PathSeparator)
 	for {
 		h, err := tr.Next()
@@ -448,16 +459,17 @@ func untarGz(src, dest string) error {
 		if !strings.HasPrefix(target, clean) {
 			return mobiumerr.New(mobiumerr.ToolchainMissing, "archive entry %q escapes the destination directory", h.Name)
 		}
+		name := strings.TrimPrefix(target, clean)
 		switch h.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
+			if err := root.MkdirAll(name, 0o755); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			if err := root.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 				return err
 			}
-			out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(h.Mode).Perm())
+			out, err := root.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, os.FileMode(h.Mode).Perm())
 			if err != nil {
 				return err
 			}
@@ -467,12 +479,14 @@ func untarGz(src, dest string) error {
 				return fmt.Errorf("extract %s: %w", h.Name, cerr)
 			}
 		case tar.TypeSymlink:
-			// A link may point anywhere; only one that stays inside is kept.
-			if !strings.HasPrefix(filepath.Join(filepath.Dir(target), h.Linkname), clean) {
+			// A link whose text leaves is refused here. One that leaves only
+			// through another link is made, but nothing is written through it.
+			if path.IsAbs(h.Linkname) || filepath.IsAbs(h.Linkname) ||
+				!strings.HasPrefix(filepath.Join(filepath.Dir(target), h.Linkname), clean) {
 				return mobiumerr.New(mobiumerr.ToolchainMissing, "archive link %q escapes the destination directory", h.Name)
 			}
-			_ = os.Remove(target)
-			if err := os.Symlink(h.Linkname, target); err != nil {
+			_ = root.Remove(name)
+			if err := root.Symlink(h.Linkname, name); err != nil {
 				return err
 			}
 		}
