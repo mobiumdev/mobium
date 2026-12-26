@@ -16,7 +16,7 @@ func MaskPNG(shot []byte, areas []Rect) ([]byte, error) {
 	if len(areas) == 0 {
 		return shot, nil
 	}
-	src, err := png.Decode(bytes.NewReader(shot))
+	src, err := DecodeShot(shot)
 	if err != nil {
 		return nil, mobiumerr.Wrap(mobiumerr.DeviceServer, err, "read the screenshot to mask it")
 	}

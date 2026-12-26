@@ -7,6 +7,7 @@ import (
 	"image/png"
 
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
+	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
 // halfScreenshot is the screenshot an agent gets by default: half the
@@ -15,7 +16,7 @@ import (
 // 492). Each pixel is the average of a 2x2 block; an odd last row or
 // column averages what it has.
 func halfScreenshot(full []byte) (half []byte, w, h, fullW, fullH int, err error) {
-	src, err := png.Decode(bytes.NewReader(full))
+	src, err := uitree.DecodeShot(full)
 	if err != nil {
 		return nil, 0, 0, 0, 0, mobiumerr.New(mobiumerr.DeviceServer, "the device's screenshot is not a PNG Mobium can read: %v", err)
 	}

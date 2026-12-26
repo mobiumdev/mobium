@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
 // fakeJPEG is enough of a JPEG for the recorder: a start-of-frame marker with
@@ -125,5 +127,26 @@ func TestNextMJPEGPartReadsWDAFraming(t *testing.T) {
 		if err != nil || string(got) != want {
 			t.Fatalf("part = %q, %v; want %q", got, err, want)
 		}
+	}
+}
+
+func TestAHugeStreamPartIsRefused(t *testing.T) {
+	for _, n := range []string{"4611686018427387904", "68719476736", "67108865"} {
+		br := bufio.NewReader(strings.NewReader("--b\r\nContent-Length: " + n + "\r\n\r\n"))
+		if _, err := nextMJPEGPart(br); mobiumerr.CodeOf(err) != mobiumerr.DeviceServer {
+			t.Errorf("%s bytes: %v, want refused", n, err)
+		}
+	}
+}
+
+func TestALargeFrameIsReadAndAnEndlessLineIsNot(t *testing.T) {
+	frame := strings.Repeat("x", 8<<20)
+	br := bufio.NewReader(strings.NewReader(fmt.Sprintf("--b\r\nContent-Length: %d\r\n\r\n%s", len(frame), frame)))
+	if got, err := nextMJPEGPart(br); err != nil || len(got) != len(frame) {
+		t.Errorf("an 8 MB frame: %d bytes, %v", len(got), err)
+	}
+	br = bufio.NewReader(strings.NewReader("--b\r\n" + frame))
+	if _, err := nextMJPEGPart(br); mobiumerr.CodeOf(err) != mobiumerr.DeviceServer {
+		t.Errorf("a line that never ends: %v, want refused", err)
 	}
 }

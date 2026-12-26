@@ -1,6 +1,7 @@
 package device
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,5 +48,14 @@ func TestProbeMP4RefusesAFileWithNoHeader(t *testing.T) {
 	}
 	if _, err := ProbeMP4(path); err == nil {
 		t.Error("a recording with no header was read as fine")
+	}
+}
+
+// A box's 64-bit size near the largest int wraps when its offset is added.
+func TestAHugeBoxIsNoHeader(t *testing.T) {
+	data := []byte{0, 0, 0, 8, 'f', 't', 'y', 'p', 0, 0, 0, 1, 'm', 'o', 'o', 'v'}
+	data = binary.BigEndian.AppendUint64(data, 1<<63-1)
+	if box := findBox(data, "moov"); box != nil {
+		t.Errorf("found a box of %d bytes", len(box))
 	}
 }

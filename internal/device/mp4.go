@@ -62,7 +62,7 @@ func findBox(data []byte, path ...string) []byte {
 		} else if size == 0 {
 			size = len(data) - off
 		}
-		if size < hdr || off+size > len(data) {
+		if size < hdr || size > len(data)-off {
 			return nil
 		}
 		if typ == path[0] {

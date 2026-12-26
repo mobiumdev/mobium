@@ -480,8 +480,10 @@ func untarInto(r io.Reader, dst string) error {
 		if name == "." {
 			continue
 		}
-		if strings.HasPrefix(name, "../") || name == ".." || path.IsAbs(name) {
-			return mobiumerr.New(mobiumerr.DeviceServer, "the folder the device sent names %q, outside it", h.Name)
+		// IsLocal knows this computer's separators: Android allows a backslash
+		// in a name, and on Windows `..\x` climbs.
+		if !filepath.IsLocal(filepath.FromSlash(name)) {
+			return mobiumerr.New(mobiumerr.DeviceServer, "the folder the device sent names %q, which this computer cannot keep inside it", h.Name)
 		}
 		out := filepath.Join(dst, filepath.FromSlash(name))
 		switch h.Typeflag {

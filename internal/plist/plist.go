@@ -295,4 +295,7 @@ func appendSized(dst []byte, v uint64, size byte) []byte {
 	return dst
 }
 
-var errTruncated = mobiumerr.New(mobiumerr.DeviceServer, "plist: truncated")
+var (
+	errTruncated = mobiumerr.New(mobiumerr.DeviceServer, "plist: truncated")
+	errExpands   = mobiumerr.New(mobiumerr.DeviceServer, "plist: expands to far more than was sent")
+)

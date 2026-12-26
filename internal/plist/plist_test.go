@@ -2,11 +2,14 @@ package plist
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -288,4 +291,132 @@ func forJSON(v any) any {
 		return out
 	}
 	return v
+}
+
+// A length whose product or sum with an offset wraps past 64 bits is longer
+// than any reply, and is refused instead of indexed.
+func TestAHugeLengthIsTruncated(t *testing.T) {
+	for _, tag := range []byte{0x4F, 0x5F, 0x6F, 0xAF, 0xDF} {
+		for _, n := range []uint64{1<<64 - 1, 1<<64 - 8, 1 << 63, 1 << 62} {
+			d := append([]byte("bplist00"), tag, 0x13)
+			d = binary.BigEndian.AppendUint64(d, n)
+			table := len(d)
+			d = append(d, 8)
+			trailer := make([]byte, 32)
+			trailer[6], trailer[7] = 1, 1
+			binary.BigEndian.PutUint64(trailer[8:], 1)
+			binary.BigEndian.PutUint64(trailer[24:], uint64(table))
+			if _, err := Unmarshal(append(d, trailer...)); !errors.Is(err, errTruncated) {
+				t.Errorf("tag %#x, length %d: %v, want truncated", tag, n, err)
+			}
+		}
+	}
+}
+
+// The trailer's count is multiplied too, before any object is read.
+func TestAHugeObjectCountIsTruncated(t *testing.T) {
+	d := append([]byte("bplist00"), 0x09, 8)
+	trailer := make([]byte, 32)
+	trailer[6], trailer[7] = 8, 1
+	binary.BigEndian.PutUint64(trailer[8:], 1<<61)
+	binary.BigEndian.PutUint64(trailer[16:], 1<<60)
+	binary.BigEndian.PutUint64(trailer[24:], 9)
+	if _, err := Unmarshal(append(d, trailer...)); !errors.Is(err, errTruncated) {
+		t.Errorf("%v, want truncated", err)
+	}
+}
+
+// bplist lays out objects, the first the root, with one-byte references.
+func bplist(objects ...[]byte) []byte {
+	d := []byte("bplist00")
+	var offsets []byte
+	for _, o := range objects {
+		offsets = binary.BigEndian.AppendUint32(offsets, uint32(len(d)))
+		d = append(d, o...)
+	}
+	table := len(d)
+	d = append(d, offsets...)
+	trailer := make([]byte, 32)
+	trailer[6], trailer[7] = 4, 1
+	binary.BigEndian.PutUint64(trailer[8:], uint64(len(objects)))
+	binary.BigEndian.PutUint64(trailer[24:], uint64(table))
+	return append(d, trailer...)
+}
+
+// A few bytes can name the same object over and over; what they expand to is
+// bounded, and sharing as real messages do it is not refused.
+func TestSharedObjectsAreBounded(t *testing.T) {
+	var doubling [][]byte
+	for i := 1; i <= 22; i++ {
+		doubling = append(doubling, []byte{0xA2, byte(i), byte(i)})
+	}
+	doubling = append(doubling, []byte{0x09})
+	if _, err := Unmarshal(bplist(doubling...)); !errors.Is(err, errExpands) {
+		t.Errorf("arrays that double 22 times: %v, want refused", err)
+	}
+
+	shared := func(tag byte, refs, size int) []byte {
+		array := binary.BigEndian.AppendUint16([]byte{0xAF, 0x11}, uint16(refs))
+		array = append(array, bytes.Repeat([]byte{1}, refs)...)
+		text := binary.BigEndian.AppendUint32([]byte{tag, 0x12}, uint32(size))
+		width := 1
+		if tag == 0x6F {
+			width = 2
+		}
+		return bplist(array, append(text, bytes.Repeat([]byte("a"), size*width)...))
+	}
+	for _, tag := range []byte{0x4F, 0x5F, 0x6F} {
+		if _, err := Unmarshal(shared(tag, 1000, 1<<18)); !errors.Is(err, errExpands) {
+			t.Errorf("tag %#x, 256 K items named 1000 times: %v, want refused", tag, err)
+		}
+	}
+	v, err := Unmarshal(shared(0x5F, 60000, 40))
+	if a, _ := v.([]any); err != nil || len(a) != 60000 {
+		t.Errorf("a 40-byte string named 60000 times: %d items, %v", len(a), err)
+	}
+}
+
+// A container is charged for what it names before its memory is asked for:
+// this one, a megabyte whose values are itself, took 1.5 GB.
+func TestAContainerIsChargedBeforeItIsMade(t *testing.T) {
+	const n = 1000000 / 2
+	dict := binary.BigEndian.AppendUint32([]byte{0xDF, 0x12}, n)
+	dict = append(dict, bytes.Repeat([]byte{1}, n)...)
+	dict = append(dict, make([]byte, n)...)
+	data := bplist(dict, []byte{0x51, 'k'})
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := Unmarshal(data)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, errExpands) {
+		t.Errorf("%v, want refused", err)
+	}
+	if mb := (after.TotalAlloc - before.TotalAlloc) >> 20; mb > 400 {
+		t.Errorf("allocated %d MB for a 1 MB message", mb)
+	}
+}
+
+// A message where nothing is shared is never refused, however long.
+func TestALongListIsRead(t *testing.T) {
+	const n = 1200000
+	d := append([]byte("bplist00"), 0xAF, 0x12)
+	d = binary.BigEndian.AppendUint32(d, n)
+	for i := 1; i <= n; i++ {
+		d = append(d, byte(i>>16), byte(i>>8), byte(i))
+	}
+	first := len(d)
+	d = append(d, bytes.Repeat([]byte{0x09}, n)...)
+	table := len(d)
+	d = binary.BigEndian.AppendUint32(d, 8)
+	for i := 0; i < n; i++ {
+		d = binary.BigEndian.AppendUint32(d, uint32(first+i))
+	}
+	trailer := make([]byte, 32)
+	trailer[6], trailer[7] = 4, 3
+	binary.BigEndian.PutUint64(trailer[8:], n+1)
+	binary.BigEndian.PutUint64(trailer[24:], uint64(table))
+	v, err := Unmarshal(append(d, trailer...))
+	if a, _ := v.([]any); err != nil || len(a) != n {
+		t.Errorf("%d items, %v", len(a), err)
+	}
 }
