@@ -94,7 +94,7 @@ def fix(text):
 # Files whose British spellings are the subject rather than a mistake. A tool
 # whose input vocabulary is the thing it removes will consume itself, and it
 # will look like it worked — see CHALLENGES, "a spelling sweep that ate its
-# own documentation". CHALLENGES.md quotes six of these words to record that.
+# own documentation". The entries quote six of these words to record that.
 #
 # And a captured hierarchy, which quotes another app verbatim: Pocket Casts
 # names an image `no-connection-grey`, and rewriting it would make the
@@ -119,7 +119,7 @@ if __name__ == "__main__":
     mode = sys.argv[1]
     hits = {}
     for path in sys.argv[2:]:
-        if path.rsplit("/", 1)[-1] in SKIP:
+        if path.rsplit("/", 1)[-1] in SKIP or "docs/challenges/" in path:
             continue
         try: s = open(path, encoding="utf-8").read()
         except Exception: continue

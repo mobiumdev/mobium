@@ -67,8 +67,8 @@ Private data MUST come out of the output, the logs and the pictures first.
 
 ## After it is filed
 
-- A bug that is fixed gets an entry in [CHALLENGES.md](CHALLENGES.md), and the
-  pull request says `Fixes #<number>`.
+- A bug that is fixed gets an entry in [the last file of the defect
+  log](CHALLENGES.md#defects-found), and the pull request says `Fixes #<number>`.
 - A grade MAY change. Change the label and the line in the report together.
 - An issue the CI workflow opens (`ci-failure`) is graded when somebody finds
   it is a bug.

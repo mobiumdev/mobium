@@ -1,4 +1,4 @@
-"""Holds the totals at the top of CHALLENGES.md to its entries.
+"""Holds the totals at the top of CHALLENGES.md to the entries in challenges/.
 
     python3 docs/checks/challenges-count.py           # the two documents
     python3 docs/checks/challenges-count.py selftest  # break each total, see it refused
@@ -6,7 +6,8 @@
 The header counts every entry, then sorts them into three groups: found only
 on a device (a count alone), met while running one, and the rest (each a count
 and a list). A new entry raises the total and joins one group.
-RELEASE-CHECKLIST.md repeats the first two numbers.
+RELEASE-CHECKLIST.md repeats the first two numbers. Each file holds the entries
+its name says, and CHALLENGES.md links to it.
 """
 
 import pathlib
@@ -109,6 +110,26 @@ def problems(challenges, checklist):
     return found
 
 
+def misfiled(index, files):
+    """Entries in a file whose name does not cover them, and files the index does not link."""
+    found = []
+    for name, text in files.items():
+        span = re.fullmatch(r"(\d+)-(\d+)\.md", name)
+        if not span:
+            found.append(f"challenges/{name} is not named <first>-<last>.md")
+            continue
+        # Read joined, an open block in one file would be closed by the next.
+        found += [f"challenges/{name}: {h}" for h in headings(text)[1] if "never closed" in h]
+        wrong = [n for n in headings(text)[0] if not int(span[1]) <= n <= int(span[2])]
+        if wrong:
+            found.append(f"challenges/{name} holds {wrong}")
+        if f"](challenges/{name})" not in index:
+            found.append(f"CHALLENGES.md does not link to challenges/{name}")
+    if headings(index)[0]:
+        found.append(f"CHALLENGES.md holds {headings(index)[0]} itself: an entry goes in challenges/")
+    return found
+
+
 def selftest():
     good = ("Of\n6 defects, 3 were found only by running against a device. Two\nmore — 2 and 4 — were met while "
             "running one. The other one — 6 — came from reading.\n"
@@ -156,6 +177,21 @@ def selftest():
         ok = not got if want is None else any(want in g for g in got)
         failed += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {got or 'accepted'}")
+    index = "[1](challenges/001-100.md) [2](challenges/101-200.md)"
+    filed = {"001-100.md": "### 1. Title\n\n### 100. Title\n", "101-200.md": "### 101. Title\n"}
+    for name, (page, files, want) in {
+        "entries filed by number": (index, filed, None),
+        "an entry in the wrong file": (index, {**filed, "101-200.md": "### 100. Title\n"}, "holds [100]"),
+        "a file nobody links": (index[:28], filed, "does not link to challenges/101-200.md"),
+        "a code block left open in one file": (index, {**filed, "001-100.md": "### 1. Title\n```\n"},
+                                                "challenges/001-100.md: the code block opened on line 2"),
+        "a file named otherwise": (index, {**filed, "new.md": ""}, "is not named"),
+        "an entry left in the index": (index + "\n### 102. Title\n", filed, "holds [102] itself"),
+    }.items():
+        got = misfiled(page, files)
+        ok = not got if want is None else any(want in g for g in got)
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {got or 'accepted'}")
     for word, want in {"45": 45, "Forty-five": 45, "seventy-nine": 79, "ninety": 90, "twelve": 12, "many": None, "one hundred": None}.items():
         ok = number(word) == want
         failed += not ok
@@ -168,7 +204,9 @@ if __name__ == "__main__":
         sys.exit(bool(selftest()))
     if sys.argv[1:]:
         sys.exit(__doc__)
-    found = problems((DOCS / "CHALLENGES.md").read_text(encoding="utf-8"),
-                     (DOCS / "RELEASE-CHECKLIST.md").read_text(encoding="utf-8"))
+    index = (DOCS / "CHALLENGES.md").read_text(encoding="utf-8")
+    files = {p.name: p.read_text(encoding="utf-8") for p in sorted((DOCS / "challenges").glob("*.md"))}
+    found = misfiled(index, files) + problems("\n".join([index, *files.values()]),
+                                              (DOCS / "RELEASE-CHECKLIST.md").read_text(encoding="utf-8"))
     print("\n".join(found) or "the totals match the entries")
     sys.exit(bool(found))

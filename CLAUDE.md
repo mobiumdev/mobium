@@ -12,7 +12,7 @@ says which app types were driven and how; a claim about one goes there too.
 - docs/DEVELOPMENT.md — from a fresh clone to a passing `make ci`, and driving a device
 - docs/ARCHITECTURE.md — every layer, and one call traced end to end
 - docs/API.md and docs/FLAGS.md — every tool and argument, generated
-- docs/CHALLENGES.md — every defect and what it taught. Read before asserting platform behavior
+- docs/CHALLENGES.md and docs/challenges/ — every defect and what it taught. Read before asserting platform behavior
 - docs/guides/ — how to use each surface; examples/drivers/PROTOCOL.md — the driver protocol
 - docs/ROADMAP.md — what is next
 
@@ -30,7 +30,7 @@ says which app types were driven and how; a claim about one goes there too.
 parallel implementation. And the device is the authority, not the reasoning
 about it:
 
-- **Measure, don't reason.** Most of the defects in docs/CHALLENGES.md were
+- **Measure, don't reason.** Most of the defects in docs/challenges/ were
   found only by running on a device. A test built from an assumption passes
   with the assumption
 - **A zero is not a result until it has been seen to come back non-zero.**
@@ -46,7 +46,7 @@ about it:
 - After rebuilding, `mobium daemon stop` — a running daemon serves the old binary. Stop the daemon before shutting a device down, never after (docs/SHUTDOWN.md)
 - Clients spawn `mobium pipe`, never `mobium mcp`
 - A bug report has the parts docs/BUGS.md lists, a severity and a priority
-- A defect gets an entry in docs/CHALLENGES.md — how it was found, what it broke, how it is handled — and the counts at its top and in docs/RELEASE-CHECKLIST.md move with it
+- A defect gets an entry in the last file of docs/challenges/, or past its last number in a new file that docs/CHALLENGES.md links — how it was found, what it broke, how it is handled — and the counts at the top of docs/CHALLENGES.md and in docs/RELEASE-CHECKLIST.md move with it
 - Claims about a device are checked on a device: a `docs/checks/` script, or a measurement you can show. A guide's commands and output are ones that actually ran
 - **A real phone is somebody's.** Never print its private data — location, notifications, network names, the device's name — assert whether, not what. Read a check for device-wide changes before running it on a phone, and put back what it changes
 
@@ -56,4 +56,4 @@ about it:
 - Use RFC 2119 keywords (MUST, SHOULD, MAY) for obligations.
 - Commits MUST have an imperative subject. The body MUST carry only facts the diff cannot show: what was measured, on which device, and what was ruled out.
 - Comments MUST only clarify code that needs it. Comments MUST NOT narrate. Existing long comment blocks are not license to add more.
-- A defect's story belongs in its docs/CHALLENGES.md entry. Code and commits SHOULD cite the entry by number rather than retell it.
+- A defect's story belongs in its CHALLENGES entry. Code and commits SHOULD cite the entry by number rather than retell it.

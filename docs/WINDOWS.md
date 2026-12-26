@@ -541,5 +541,6 @@ From [CONTRIBUTING.md](../CONTRIBUTING.md):
 
 Update in the same commit:
 - `docs/ROADMAP.md` — move Windows out of Outstanding
-- `docs/CHALLENGES.md` — the environment traps hit, and any defect found
+- `docs/CHALLENGES.md` — the environment traps hit; any defect found goes in
+  the last file of `docs/challenges/`
 - `README.md` — drop the Windows caveat from the daemon description
