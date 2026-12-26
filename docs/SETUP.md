@@ -34,6 +34,7 @@ no Xcode on a machine doing Android work is normal, not a problem.
 - [iOS simulator](#ios-simulator) — and [an Apple TV simulator](#an-apple-tv-simulator)
 - [iOS real device](#ios-real-device) — native screens, WebViews and Safari
 - [A Mac](#a-mac) — Mac apps
+- [A Windows PC](#a-windows-pc) — Windows apps
 - [Parallel runs](#parallel-runs) — one daemon for each
 - [Driving another machine's devices](#driving-another-machines-devices) — `--remote`, and a grid
 - [What Mobium installs, and removing it](#what-mobium-installs-and-removing-it)

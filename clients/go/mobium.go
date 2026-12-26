@@ -154,8 +154,9 @@ func WithDevice(serial string) Option { return func(s *settings) { s.serial = se
 // (iOS simulators and iPhones).
 func WithDriver(name string) Option { return func(s *settings) { s.driver = name } }
 
-// WithPlatform names the platform for Start: "android", "ios" or "macos".
-// "ios" picks wda and "macos" picks macos, so the driver need not be named.
+// WithPlatform names the platform for Start: "android", "ios", "macos"
+// or "windows". "ios" picks wda, and "macos" and "windows" their own drivers,
+// so the driver need not be named.
 func WithPlatform(name string) Option { return func(s *settings) { s.platform = name } }
 
 // WithSession gives this connection a daemon of its own, named name, as

@@ -13,7 +13,7 @@ with start(platform="android", app="com.android.settings") as device:
         print(element)                      # @e5 Network & internet ... (button)
     row = next(e for e in device.map() if e.label.startswith("Network & internet"))
     device.tap(row.ref)
-    device.wait_for("text=Internet")
+    device.wait_for("text=Airplane mode")
     device.screenshot("settings.png")
 # the with block has quit: the session on the device is over
 ```

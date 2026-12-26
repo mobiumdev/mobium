@@ -48,7 +48,7 @@ def main() -> None:
         # A tap returns when it is delivered, not when the next screen is up,
         # so wait for the destination rather than reading at once — on a
         # just-booted emulator the read beat the transition.
-        check(d.wait_for("text=Internet") is not None, "tapping the ref opens its screen")
+        check(d.wait_for("text=Airplane mode") is not None, "tapping the ref opens its screen")
 
         d.press("back")
         row = d.scroll_to("text=About")

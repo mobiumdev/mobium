@@ -81,17 +81,19 @@ session changed.
 - `mobium biometric` — whether a face or finger is enrolled; `enroll` /
   `unenroll` set it, and `match` / `nomatch` present one to the prompt that
   is up and say what the device made of it (accepted, not recognized,
-  failed, locked out). Emulators and simulators only; an emulator gets PIN
+  failed, locked out). Emulators and simulators, and on a real phone only
+  an app's gray box (`match`, `nomatch`, `cancel`); an emulator gets PIN
   1111 to enroll, which `unenroll` removes. With no prompt up it refuses —
   start the app's sign-in first. `reset` restarts an emulator's fingerprint
   driver, whose count of failed touches lengthens each cooldown until it
   restarts, and checks PIN 1111, which clears Android's count of failures in
   a row: the fifth locks the device. Run it with no prompt up, before a test
   of the strangers' path
-- `mobium hit-test <target>` — on an iOS simulator, whether UIKit would give
-  a tap there to the target, and if not, to what; the one way to see an
-  overlay hidden from accessibility. Takes about three seconds: use it when
-  a tap "worked" and the app disagrees
+- `mobium hit-test <target>` — on iOS, whether UIKit would give a tap there to
+  the target, and if not, to what; the one way to see an overlay hidden
+  from accessibility. About two seconds on a simulator and nine on an
+  iPhone, where the app must be a development build: use it when a tap
+  "worked" and the app disagrees
 - `mobium background 5` — send the app in front away for 5 seconds and bring
   it back where it was: how a resume path is tested
 - `mobium launch <package|bundle-id>` — open an app
@@ -539,6 +541,8 @@ hooks the app has.
   keyboard, so use it only when the user asks for an app on their Mac, and
   tell them to leave the Mac alone meanwhile. `mobium devices` lists it as
   `ready` or `no accessibility`
+- `--driver windows` (`--device windows`) — the same on a Windows PC, through
+  UI Automation, from the signed-in user's unlocked desktop
 - `--driver <anything else>` — a third-party driver the user installed, as an
   executable named `mobium-driver-<name>`. `mobium doctor` lists the ones it
   can find. Such a driver may not support everything: if it refuses something,

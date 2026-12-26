@@ -343,7 +343,7 @@ bytes.
 | Flag | Does |
 | --- | --- |
 | `--device <serial or udid>` | which device, when more than one is running |
-| `--driver <name>` | `uiautomator2` (Android's default), `uiautomator` (Android, installs nothing on the device), `wda` (iOS simulators and iPhones), `macos` (apps on this Mac), or a third-party driver installed as `mobium-driver-<name>` |
+| `--driver <name>` | `uiautomator2` (Android's default), `uiautomator` (Android, installs nothing on the device), `wda` (iOS simulators and iPhones), `macos` (apps on this Mac), `windows` (apps on this PC), or a third-party driver installed as `mobium-driver-<name>` |
 | `--json` | the structured answer instead of the text |
 | `--remote <[user@]host>` | drive another machine's devices, over SSH — [the grid guide](grid.md) |
 | `-v`, `--verbose` | what mobium is doing, on stderr |

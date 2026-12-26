@@ -181,7 +181,7 @@ export interface ConnectOptions {
 }
 
 export interface StartOptions extends ConnectOptions {
-  /** `"android"`, `"ios"` or `"macos"`; `"ios"` picks the wda driver and `"macos"` the macos driver. */
+  /** `"android"`, `"ios"`, `"macos"` or `"windows"`; `"ios"` picks the wda driver, and `"macos"` and `"windows"` their own. */
   platform?: 'android' | 'ios' | 'macos' | 'windows'
   /** A package name (Android) or bundle id (iOS, macOS) to launch fresh once the session is up. */
   app?: string
@@ -329,7 +329,7 @@ export class Device {
   shake(): Promise<void>
   /** Enroll, read or present a face or finger on an emulator or simulator. */
   biometric(action?: 'status' | 'enroll' | 'unenroll' | 'reset' | 'match' | 'nomatch' | 'cancel'): Promise<Data>
-  /** Whether a tap on the target would reach it, by UIKit's hit test (iOS simulators). */
+  /** Whether a tap on the target would reach it, by UIKit's hit test (iOS; on an iPhone, a development build). */
   hitTest(target: string): Promise<Data>
   hook(name: string, ...args: string[]): Promise<unknown>
   audit(): Promise<Data>

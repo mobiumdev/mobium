@@ -54,7 +54,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	must(d.Tap(ctx, found.Ref), "tap the ref")
 	// A tap returns when delivered, not when the next screen is up.
-	if _, err := d.WaitFor(ctx, "text=Internet", nil); err != nil {
+	if _, err := d.WaitFor(ctx, "text=Airplane mode", nil); err != nil {
 		t.Fatalf("tapping the ref did not open its screen: %v", err)
 	}
 
