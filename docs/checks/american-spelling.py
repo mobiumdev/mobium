@@ -39,7 +39,7 @@ PAIRS = {
  "normalise":"normalize","normalised":"normalized","normalising":"normalizing","normalisation":"normalization",
  "serialise":"serialize","serialised":"serialized","serialising":"serializing","serialisation":"serialization",
  "initialise":"initialize","initialised":"initialized","initialising":"initializing","initialisation":"initialization",
- "capitalise":"capitalize","capitalised":"capitalized","capitalisation":"capitalization",
+ "capitalise":"capitalize","capitalised":"capitalized","capitalisation":"capitalization","uncapitalised":"uncapitalized",
  "summarise":"summarize","summarised":"summarized","summarising":"summarizing",
  "prioritise":"prioritize","prioritised":"prioritized","utilise":"utilize","utilised":"utilized",
  "customise":"customize","customised":"customized","optimise":"optimize","optimised":"optimized","optimisation":"optimization",

@@ -1,7 +1,7 @@
 BIN := bin/mobium
 VERSION := $(shell cat VERSION 2>/dev/null || echo dev)
 
-.PHONY: all build dist mcpb test fmt fmt-check vet lint clients java crosscompile api api-check flags flags-check quickstart license-check docs-check ci clean reader
+.PHONY: all build dist mcpb test fmt fmt-check vet lint clients java dotnet lint-install mod-check crosscompile api api-check flags flags-check quickstart license-check docs-check ci clean reader
 
 all: build test
 
@@ -69,7 +69,7 @@ lint:
 lint-install:
 	@os=$$(go env GOOS); arch=$$(go env GOARCH); 	v=$(GOLANGCI_VERSION); base=golangci-lint-$$v-$$os-$$arch; 	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; 	url=https://github.com/golangci/golangci-lint/releases/download/v$$v; 	echo "downloading $$base"; 	curl -sSfL "$$url/$$base.tar.gz" -o "$$tmp/$$base.tar.gz"; 	curl -sSfL "$$url/golangci-lint-$$v-checksums.txt" -o "$$tmp/sums.txt"; 	want=$$(grep " $$base\.tar\.gz$$" "$$tmp/sums.txt" | awk '{print $$1}'); 	got=$$(shasum -a 256 "$$tmp/$$base.tar.gz" | awk '{print $$1}'); 	if [ -z "$$want" ]; then echo "no checksum published for $$base"; exit 1; fi; 	if [ "$$want" != "$$got" ]; then 		echo "checksum mismatch for $$base"; echo "  got  $$got"; echo "  want $$want"; exit 1; 	fi; 	echo "checksum verified"; 	tar xzf "$$tmp/$$base.tar.gz" -C "$$tmp"; 	install -m 0755 "$$tmp/$$base/golangci-lint" "$(GOLANGCI)"; 	"$(GOLANGCI)" version
 
-# clients checks the two non-Go clients parse, and runs the one thing each can
+# clients checks the JavaScript and Python clients parse, and runs the one thing each can
 # test without a device: how a failed tool call becomes an exception. They
 # have no suite beyond that — what they do is verified against a device by
 # hand. The error tests need no framework, only node and python3.
@@ -143,10 +143,8 @@ java:
 	fi; \
 	cd clients/java && ./mvnw -B --no-transfer-progress -q verify
 
-# ci is everything that runs without a device. Keep this the single definition
-# of that, so the workflow and a person checking before a commit cannot drift.
 # api regenerates docs/API.md and docs/api/surface.json from the source. The
-# table is 35 tools across five surfaces; maintained by hand it would be wrong
+# table is every tool across every surface; maintained by hand it would be wrong
 # within a week.
 api:
 	@go run ./internal/apisurface/generate .
@@ -196,17 +194,6 @@ flags-check:
 		exit 1; }
 	@echo "flag surface current"
 
-# The documentation checks. Both existed for months and neither was wired to
-# anything: the spelling sweep was never invoked by the Makefile or by any
-# workflow, so `make ci` had never once checked spelling, and it silently
-# scanned nothing when run with no arguments. Both tools now refuse an empty
-# file list, and both are passed every tracked file rather than a hand-written
-# list of extensions -- the list was the part that was wrong, having omitted
-# '*.sh' while a British spelling sat in one of the check scripts. The word
-# itself is deliberately not written here: this target scans the Makefile too,
-# and a tool whose input vocabulary is the thing it removes will consume its
-# own documentation. See CHALLENGES, "a spelling sweep that ate its own
-# documentation".
 # quickstart builds the per-client quick-start pages from their examples and
 # the output those examples printed on a real emulator and simulator, so a page
 # cannot show code that did not run. docs-check fails if one is out of date.
@@ -228,7 +215,19 @@ license-check:
 		cmp -s NOTICE $$f || { echo "$$f differs from NOTICE: cp NOTICE $$f"; exit 1; }; \
 	done
 	@echo "license and notice copies match"
+	@python3 packaging/notices.py
 
+# The documentation checks. Both existed for months and neither was wired to
+# anything: the spelling sweep was never invoked by the Makefile or by any
+# workflow, so `make ci` had never once checked spelling, and it silently
+# scanned nothing when run with no arguments. Both tools now refuse an empty
+# file list, and both are passed every tracked file rather than a hand-written
+# list of extensions -- the list was the part that was wrong, having omitted
+# '*.sh' while a British spelling sat in one of the check scripts. The word
+# itself is deliberately not written here: this target scans the Makefile too,
+# and a tool whose input vocabulary is the thing it removes will consume its
+# own documentation. See CHALLENGES, "a spelling sweep that ate its own
+# documentation".
 docs-check:
 	@python3 docs/checks/american-spelling.py scan $$(git ls-files) >/dev/null \
 		|| { python3 docs/checks/american-spelling.py scan $$(git ls-files); exit 1; }
@@ -243,7 +242,14 @@ docs-check:
 	@python3 docs/checks/private-data.py scan $$(git ls-files) || exit 1
 	@echo "docs: spelling, anchors, the defect totals, quick-start pages, the checks' prelude and private data clean"
 
-ci: fmt-check vet lint test clients crosscompile java api-check flags-check license-check docs-check dotnet
+# mod-check fails if go.mod or go.sum is not what `go mod tidy` writes.
+mod-check:
+	@for m in $(MODULES); do (cd $$m && go mod tidy -diff) || { echo "$$m: run go mod tidy"; exit 1; }; done
+	@echo "go.mod tidy"
+
+# ci is everything that runs without a device. Keep this the single definition
+# of that, so the workflow and a person checking before a commit cannot drift.
+ci: fmt-check mod-check vet lint test clients crosscompile java api-check flags-check license-check docs-check dotnet
 
 clean:
-	rm -rf bin clients/java/target
+	rm -rf bin $(DIST) clients/java/target

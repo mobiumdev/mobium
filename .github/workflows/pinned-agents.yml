@@ -35,3 +35,26 @@ jobs:
         env:
           MOBIUM_NETWORK_TESTS: '1'
         run: go test ./internal/device/ -run Network -v
+
+  # Dependabot does not watch the Go toolchain, so the standard library in a
+  # release ages in silence. When this fails, raise go.mod's toolchain line.
+  vulnerabilities:
+    name: No known vulnerability in what mobium calls
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      # A newer tool can bring a newer Go, and would scan that one's library.
+      - run: |
+          pinned=$(sed -n 's/^toolchain //p' go.mod)
+          [ -n "$pinned" ] || { echo 'go.mod has no toolchain line'; exit 1; }
+          GOTOOLCHAIN=auto go install golang.org/x/vuln/cmd/govulncheck@latest
+          failed=0
+          for os in darwin linux windows; do
+            echo "== $os, $pinned"
+            GOTOOLCHAIN=$pinned GOOS=$os CGO_ENABLED=0 "$(go env GOPATH)/bin/govulncheck" ./... || failed=1
+          done
+          exit $failed

@@ -73,15 +73,6 @@ func Check(s *Surface) []string {
 	return problems
 }
 
-// Surfaces names every surface a tool can be reached from, for messages.
-func Surfaces() []string {
-	out := []string{"cli"}
-	for _, c := range clientSources {
-		out = append(out, c.Language)
-	}
-	return out
-}
-
 // Flag drift.
 //
 // The same shape as above, one level down. Where Check asks whether a surface

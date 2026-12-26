@@ -42,8 +42,7 @@ var errNoIOSDevice = mobiumerr.New(mobiumerr.NoDevice,
 
 // SelectIOS resolves the iOS device a command should target.
 //
-// The same rule as SelectSimulator, widened to phones: an explicit reference
-// must match exactly one device, and with no reference exactly one booted
+// An explicit reference must match a device, and with no reference exactly one booted
 // simulator or connected phone is required, so a run never silently drives a
 // different device than meant. A Mac without devicectl still selects
 // simulators as before.
@@ -73,8 +72,8 @@ func SelectIOS(ctx context.Context, ref string) (*IOSTarget, error) {
 			return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%q names both a simulator and an iPhone — use a UDID "+
 				"from `mobium devices`", ref)
 		}
-		// Several simulators sharing a name keep SelectSimulator's behavior:
-		// the first, which is the booted or newest one.
+		// Of several simulators sharing a name, the first is the booted or
+		// newest one.
 		return finishTarget(targets[0])
 	}
 

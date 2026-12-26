@@ -66,10 +66,6 @@ var actingTools = map[string]bool{
 	"app_upload": true, "app_trace": true, "app_hook": true, "app_assistant": true,
 }
 
-// ReadOnlyTool says whether every call to the tool only reads — MCP's
-// readOnlyHint.
-func ReadOnlyTool(name string) bool { return readOnlyTools[name] }
-
 // IsReadCall says whether this call, with these arguments, only reads.
 func IsReadCall(name string, args map[string]interface{}) bool {
 	if readOnlyTools[name] {

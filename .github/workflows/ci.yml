@@ -33,8 +33,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          # Read from go.mod so the version is stated once. Both modules
-          # declare the same one; the root is the source of truth.
+          # go.mod's toolchain line, which the release builds with too.
           go-version-file: go.mod
           # Two modules, so both lock files matter to the cache key.
           cache-dependency-path: |

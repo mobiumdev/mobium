@@ -257,54 +257,6 @@ func shortRuntime(id string) string {
 	return platform + " " + strings.ReplaceAll(version, "-", ".")
 }
 
-// SelectSimulator resolves the simulator a command should target.
-//
-// An explicit UDID or name must match; otherwise exactly one booted simulator
-// is required, so a run never silently drives a different device than meant.
-func SelectSimulator(ctx context.Context, ref string) (*Simctl, *Simulator, error) {
-	sims, err := Simulators(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if ref != "" {
-		for i := range sims {
-			if sims[i].UDID == ref || strings.EqualFold(sims[i].Name, ref) {
-				s, err := NewSimctl(sims[i].UDID)
-				if s != nil {
-					s.TV = sims[i].TV()
-				}
-				return s, &sims[i], err
-			}
-		}
-		return nil, nil, mobiumerr.New(mobiumerr.NoDevice, "no simulator matching %q (see `mobium devices`)", ref)
-	}
-
-	var booted []Simulator
-	for _, sim := range sims {
-		if sim.Booted() {
-			booted = append(booted, sim)
-		}
-	}
-	switch len(booted) {
-	case 0:
-		return nil, nil, ErrNoSimulator
-	case 1:
-		s, err := NewSimctl(booted[0].UDID)
-		if s != nil {
-			s.TV = booted[0].TV()
-		}
-		return s, &booted[0], err
-	default:
-		var names []string
-		for _, b := range booted {
-			names = append(names, fmt.Sprintf("%s (%s)", b.Name, b.UDID))
-		}
-		return nil, nil, mobiumerr.New(mobiumerr.InvalidArgument, "%d simulators are booted (%s) — pick one with --device",
-			len(booted), strings.Join(names, ", "))
-	}
-}
-
 // Boot starts a simulator and waits for it to finish booting.
 func (s *Simctl) Boot(ctx context.Context) error {
 	if _, err := s.Run(ctx, "boot", s.UDID); err != nil {
