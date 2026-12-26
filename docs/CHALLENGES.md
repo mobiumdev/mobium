@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-535 defects, 392 were found only by running against a real device. Forty-eight
+536 defects, 393 were found only by running against a real device. Forty-eight
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510 and 520 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other ninety-five — 4, 5, 6, 14, 23,
@@ -11243,6 +11243,26 @@ how many pixels follow, and the decoder asks for memory by it: a 65-byte file
 that claimed 2^30 by 2^28 panicked. No real device has sent one.
 
 **Fixed:** the size is read first, and one over twice an 8K screen is refused.
+
+### 536. Scrolling with Android's keyboard up typed into the field
+
+**Found by:** agents on the Android 17 emulator, asked to type into a field
+while the keyboard was up. The field held "Ty ty", which nobody had typed.
+
+The keyboard covers the lower part of the list and is another window, so the
+tree does not show it. `app_scroll_to` and `app_swipe` started their swipe on
+the keys. The list moved, and Gboard took the same swipe for glide typing:
+eight of eight added "Ty". The list's last rows stay under the keyboard, so
+`app_scroll_to` for one of them reached the end and said only that, and six
+agents of ten gave up. 424 had fixed the swipe on iOS, where the keyboard is
+in the tree.
+
+**Fixed:** a swipe by direction, and every swipe of a scroll, stays off the
+keyboard, on both platforms. When it leaves no room the swipe is refused as
+`device_not_ready`. A miss from `app_scroll_to` on Android says the keyboard
+is up and may cover the target, as a tap's does, when it is over the list and
+not only Gboard's toolbar. A swipe by coordinates goes where it is told. `keyboard.sh` checks this on an emulator and a simulator;
+no phone has run it.
 
 ## Findings that were not defects
 

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
@@ -225,5 +226,212 @@ func TestAPasswordFocusHasJustLeftIsNotShown(t *testing.T) {
 	}
 	if said, _ := json.Marshal(res); strings.Contains(string(said), "hunter2") {
 		t.Errorf("shown: %s", said)
+	}
+}
+
+// androidKeys is an Android device whose keyboard takes touches in regions,
+// recording each swipe; nothing it does moves the list.
+type androidKeys struct {
+	keyboardDriver
+	recordingGesturer
+	regions []uitree.Rect
+	swipes  int
+}
+
+func (a *androidKeys) KeyboardRegions(ctx context.Context) ([]uitree.Rect, error) {
+	return a.regions, nil
+}
+func (a *androidKeys) Tap(ctx context.Context, x, y int) error { return nil }
+func (a *androidKeys) Swipe(ctx context.Context, x1, y1, x2, y2 int, d time.Duration) error {
+	a.swipes++
+	return a.recordingGesturer.Swipe(ctx, x1, y1, x2, y2, d)
+}
+
+// CHALLENGES 536: a swipe that started on Android's keyboard typed "Ty" into
+// the field, and a miss at the end of the list did not name the keyboard.
+func TestASwipeStaysOffAndroidsKeyboard(t *testing.T) {
+	list := &uitree.Node{Class: "android.widget.ScrollView", Scrollable: true, Displayed: true,
+		Bounds: uitree.Rect{X1: 0, Y1: 300, X2: 1080, Y2: 2100}}
+	row := &uitree.Node{Text: "One", Displayed: true, Bounds: uitree.Rect{X1: 0, Y1: 400, X2: 1080, Y2: 500}, Parent: list}
+	list.Children = []*uitree.Node{row}
+	root := &uitree.Node{Children: []*uitree.Node{list}, Displayed: true, Bounds: uitree.Rect{X2: 1080, Y2: 2400}}
+	list.Parent = root
+	tree := &uitree.Tree{Root: root}
+	docked := []uitree.Rect{{X1: 0, Y1: 1500, X2: 1080, Y2: 2400}}
+	device := func(regions []uitree.Rect) (*Handlers, *androidKeys, *session) {
+		d := &androidKeys{regions: regions}
+		d.shown = len(regions) > 0
+		d.screens = []*uitree.Tree{tree}
+		return NewHandlers(), d, &session{dev: fakeDevice(), driver: d}
+	}
+
+	h, d, s := device(docked)
+	_, err := h.scrollToOn(context.Background(), s, map[string]interface{}{"target": "text=Missing"})
+	if d.swipes == 0 || d.y1 >= 1500 || d.y2 >= 1500 || d.y1 <= d.y2 {
+		t.Errorf("%d swipes, the last from %d to %d, with the keyboard at 1500", d.swipes, d.y1, d.y2)
+	}
+	if mobiumerr.CodeOf(err) != mobiumerr.NoSuchElement || !strings.Contains(err.Error(), "the keyboard is up") ||
+		!strings.Contains(err.Error(), "end of the list") {
+		t.Errorf("the miss did not name the keyboard: %v", err)
+	}
+
+	h, d, s = device(nil)
+	if _, err := h.scrollToOn(context.Background(), s, map[string]interface{}{"target": "text=Missing"}); err == nil ||
+		strings.Contains(err.Error(), "keyboard") || d.y1 <= 1500 {
+		t.Errorf("with no keyboard: swiped from %d, %v", d.y1, err)
+	}
+
+	// One that covers the whole list leaves nowhere to swipe.
+	h, d, s = device([]uitree.Rect{{X1: 0, Y1: 200, X2: 1080, Y2: 2400}})
+	if _, err := h.scrollToOn(context.Background(), s, map[string]interface{}{"target": "text=Missing"}); d.swipes != 0 ||
+		mobiumerr.CodeOf(err) != mobiumerr.DeviceNotReady {
+		t.Errorf("under the keyboard: %d swipes, %v", d.swipes, err)
+	}
+}
+
+func TestTheAreaClearOfTheKeyboard(t *testing.T) {
+	screen := uitree.Rect{X2: 1080, Y2: 2400}
+	tree := &uitree.Tree{Root: &uitree.Node{Bounds: screen}}
+	for name, c := range map[string]struct {
+		keys []uitree.Rect
+		want uitree.Rect
+	}{
+		"docked":               {[]uitree.Rect{{Y1: 1500, X2: 1080, Y2: 2400}}, uitree.Rect{X2: 1080, Y2: 1500}},
+		"in two, out of order": {[]uitree.Rect{{Y1: 1150, X2: 1080, Y2: 2400}, {Y1: 1100, X2: 1080, Y2: 1150}}, uitree.Rect{X2: 1080, Y2: 1100}},
+		"floating, at the top": {[]uitree.Rect{{X1: 200, Y1: 100, X2: 900, Y2: 900}}, uitree.Rect{Y1: 900, X2: 1080, Y2: 2400}},
+		"to one side":          {[]uitree.Rect{{X1: 560, Y1: 1500, X2: 1080, Y2: 2400}}, uitree.Rect{X2: 1080, Y2: 1500}},
+		"the toolbar":          {[]uitree.Rect{{X1: 21, Y1: 965, X2: 169, Y2: 1525}}, screen},
+	} {
+		got, err := clearOfKeyboard(context.Background(), &androidKeys{regions: c.keys}, screen, tree)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v, %v; want %v", name, got, err, c.want)
+		}
+	}
+}
+
+func TestASwipeByDirectionStaysOffTheKeyboard(t *testing.T) {
+	root := &uitree.Node{Displayed: true, Enabled: true, Bounds: uitree.Rect{X2: 1080, Y2: 2400}}
+	card := &uitree.Node{TestID: "card", Displayed: true, Enabled: true, Parent: root,
+		Bounds: uitree.Rect{X1: 40, Y1: 600, X2: 1040, Y2: 1900}}
+	root.Children = []*uitree.Node{card}
+	tree := &uitree.Tree{Root: root}
+	d := &androidKeys{regions: []uitree.Rect{{Y1: 1500, X2: 1080, Y2: 2400}}}
+	d.screens = []*uitree.Tree{tree}
+
+	_, sy, _, ey, err := acrossScreen(context.Background(), d, tree, swipeDirections["up"])
+	if err != nil || sy != 1050 || ey != 450 {
+		t.Errorf("across the screen: from %d to %d, %v; want 1050 to 450", sy, ey, err)
+	}
+
+	h := NewHandlers()
+	s := &session{dev: fakeDevice(), driver: d}
+	if _, err := h.swipeOn(context.Background(), s, d, "testid=card", "up", time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if d.y1 >= 1500 || d.y1 <= d.y2 {
+		t.Errorf("on an element: from %d to %d, with the keyboard at 1500", d.y1, d.y2)
+	}
+}
+
+// The keyboard over a carousel's lower part puts a chip out to the right out
+// at the bottom too. It still comes in sideways (CHALLENGES 261), above the
+// keys.
+func TestANudgeOverTheKeyboardKeepsItsAxis(t *testing.T) {
+	carousel := &uitree.Node{Bounds: uitree.Rect{X1: 0, Y1: 440, X2: 402, Y2: 600}}
+	chip := &uitree.Node{Bounds: uitree.Rect{X1: 380, Y1: 450, X2: 480, Y2: 590}}
+	area := uitree.Rect{X1: 0, Y1: 440, X2: 402, Y2: 560}
+	g := &recordingGesturer{}
+	if ok, _, _, err := nudgeInto(context.Background(), g, carousel, chip, area, false, true); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if g.y1 != g.y2 || g.x2 >= g.x1 || g.y1 != 500 {
+		t.Errorf("swiped (%d,%d) to (%d,%d), want leftward at 500", g.x1, g.y1, g.x2, g.y2)
+	}
+
+	// Downward the finger stays above them.
+	list := &uitree.Node{Bounds: uitree.Rect{X1: 0, Y1: 300, X2: 1080, Y2: 2100}}
+	below := &uitree.Node{Bounds: uitree.Rect{X1: 0, Y1: 2050, X2: 1080, Y2: 2250}}
+	g = &recordingGesturer{}
+	if ok, _, _, _ := nudgeInto(context.Background(), g, list, below, uitree.Rect{Y1: 300, X2: 1080, Y2: 1200}, false, false); !ok || g.y1 >= 1200 || g.y1 <= g.y2 {
+		t.Errorf("nudged %v from %d to %d, with the keyboard at 1200", ok, g.y1, g.y2)
+	}
+}
+
+// scrollingKeys is androidKeys whose list of rows, 200 pixels each, moves
+// with the finger.
+type scrollingKeys struct {
+	androidKeys
+	offset int
+}
+
+func (k *scrollingKeys) Swipe(ctx context.Context, x1, y1, x2, y2 int, d time.Duration) error {
+	k.offset = max(0, k.offset+y1-y2)
+	return k.androidKeys.Swipe(ctx, x1, y1, x2, y2, d)
+}
+
+func (k *scrollingKeys) Snapshot(ctx context.Context) (*uitree.Tree, error) {
+	list := &uitree.Node{Class: "android.widget.ScrollView", Scrollable: true, Displayed: true,
+		Bounds: uitree.Rect{X1: 0, Y1: 300, X2: 1080, Y2: 2400}}
+	for i := 0; i < 60; i++ {
+		b := uitree.Rect{X1: 0, Y1: 300 + 200*i - k.offset, X2: 1080, Y2: 500 + 200*i - k.offset}
+		b.Y1, b.Y2 = max(b.Y1, 300), min(b.Y2, 2400)
+		if b.Y1 < b.Y2 {
+			list.Children = append(list.Children, &uitree.Node{Class: "android.widget.TextView",
+				Text: "Row " + strconv.Itoa(i) + ".", Displayed: true, Bounds: b, Parent: list})
+		}
+	}
+	root := &uitree.Node{Children: []*uitree.Node{list}, Displayed: true, Bounds: uitree.Rect{X2: 1080, Y2: 2400}}
+	list.Parent = root
+	return &uitree.Tree{Root: root}, nil
+}
+
+// A swipe above the keyboard is shorter, and one that left a row flush at the
+// top was taken for the start of the list with 2,400 pixels above it.
+func TestAShortSwipeOverTheKeyboardIsNotTheStart(t *testing.T) {
+	k := &scrollingKeys{offset: 3000}
+	k.regions = []uitree.Rect{{Y1: 1500, X2: 1080, Y2: 2400}}
+	h := NewHandlers()
+	s := &session{dev: fakeDevice(), driver: k}
+	if _, err := h.scrollToOn(context.Background(), s, map[string]interface{}{"target": `text="Row 0."`, "direction": "up"}); err != nil {
+		t.Errorf("after %d swipes, %d above: %v", k.swipes, k.offset, err)
+	}
+}
+
+func TestAScrollsMissNamesOnlyAKeyboardOverTheList(t *testing.T) {
+	toolbar := []uitree.Rect{{X1: 21, Y1: 965, X2: 169, Y2: 1525}, {X1: 0, Y1: 2337, X2: 1080, Y2: 2400}}
+	docked := []uitree.Rect{{Y1: 1500, X2: 1080, Y2: 2400}}
+	miss := func() *mobiumerr.Error { return mobiumerr.New(mobiumerr.NoSuchElement, "no element matches x") }
+	for name, c := range map[string]struct {
+		regions []uitree.Rect
+		err     error
+		named   bool
+	}{
+		"docked":           {docked, miss(), true},
+		"the toolbar":      {toolbar, miss(), false},
+		"none":             {nil, miss(), false},
+		"the list goes on": {docked, miss().WithRemedy("app_scroll_to again"), false},
+		"not a miss":       {docked, mobiumerr.New(mobiumerr.Timeout, "slow"), false},
+	} {
+		k := &scrollingKeys{}
+		k.regions, k.shown = c.regions, c.regions != nil
+		err := NewHandlers().missUnderKeyboard(context.Background(), &session{dev: fakeDevice(), driver: k}, "down", c.err)
+		if got := strings.Contains(err.Error(), "the keyboard is up"); got != c.named {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A card cut off at the list's edge is brought in with the finger above the
+// keys.
+func TestRevealingTheRestStaysOffTheKeyboard(t *testing.T) {
+	k := &scrollingKeys{offset: 250} // the last row shown is cut to 50 pixels
+	k.regions = []uitree.Rect{{Y1: 1200, X2: 1080, Y2: 2400}}
+	tree, _ := k.Snapshot(context.Background())
+	list := tree.Root.Children[0]
+	last := list.Children[len(list.Children)-1]
+	loc, _ := uitree.ParseLocator("text=" + last.Text)
+	_, _, n, err := revealWhole(context.Background(), k, k, loc, last, tree, "down")
+	if err != nil || n == 0 || k.y1 >= 1200 || k.y1 <= k.y2 {
+		t.Errorf("%d swipes, the last from %d to %d, %v, with the keyboard at 1200", n, k.y1, k.y2, err)
 	}
 }
