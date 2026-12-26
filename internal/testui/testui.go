@@ -317,21 +317,14 @@ func (s *Server) artifact(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not an artifact", http.StatusBadRequest)
 		return
 	}
-	root, err := filepath.Abs(s.setup.Base.OutputDir)
-	if err == nil {
-		// The real path, as the file's is below: /tmp is /private/tmp.
-		root, err = filepath.EvalSymlinks(root)
-	}
+	// A Root follows no link out of the directory.
+	root, err := os.OpenRoot(s.setup.Base.OutputDir)
 	if err != nil {
 		http.Error(w, "no output directory", http.StatusInternalServerError)
 		return
 	}
-	full := filepath.Join(root, rel)
-	if real, err := filepath.EvalSymlinks(full); err != nil || !strings.HasPrefix(real, root+string(filepath.Separator)) {
-		http.NotFound(w, r)
-		return
-	}
-	data, err := os.ReadFile(full)
+	defer root.Close()
+	data, err := root.ReadFile(rel)
 	if err != nil {
 		http.NotFound(w, r)
 		return

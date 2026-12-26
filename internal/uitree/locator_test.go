@@ -493,3 +493,9 @@ func TestRoleSwitchInsideASwitchIsOne(t *testing.T) {
 		t.Fatalf("role=switch found %d, want the two rows", len(got))
 	}
 }
+
+func TestAnEscapeAbove7FFFIsRead(t *testing.T) {
+	if got, _, ok := unquoteValue(`"\uFF01"`); !ok || got != "\uFF01" {
+		t.Errorf("read %q, %v", got, ok)
+	}
+}

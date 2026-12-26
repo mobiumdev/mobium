@@ -89,7 +89,7 @@ func (d *decoder) offsetOf(ref uint64) (uint64, error) {
 		return 0, mobiumerr.New(mobiumerr.DeviceServer, "plist: object reference %d of %d", ref, d.count)
 	}
 	at := d.table + ref*uint64(d.offSize)
-	off := readSized(d.data[at:at+uint64(d.offSize)], d.offSize)
+	off := readSized(d.data[at : at+uint64(d.offSize)])
 	if off >= uint64(len(d.data)) {
 		return 0, errTruncated
 	}
@@ -125,7 +125,7 @@ func (d *decoder) object(ref uint64, depth int) (any, error) {
 		if body+n > uint64(len(d.data)) {
 			return nil, errTruncated
 		}
-		raw := readSized(d.data[body:body+n], byte(n))
+		raw := readSized(d.data[body : body+n])
 		// Eight-byte integers are signed; shorter ones never are.
 		if n == 8 {
 			return int64(raw), nil
@@ -138,9 +138,9 @@ func (d *decoder) object(ref uint64, depth int) (any, error) {
 			return nil, errTruncated
 		}
 		if n == 4 {
-			return float64(math.Float32frombits(uint32(readSized(d.data[body:body+n], 4)))), nil
+			return float64(math.Float32frombits(uint32(readSized(d.data[body : body+n])))), nil
 		}
-		return math.Float64frombits(readSized(d.data[body:body+n], 8)), nil
+		return math.Float64frombits(readSized(d.data[body : body+n])), nil
 
 	case tagData:
 		n, at, err := d.size(info, body)
@@ -251,7 +251,7 @@ func (d *decoder) size(info, body uint64) (n, at uint64, err error) {
 	if body+1+width > uint64(len(d.data)) {
 		return 0, 0, errTruncated
 	}
-	return readSized(d.data[body+1:body+1+width], byte(width)), body + 1 + width, nil
+	return readSized(d.data[body+1 : body+1+width]), body + 1 + width, nil
 }
 
 // fits reports whether n items of size bytes at an offset are inside the
@@ -271,15 +271,15 @@ func (d *decoder) refs(at, n uint64) ([]uint64, error) {
 	}
 	out := make([]uint64, n)
 	for i := uint64(0); i < n; i++ {
-		out[i] = readSized(d.data[at+i*size:at+(i+1)*size], d.refSize)
+		out[i] = readSized(d.data[at+i*size : at+(i+1)*size])
 	}
 	return out, nil
 }
 
-func readSized(b []byte, size byte) uint64 {
+func readSized(b []byte) uint64 {
 	var v uint64
-	for i := 0; i < int(size) && i < len(b); i++ {
-		v = v<<8 | uint64(b[i])
+	for _, c := range b {
+		v = v<<8 | uint64(c)
 	}
 	return v
 }
