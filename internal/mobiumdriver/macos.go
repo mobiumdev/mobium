@@ -74,6 +74,10 @@ type macDisplay struct {
 type macSpace struct {
 	scale, x, y float64
 	screen      uitree.Rect
+	// displays are what screen encloses, when there is more than one; front
+	// is the part of the window on its display.
+	displays []uitree.Rect
+	front    uitree.Rect
 }
 
 func newMacSpace(displays []macDisplay, win macRect) macSpace {
@@ -92,8 +96,24 @@ func newMacSpace(displays []macDisplay, win macRect) macSpace {
 		all.X, all.Y = min(all.X, d.X), min(all.Y, d.Y)
 		all.W, all.H = right-all.X, bottom-all.Y
 	}
-	return macSpace{scale: on.Scale, x: all.X, y: all.Y,
-		screen: uitree.Rect{X2: int(all.W * on.Scale), Y2: int(all.H * on.Scale)}}
+	s := macSpace{scale: on.Scale, x: all.X, y: all.Y}
+	s.screen = s.pixels(all)
+	if most > 0 {
+		w, d := s.pixels(win), s.pixels(on.macRect)
+		s.front = uitree.Rect{X1: max(w.X1, d.X1), Y1: max(w.Y1, d.Y1), X2: min(w.X2, d.X2), Y2: min(w.Y2, d.Y2)}
+	}
+	if len(displays) > 1 {
+		for _, d := range displays {
+			s.displays = append(s.displays, s.pixels(d.macRect))
+		}
+	}
+	return s
+}
+
+// pixels is a frame in points as Mobium counts it.
+func (s macSpace) pixels(r macRect) uitree.Rect {
+	return uitree.Rect{X1: int((r.X - s.x) * s.scale), Y1: int((r.Y - s.y) * s.scale),
+		X2: int((r.X + r.W - s.x) * s.scale), Y2: int((r.Y + r.H - s.y) * s.scale)}
 }
 
 // points is where a point in Mobium's pixels is to macOS.
@@ -174,7 +194,9 @@ func (m *Mac) Snapshot(context.Context) (*uitree.Tree, error) {
 	}
 	s := m.space(pid)
 	s.shift(root)
-	return uitree.ParseMac(root, bundle, s.scale, s.screen), nil
+	tree := uitree.ParseMac(root, bundle, s.scale, s.screen, s.displays...)
+	tree.FrontWindow = s.front
+	return tree, nil
 }
 
 // Screenshot captures the front app's front window, never the whole desktop.
@@ -458,15 +480,15 @@ func (m *Mac) SendAlertText(context.Context, string) error {
 const wheelSign = 1
 
 // Swipe scrolls with the wheel at the start point: a drag on a Mac selects,
-// it does not scroll. Coordinates are pixels.
+// it does not scroll. Coordinates are pixels. The wheel turns what is under
+// the pointer, so a start over another app's window is refused, as a tap is.
 func (m *Mac) Swipe(_ context.Context, x1, y1, x2, y2 int, d time.Duration) error {
-	pid, _, err := m.sys.Front()
+	px, py, err := m.reach(x1, y1)
 	if err != nil {
 		return err
 	}
-	s := m.space(pid)
-	px, py := s.points(x1, y1)
-	dx, dy := float64(x2-x1)/s.scale, float64(y2-y1)/s.scale
+	s := m.PointScale()
+	dx, dy := float64(x2-x1)/s, float64(y2-y1)/s
 	return m.sys.Wheel(px, py, wheelSign*dx, wheelSign*dy, d)
 }
 

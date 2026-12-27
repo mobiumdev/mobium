@@ -2689,10 +2689,7 @@ func displayOf(t *uitree.Tree) uitree.Rect {
 	// no bounds of its own, and its first window is not the screen when a
 	// popup is up — the hierarchy is a Compose DropdownMenu's window alone.
 	// CHALLENGES 326.
-	screen := t.Screen
-	if screen.Empty() {
-		screen = t.Root.Bounds
-	}
+	screen := t.ScreenOf(uitree.Rect{})
 	if screen.Empty() && len(t.Root.Children) > 0 {
 		screen = t.Root.Children[0].Bounds
 	}
@@ -2718,6 +2715,9 @@ func centerOnScreen(t *uitree.Tree, n *uitree.Node) (on, above bool) {
 		return true, false
 	}
 	x, y := (n.Bounds.X1+n.Bounds.X2)/2, (n.Bounds.Y1+n.Bounds.Y2)/2
+	if len(t.Displays) > 0 {
+		return t.OnScreen(x, y), y < t.ScreenOf(n.Bounds).Y1
+	}
 	if x >= screen.X1 && x < screen.X2 && y >= screen.Y1 && y < screen.Y2 {
 		return true, false
 	}
@@ -2990,18 +2990,23 @@ func (h *Handlers) swipe(ctx context.Context, args map[string]interface{}) (*Too
 }
 
 // acrossScreen is where a swipe by direction starts and ends: the fractions
-// of the screen, or of the part of it clear of the keyboard.
+// of the screen, or of the part of it clear of the keyboard; on a Mac, of the
+// front window, since the middle of the screen may be another app's or, with
+// two displays, on the other one (CHALLENGES 542).
 func acrossScreen(ctx context.Context, d mobiumdriver.Driver, tree *uitree.Tree, frac [4]float64) (sx, sy, ex, ey int, err error) {
-	w, hgt := tree.Root.Bounds.Width(), tree.Root.Bounds.Height()
-	if w <= 0 || hgt <= 0 {
+	over := uitree.Rect{X2: tree.Root.Bounds.Width(), Y2: tree.Root.Bounds.Height()}
+	if !tree.FrontWindow.Empty() {
+		over = tree.FrontWindow
+	}
+	if over.Empty() {
 		return 0, 0, 0, 0, mobiumerr.New(mobiumerr.DeviceServer, "could not determine the screen size to swipe across")
 	}
-	area, err := clearOfKeyboard(ctx, d, uitree.Rect{X2: w, Y2: hgt}, tree)
+	area, err := clearOfKeyboard(ctx, d, over, tree)
 	if err != nil {
 		return 0, 0, 0, 0, err
 	}
 	at := func(fx, fy float64) (int, int) {
-		return int(float64(w) * fx), area.Y1 + int(float64(area.Height())*fy)
+		return over.X1 + int(float64(over.Width())*fx), area.Y1 + int(float64(area.Height())*fy)
 	}
 	sx, sy = at(frac[0], frac[1])
 	ex, ey = at(frac[2], frac[3])

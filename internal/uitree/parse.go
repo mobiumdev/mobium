@@ -158,6 +158,11 @@ type Tree struct {
 	// hierarchy; empty where the source gives none (iOS, the dump backend).
 	// It is what tells a window that floats — a dialog — from the app's.
 	Screen Rect
+	// Displays are a Mac's displays, which Screen encloses: where they differ
+	// in size part of Screen is on none. Empty where Screen is one display.
+	Displays []Rect
+	// FrontWindow is the part of a Mac app's front window on its display.
+	FrontWindow Rect
 	// VisibilityInferred is set when which elements are shown was worked out
 	// from where they are rather than read from the platform (InferVisibility).
 	VisibilityInferred bool
@@ -179,6 +184,33 @@ type Tree struct {
 	Hidden int
 	// HiddenAreas is where they are, for masking a screenshot (CHALLENGES 425).
 	HiddenAreas []Rect
+}
+
+// OnScreen reports whether a display shows the point (x, y). With no screen
+// known, every point is.
+func (t *Tree) OnScreen(x, y int) bool {
+	for _, d := range t.Displays {
+		if contains(d, x, y) {
+			return true
+		}
+	}
+	s := t.ScreenOf(Rect{})
+	return len(t.Displays) == 0 && (s.Empty() || contains(s, x, y))
+}
+
+// ScreenOf is the display r is on, or most of it is, and the screen where
+// there is one display.
+func (t *Tree) ScreenOf(r Rect) Rect {
+	screen, most := t.Screen, 0
+	if screen.Empty() && t.Root != nil {
+		screen = t.Root.Bounds
+	}
+	for _, d := range t.Displays {
+		if o := macIntersect(d, r); !o.Empty() && area(o) > most {
+			screen, most = d, area(o)
+		}
+	}
+	return screen
 }
 
 var boundsRe = regexp.MustCompile(`\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]`)

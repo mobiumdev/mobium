@@ -787,6 +787,9 @@ func nearestNamed(t *uitree.Tree, name string, want uitree.Rect) *uitree.Node {
 	limit := 0.0
 	if t.Root != nil {
 		limit = float64(t.Root.Bounds.Height()) / 4
+		if len(t.Displays) > 0 {
+			limit = float64(t.ScreenOf(best.Bounds).Height()) / 4
+		}
 	}
 	if limit > 0 && d > limit {
 		return nil

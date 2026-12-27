@@ -46,16 +46,25 @@ var macInput = map[string]bool{"AXTextField": true, "AXTextArea": true, "AXCombo
 
 // ParseMac turns a macOS app's accessibility tree into a Tree. scale is the
 // display's pixels per point; Mobium's coordinates are pixels everywhere.
-// bundle is the app's bundle id, set as every node's Package.
-func ParseMac(app *AXElement, bundle string, scale float64, screen Rect) *Tree {
+// bundle is the app's bundle id, set as every node's Package. displays are
+// what screen encloses, when there is more than one.
+func ParseMac(app *AXElement, bundle string, scale float64, screen Rect, displays ...Rect) *Tree {
 	if scale <= 0 {
 		scale = 1
 	}
 	root := &Node{Class: "hierarchy", Enabled: true, Displayed: true, Bounds: screen}
-	tree := &Tree{Root: root, Screen: screen}
+	tree := &Tree{Root: root, Screen: screen, Displays: displays}
 	if app != nil {
 		n := macNodeFrom(app, root, 0, bundle, scale, screen, screen)
 		root.Children = []*Node{n}
+	}
+	if len(displays) > 0 {
+		tree.Walk(func(n *Node) bool {
+			if !n.Bounds.Empty() && !tree.OnScreen(n.Bounds.Center()) {
+				n.Displayed = false
+			}
+			return true
+		})
 	}
 	if m := tree.OpenMenu(); m != nil {
 		hideOutsideMenuBar(root, m)

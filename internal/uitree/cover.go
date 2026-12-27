@@ -239,17 +239,13 @@ func (t *Tree) AimAt(target *Node) Aim {
 // Ice Cubes post running behind the tab bar was aimed 81 points below the
 // screen.
 func (t *Tree) clearestPoint(target *Node, cx, cy int, ok func(Aim) bool) (Aim, bool) {
-	screen := t.Screen
-	if screen.Empty() && t.Root != nil {
-		screen = t.Root.Bounds
-	}
 	b := target.Bounds
 	best, bestDist := Aim{}, -1
 	for r := 0; r < aimRows; r++ {
 		for c := 0; c < aimCols; c++ {
 			x := b.X1 + (2*c+1)*b.Width()/(2*aimCols)
 			y := b.Y1 + (2*r+1)*b.Height()/(2*aimRows)
-			if !screen.Empty() && !contains(screen, x, y) {
+			if !t.OnScreen(x, y) {
 				continue
 			}
 			a, free := t.aimAtPoint(target, x, y)
@@ -290,10 +286,7 @@ func (t *Tree) aimAtPoint(target *Node, x, y int) (Aim, bool) {
 	// size: the size rule let one through over a target more than half the
 	// screen high — Pocket Casts' podcast header, under the layer that holds
 	// iOS 26's floating tab bar. CHALLENGES 238.
-	screen := t.Screen
-	if screen.Empty() && t.Root != nil {
-		screen = t.Root.Bounds
-	}
+	screen := t.ScreenOf(target.Bounds)
 	for i := len(over) - 1; i >= 0 && !target.Scrollable; i-- {
 		if !screen.Empty() && enclosesRect(over[i].Bounds, screen) {
 			continue
@@ -323,10 +316,7 @@ func (t *Tree) aimAtPoint(target *Node, x, y int) (Aim, bool) {
 // covers share their target's parent, and moving off them is measured
 // right. CHALLENGES 257.
 func (t *Tree) stripAt(target *Node, x, y int) *Node {
-	screen := t.Screen
-	if screen.Empty() && t.Root != nil {
-		screen = t.Root.Bounds
-	}
+	screen := t.ScreenOf(target.Bounds)
 	k := t.Keyboard()
 	var found *Node
 	seen := false

@@ -226,3 +226,44 @@ func TestMacWindowAcrossDisplays(t *testing.T) {
 		}
 	}
 }
+
+// The wheel turns what is under the pointer, so a swipe that starts over
+// another app's window is refused and turns nothing (CHALLENGES 542).
+func TestMacSwipeStaysInTheFrontApp(t *testing.T) {
+	f := &fakeMac{scale: 1, otherFrom: 300}
+	m := &Mac{sys: f}
+	err := m.Swipe(context.Background(), 400, 700, 400, 300, time.Millisecond)
+	if mobiumerr.CodeOf(err) != mobiumerr.ElementNotReachable || len(f.wheels) != 0 {
+		t.Errorf("a swipe over another app's window: %v, wheel %v", err, f.wheels)
+	}
+	// It may end over one: only the start is under the pointer.
+	if err := m.Swipe(context.Background(), 200, 700, 400, 700, time.Millisecond); err != nil || len(f.wheels) != 1 {
+		t.Errorf("a swipe from the front window: %v, wheel %v", err, f.wheels)
+	}
+}
+
+// Displays of different heights leave a part of the screen on neither. What a
+// window has there is not shown, and the front window ends at its display.
+func TestMacWindowPastItsDisplay(t *testing.T) {
+	win := macRect{300, 900, 230, 408}
+	f := &fakeMac{win: win, displays: []macDisplay{{macRect{0, 0, 1920, 1080}, 1}, {macRect{1920, 0, 2560, 1440}, 2}},
+		tree: &uitree.AXElement{Role: "AXApplication", Enabled: true, Children: []*uitree.AXElement{
+			{Role: "AXButton", Description: "shown", Enabled: true, Frame: []float64{320, 920, 48, 48}},
+			{Role: "AXButton", Description: "below", Enabled: true, Frame: []float64{320, 1200, 48, 48}},
+		}}}
+	tree, err := (&Mac{sys: f}).Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (uitree.Rect{X1: 300, Y1: 900, X2: 530, Y2: 1080}); tree.FrontWindow != want {
+		t.Errorf("the front window is %v, want %v", tree.FrontWindow, want)
+	}
+	shown := map[string]bool{}
+	tree.Walk(func(n *uitree.Node) bool { shown[n.Label] = n.Displayed; return true })
+	if !shown["shown"] || shown["below"] {
+		t.Errorf("shown: %v; want what is on a display and not what is below it", shown)
+	}
+	if tree.OnScreen(400, 1200) || !tree.OnScreen(400, 1000) || !tree.OnScreen(2000, 1200) {
+		t.Error("the part of the screen on no display counts as shown, or a display does not")
+	}
+}

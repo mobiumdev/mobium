@@ -83,12 +83,14 @@ func withinAncestors(c *Node, r Rect) Rect {
 // not meet, so a container wholly off screen keeps its own bounds.
 func (t *Tree) onScreen(r Rect) Rect {
 	var screen Rect
+	if len(t.Displays) > 0 {
+		screen = t.ScreenOf(r)
+	}
 	t.Walk(func(n *Node) bool {
-		if !n.Bounds.Empty() {
+		if screen.Empty() && !n.Bounds.Empty() {
 			screen = n.Bounds
-			return false
 		}
-		return true
+		return screen.Empty()
 	})
 	if screen.Empty() {
 		return r
