@@ -240,3 +240,97 @@ func TestParseMacContextMenu(t *testing.T) {
 		t.Error("Increment is behind an open context menu and was actionable")
 	}
 }
+
+// A window whose middle is off the screen, and a list and a group whose
+// middles are, still show what of them is in view (CHALLENGES 544). So does
+// a sheet, which still blocks the window behind it.
+func TestParseMacPartlyOffTheScreen(t *testing.T) {
+	button := func(id string, x, y float64) *AXElement {
+		return &AXElement{Role: "AXButton", Identifier: id, Title: id, Frame: []float64{x, y, 100, 24}, Enabled: true}
+	}
+	app := func(x, y float64, sheet ...*AXElement) *AXElement {
+		return &AXElement{Role: "AXApplication", Enabled: true, Children: []*AXElement{
+			{Role: "AXWindow", Frame: []float64{x, y, 400, 600}, Enabled: true, Children: append([]*AXElement{
+				button("top", x+10, y+10),
+				{Role: "AXScrollArea", Frame: []float64{x, y + 50, 400, 500}, Enabled: true, Children: []*AXElement{
+					{Role: "AXGroup", Frame: []float64{x, y + 50, 400, 2000}, Enabled: true, Children: []*AXElement{
+						button("first", x+10, y+60), button("last", x+290, y+500), button("scrolled out", x+10, y+560),
+						{Role: "AXScrollArea", Identifier: "inner", Frame: []float64{x, y + 555, 400, 40}, Enabled: true},
+					}},
+				}},
+			}, sheet...)},
+		}}
+	}
+	display := Rect{X2: 1024, Y2: 768}
+	for _, c := range []struct {
+		name     string
+		x, y     float64
+		displays []Rect
+		want     map[string]bool
+	}{
+		{"whole", 100, 100, nil, map[string]bool{"top": true, "first": true, "last": true}},
+		{"below", 100, 600, nil, map[string]bool{"top": true, "first": true}},
+		{"to the left", -270, 100, nil, map[string]bool{"last": true}},
+		{"out of view", 100, 800, nil, map[string]bool{}},
+		{"below the shorter display", 100, 600, []Rect{display, {X1: 1024, X2: 3000, Y2: 1400}}, map[string]bool{"top": true, "first": true}},
+	} {
+		screen := display
+		if c.displays != nil {
+			screen = Rect{X2: 3000, Y2: 1400}
+		}
+		tree := ParseMac(app(c.x, c.y), "a", 1, screen, c.displays...)
+		for _, id := range []string{"top", "first", "last", "scrolled out", "inner"} {
+			if n := macFind(tree.Root, id); n.Displayed != c.want[id] {
+				t.Errorf("%s: %s at %s shown %v, want %v", c.name, id, n.Bounds, n.Displayed, c.want[id])
+			}
+		}
+		w := tree.Root.Children[0].Children[0]
+		if list := w.Children[1]; w.Displayed != (len(c.want) > 0) || list.Displayed != w.Displayed {
+			t.Errorf("%s: the window is shown %v, its list %v", c.name, w.Displayed, list.Displayed)
+		}
+	}
+	sheet := &AXElement{Role: "AXSheet", Frame: []float64{120, 640, 300, 400}, Enabled: true, Children: []*AXElement{button("ok", 130, 650)}}
+	tree := ParseMac(app(100, 600, sheet), "a", 1, display)
+	if !macFind(tree.Root, "ok").Displayed || macFind(tree.Root, "top").Displayed || tree.Dialog() == nil {
+		t.Error("a sheet whose middle is off the screen is not in front of its window")
+	}
+}
+
+// A menu opened near its window's bottom runs past it, and past the screen:
+// every item in view is shown (CHALLENGES 544).
+func TestParseMacMenuPastItsWindow(t *testing.T) {
+	for _, top := range []float64{480, 510, 700} {
+		menu := &AXElement{Role: "AXMenu", Frame: []float64{150, top, 200, 220}, Enabled: true}
+		for i := 0; i < 10; i++ {
+			menu.Children = append(menu.Children, &AXElement{Role: "AXMenuItem", Identifier: string(rune('a' + i)), Title: "Item",
+				Frame: []float64{150, top + float64(i*22), 200, 22}, Enabled: true})
+		}
+		tree := ParseMac(&AXElement{Role: "AXApplication", Enabled: true, Children: []*AXElement{
+			{Role: "AXWindow", Frame: []float64{100, 100, 400, 400}, Enabled: true, Children: []*AXElement{
+				{Role: "AXButton", Identifier: "behind", Title: "Behind", Frame: []float64{110, 110, 80, 24}, Enabled: true}, menu,
+			}}}}, "a", 1, Rect{X2: 1024, Y2: 768})
+		if tree.OpenMenu() == nil || macFind(tree.Root, "behind").Displayed {
+			t.Errorf("a menu at %v is not the open one", top)
+		}
+		for i := 0; i < 10; i++ {
+			n := macFind(tree.Root, string(rune('a'+i)))
+			if want := top+float64(i*22)+11 < 768; n.Displayed != want {
+				t.Errorf("a menu at %v: item %d at %s shown %v, want %v", top, i, n.Bounds, n.Displayed, want)
+			}
+		}
+	}
+}
+
+// With two displays, a control shows by its center and a window by any part.
+func TestParseMacBesideTheShorterDisplay(t *testing.T) {
+	displays := []Rect{{X2: 1000, Y2: 800}, {X1: 1000, X2: 3000, Y2: 1400}}
+	at := func(role string, y float64) bool {
+		tree := ParseMac(&AXElement{Role: "AXApplication", Enabled: true, Children: []*AXElement{
+			{Role: role, Frame: []float64{100, y, 200, 100}, Enabled: true}}}, "a", 1, Rect{X2: 3000, Y2: 1400}, displays...)
+		return tree.Root.Children[0].Children[0].Displayed
+	}
+	if at("AXButton", 780) || !at("AXWindow", 780) || at("AXWindow", 900) {
+		t.Errorf("button with an edge in view %v, window %v, window on neither display %v; want false, true, false",
+			at("AXButton", 780), at("AXWindow", 780), at("AXWindow", 900))
+	}
+}
