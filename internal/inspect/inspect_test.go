@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -275,5 +276,51 @@ func TestThePictureIsInTheBoundsPixels(t *testing.T) {
 	}
 	if st.Width != 1080 || st.Height != 2400 || len(st.Elements) != 1 {
 		t.Errorf("the picture is %dx%d with %d elements, want the screen's 1080x2400 and one", st.Width, st.Height, len(st.Elements))
+	}
+}
+
+// A desktop's picture is one window, and the page is told where it is on the
+// screen the bounds and a tap's point are measured on (CHALLENGES 540).
+func TestAWindowsPlaceReachesThePage(t *testing.T) {
+	s, err := New(func(tool string, args map[string]interface{}) (*agent.ToolsCallResult, error) {
+		res, err := screen(tool, args)
+		if tool == "app_screenshot" {
+			res.Content[0].Meta = &agent.ContentMeta{WindowAt: &agent.PointView{X: 200, Y: 160}}
+		}
+		return res, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.addr = "127.0.0.1:4321"
+	var st State
+	if err := json.Unmarshal(do(s, "GET", s.addr, "/"+s.Token+"/state", "").Body.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.X != 200 || st.Y != 160 {
+		t.Errorf("the picture is at %d, %d, want 200, 160", st.X, st.Y)
+	}
+}
+
+// The page's own arithmetic, run by node: a click lands on the screen's point
+// and an outline on the picture's, each the other's inverse.
+func TestThePageCountsFromTheWindow(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node to run the page's functions")
+	}
+	_, rest, ok := strings.Cut(string(page), "  function left(x)")
+	fns, _, closed := strings.Cut(rest, "  function boxFor(")
+	if !ok || !closed {
+		t.Fatal("the page's functions are not where they were")
+	}
+	out, err := exec.Command(node, "-e", `
+const state = {width: 1600, height: 1200, x: 200, y: 160};
+const $ = () => ({getBoundingClientRect: () => ({left: 10, top: 20, width: 800, height: 600})});
+function left(x)`+fns+`
+const p = at({clientX: 10 + 200, clientY: 20 + 150});
+console.log(p.x, p.y, left(p.x), top(p.y));`).CombinedOutput()
+	if got := strings.TrimSpace(string(out)); err != nil || got != "600 460 25% 25%" {
+		t.Errorf("a click a quarter in: %s, %v; want 600 460 25%% 25%%", got, err)
 	}
 }

@@ -267,6 +267,7 @@ func GetToolSchemas() []Tool {
 			Description: "Capture the device screen as a PNG. Returns the image, or with path writes it " +
 				"to disk. Returned, it is half size by default, a quarter of the tokens; written, the " +
 				"whole size. A point read off a half-size image is doubled for app_tap. " +
+				"On a desktop it is the front window, and the answer says what to add for its place. " +
 				"On a real phone its notifications and system UI are painted black: they are its owner's.",
 			InputSchema: map[string]interface{}{
 				"type": "object",

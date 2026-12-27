@@ -43,7 +43,8 @@ type winSystem interface {
 	Value(pid uint32, t uiaTarget) (string, error)
 	Scale() float64
 	Screen() uitree.Rect
-	Screenshot(pid uint32) ([]byte, error)
+	// Screenshot is the app's front window and its top-left corner.
+	Screenshot(pid uint32) (png []byte, x, y int, err error)
 	Launch(app string) error
 	Activate(app string) error
 	Quit(app string) error
@@ -95,10 +96,16 @@ func (w *Windows) Snapshot(context.Context) (*uitree.Tree, error) {
 }
 
 // Screenshot captures the front app's front window, never the whole desktop.
-func (w *Windows) Screenshot(context.Context) ([]byte, error) {
+func (w *Windows) Screenshot(ctx context.Context) ([]byte, error) {
+	png, _, _, err := w.WindowShot(ctx)
+	return png, err
+}
+
+// WindowShot is Screenshot and where on the screen its top-left corner is.
+func (w *Windows) WindowShot(context.Context) (png []byte, x, y int, err error) {
 	pid, _, err := w.sys.Front()
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	return w.sys.Screenshot(pid)
 }

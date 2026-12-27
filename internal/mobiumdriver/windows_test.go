@@ -144,3 +144,6 @@ func TestWinKey(t *testing.T) {
 		t.Errorf("AppName(Other.exe) = %q with store.exe in front", got)
 	}
 }
+
+// Every desktop driver says where its picture is.
+var _ WindowShooter = (*Windows)(nil)

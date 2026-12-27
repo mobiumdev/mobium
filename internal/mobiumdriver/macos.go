@@ -2,6 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
+	"math"
 	"runtime"
 	"time"
 
@@ -40,7 +41,8 @@ type macSystem interface {
 	Caret(pid int32, t axTarget) (int, error)
 	Scale() float64
 	Screen() (w, h float64)
-	Screenshot(pid int32) ([]byte, error)
+	// Screenshot is the app's front window and its top-left corner, in points.
+	Screenshot(pid int32) (png []byte, x, y float64, err error)
 	Open(args ...string) error
 	Quit(bundle string) error
 }
@@ -108,12 +110,21 @@ func (m *Mac) Snapshot(context.Context) (*uitree.Tree, error) {
 }
 
 // Screenshot captures the front app's front window, never the whole desktop.
-func (m *Mac) Screenshot(context.Context) ([]byte, error) {
+func (m *Mac) Screenshot(ctx context.Context) ([]byte, error) {
+	png, _, _, err := m.WindowShot(ctx)
+	return png, err
+}
+
+// WindowShot is Screenshot and where on the screen its top-left corner is, in
+// pixels, which every other coordinate counts from the screen's.
+func (m *Mac) WindowShot(context.Context) (png []byte, x, y int, err error) {
 	pid, _, err := m.sys.Front()
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
-	return m.sys.Screenshot(pid)
+	png, px, py, err := m.sys.Screenshot(pid)
+	s := m.sys.Scale()
+	return png, int(math.Round(px * s)), int(math.Round(py * s)), err
 }
 
 // Tap clicks at a point in pixels. A click reaches the window on top, so it

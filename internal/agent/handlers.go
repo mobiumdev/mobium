@@ -1301,7 +1301,14 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 	if err != nil {
 		return nil, err
 	}
-	png, err := driver.Screenshot(ctx)
+	var png []byte
+	var at *PointView
+	if d, ok := driver.(mobiumdriver.WindowShooter); ok {
+		at = &PointView{}
+		png, at.X, at.Y, err = d.WindowShot(ctx)
+	} else {
+		png, err = driver.Screenshot(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1326,7 +1333,9 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 		if err != nil {
 			return nil, err
 		}
-		png, note = half, HalfScreenshotNote(w, ht, fw, fh)
+		png, note = half, HalfScreenshotNote(w, ht, fw, fh, at)
+	} else if at != nil {
+		note = WindowScreenshotNote(*at)
 	}
 
 	if path == "" {
@@ -1337,6 +1346,11 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 			Data: base64.StdEncoding.EncodeToString(png)}}}
 		if note != "" {
 			res.Content = append(res.Content, Content{Type: "text", Text: note})
+		}
+		// Beside the image and not in a structured answer: a client that shows
+		// its model that instead would show neither picture nor note (303).
+		if at != nil {
+			res.Content[0].Meta = &ContentMeta{WindowAt: at}
 		}
 		return res, nil
 	}
@@ -1354,7 +1368,7 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 		abs = path
 	}
 	return Result(ScreenshotSavedMessage(abs, len(png), note),
-		ScreenshotView{Path: abs, Bytes: len(png)}), nil
+		ScreenshotView{Path: abs, Bytes: len(png), WindowAt: at, Note: note}), nil
 }
 
 // locatorFor turns a tool argument into a locator: "@e3" comes from the ref

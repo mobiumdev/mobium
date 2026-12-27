@@ -138,22 +138,26 @@ type Element struct {
 
 // State is what the page draws: the screen, and what map found on it.
 type State struct {
-	Screenshot string    `json:"screenshot"`
-	Width      int       `json:"width"`
-	Height     int       `json:"height"`
-	App        string    `json:"app"`
-	Context    string    `json:"context,omitempty"`
-	Elements   []Element `json:"elements"`
-	Steps      int       `json:"steps"`
-	Error      string    `json:"error,omitempty"`
+	Screenshot string `json:"screenshot"`
+	Width      int    `json:"width"`
+	Height     int    `json:"height"`
+	// X and Y are the picture's top-left corner on the screen: 0, 0 but for a
+	// desktop's window.
+	X        int       `json:"x"`
+	Y        int       `json:"y"`
+	App      string    `json:"app"`
+	Context  string    `json:"context,omitempty"`
+	Elements []Element `json:"elements"`
+	Steps    int       `json:"steps"`
+	Error    string    `json:"error,omitempty"`
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	var st State
 	// Full size: the page lays the elements' bounds, in device pixels, over
 	// the picture by its own width and height, and the default is half
-	// (CHALLENGES 537). On a desktop the picture is one window and the bounds
-	// are the screen's, so there the two still do not line up.
+	// (CHALLENGES 537). On a desktop the picture is one window, at window_at
+	// on the screen the bounds are measured on (CHALLENGES 540).
 	shot, err := s.call("app_screenshot", map[string]interface{}{"size": "full"})
 	if err != nil {
 		reply(w, State{Error: err.Error()})
@@ -162,6 +166,9 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	for _, c := range shot.Content {
 		if c.Type == "image" {
 			st.Screenshot = c.Data
+			if c.Meta != nil && c.Meta.WindowAt != nil {
+				st.X, st.Y = c.Meta.WindowAt.X, c.Meta.WindowAt.Y
+			}
 			if raw, err := base64.StdEncoding.DecodeString(c.Data); err == nil {
 				if cfg, err := png.DecodeConfig(bytes.NewReader(raw)); err == nil {
 					st.Width, st.Height = cfg.Width, cfg.Height
