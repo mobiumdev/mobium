@@ -386,6 +386,11 @@ tool's name, description and input schema gives it 111 KB for all 80, and
 6 KB for the five above (2026-12-26). A client that loads tools on demand
 does not need it.
 
+Tried on 2026-12-26 with Claude Code 2.1.358, on an Android 15 emulator:
+Claude Sonnet 5.6 and Claude Haiku 5.5 saw only those five tools and signed in
+to MobiumApp, two runs each. With all 80, and two emulators running, both also
+named the right `device` on every call that needs one.
+
 ```
 app_text is not one of the tools this Mobium offers (mobium mcp --tools)
 next: use one of the tools that are listed; only whoever starts Mobium can change the list
