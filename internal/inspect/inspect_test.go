@@ -1,7 +1,11 @@
 package inspect
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -232,5 +236,44 @@ func TestALookAlikeWithNoAnchorIsRecordedByItsPlace(t *testing.T) {
 		Bounds: agent.BoundsView{X1: 800, Y1: 500, X2: 1000, Y2: 600}}}
 	if got := s.scope("@e5"); got != `label="More",role=button,nth=3` {
 		t.Errorf("scoped as %q; finds %v", got, f.finds)
+	}
+}
+
+// screen answers app_screenshot as the tool does, half size unless asked for
+// full, and app_map with one button in device pixels.
+func screen(tool string, args map[string]interface{}) (*agent.ToolsCallResult, error) {
+	switch tool {
+	case "app_screenshot":
+		w, h := 540, 1200
+		if args["size"] == "full" {
+			w, h = 1080, 2400
+		}
+		var b bytes.Buffer
+		if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+			return nil, err
+		}
+		return &agent.ToolsCallResult{Content: []agent.Content{{Type: "image", Data: base64.StdEncoding.EncodeToString(b.Bytes())}}}, nil
+	case "app_map":
+		return &agent.ToolsCallResult{StructuredContent: map[string]interface{}{"elements": []agent.ElementView{
+			{Ref: "@e1", Label: "Log In", Bounds: agent.BoundsView{X1: 60, Y1: 1900, X2: 1020, Y2: 2000}}}}}, nil
+	}
+	return &agent.ToolsCallResult{}, nil
+}
+
+// The page scales outlines and clicks by the picture's size, so the picture
+// is in the pixels the bounds are in. At the default half size every outline
+// was at twice its position (CHALLENGES 537).
+func TestThePictureIsInTheBoundsPixels(t *testing.T) {
+	s, err := New(screen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.addr = "127.0.0.1:4321"
+	var st State
+	if err := json.Unmarshal(do(s, "GET", s.addr, "/"+s.Token+"/state", "").Body.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.Width != 1080 || st.Height != 2400 || len(st.Elements) != 1 {
+		t.Errorf("the picture is %dx%d with %d elements, want the screen's 1080x2400 and one", st.Width, st.Height, len(st.Elements))
 	}
 }

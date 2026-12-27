@@ -73,7 +73,7 @@ function render(v) {
       if (d.lease) held++;
       const state = d.lease
         ? `<span class="held">${esc(d.lease.holder)}</span> for ${ago(d.lease.since)}`
-        : d.offered ? `<span class="free">free</span>` : `<span class="at">not offered — a phone</span>`;
+        : d.offered ? `<span class="free">free</span>` : `<span class="at">not offered${d.not_offered ? " — " + esc(d.not_offered) : ""}</span>`;
       return `<tr><td><code>${esc(d.id)}</code></td><td>${esc(d.platform)}</td><td>${esc(d.os)}</td>
         <td>${esc(d.model)}</td><td>${esc(d.state)}</td><td>${state}</td></tr>`;
     }).join("");

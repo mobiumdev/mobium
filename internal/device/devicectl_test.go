@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -20,6 +21,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
 // The shape of `devicectl list devices --json-output -`'s result, with the
@@ -407,5 +410,35 @@ func TestAnUnstatedDeveloperModeIsNotCalledOff(t *testing.T) {
 	p := Phone{Name: "P", Paired: true, Transport: "wired"}
 	if err := p.Usable(); err != nil {
 		t.Errorf("a phone with no Developer Mode status is refused: %v", err)
+	}
+}
+
+// devicectl answered "success" with no apps for a phone that had them. That
+// is no answer about any app: not "not installed", and nothing to uninstall
+// by. CHALLENGES 538.
+func TestAnEmptyPhoneAppListIsAnError(t *testing.T) {
+	const id = "dev.mobium.mobiumapp"
+	d, calls := fakeDevicectl(t, `  *"info apps"*) echo '{"info":{"outcome":"success"},"result":{"apps":[]}}' ;;`)
+	ctx := context.Background()
+	_, listErr := d.ListApps(ctx, false)
+	_, pidErr := d.AppPID(ctx, id)
+	for what, err := range map[string]error{"ListApps": listErr, "AppPID": pidErr, "UninstallApp": d.UninstallApp(ctx, id)} {
+		if mobiumerr.CodeOf(err) != mobiumerr.DeviceServer || !strings.Contains(err.Error(), "could not read the apps") {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	for _, c := range calls() {
+		if strings.Contains(c, "uninstall") {
+			t.Errorf("uninstalled by a list nobody could read: %s", c)
+		}
+	}
+
+	// Only Apple's apps is a real answer: the person has installed none.
+	d, _ = fakeDevicectl(t, `  *"info apps"*) echo '{"info":{"outcome":"success"},"result":{"apps":[{"bundleIdentifier":"com.apple.Preferences","defaultApp":true}]}}' ;;`)
+	if apps, err := d.ListApps(ctx, false); err != nil || len(apps) != 0 {
+		t.Errorf("a phone with only Apple's apps: %v, %v", apps, err)
+	}
+	if err := d.UninstallApp(ctx, id); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+		t.Errorf("an app that is not on the list: %v", err)
 	}
 }

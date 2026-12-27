@@ -75,6 +75,19 @@ func readGrid() (gridView, error) {
 	return view, nil
 }
 
+// heldBy is the last column of `grid status`: who holds d, or why nobody can.
+func heldBy(d deviceView) string {
+	switch {
+	case d.Lease != nil:
+		return fmt.Sprintf("%s for %s", d.Lease.Holder, time.Since(d.Lease.Since).Round(time.Second))
+	case d.Offered:
+		return "free"
+	case d.NotOffered == "": // a node on an older Mobium gives no reason
+		return "not offered"
+	}
+	return "not offered (" + d.NotOffered + ")"
+}
+
 func newGridStatusCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
@@ -99,14 +112,7 @@ func newGridStatusCmd() *cobra.Command {
 					fmt.Fprintf(w, "%s\t(no devices)\t\t\t\t\t\n", n.Name)
 				}
 				for _, d := range n.Devices {
-					held := "free"
-					if !d.Offered {
-						held = "not offered (a phone; MOBIUM_GRID_PHONES=1 on the node lends it)"
-					}
-					if d.Lease != nil {
-						held = fmt.Sprintf("%s for %s", d.Lease.Holder, time.Since(d.Lease.Since).Round(time.Second))
-					}
-					fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", n.Name, d.ID, d.Platform, d.OS, d.Model, d.State, held)
+					fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", n.Name, d.ID, d.Platform, d.OS, d.Model, d.State, heldBy(d))
 				}
 			}
 			if err := w.Flush(); err != nil {

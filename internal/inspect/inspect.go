@@ -150,7 +150,11 @@ type State struct {
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	var st State
-	shot, err := s.call("app_screenshot", map[string]interface{}{})
+	// Full size: the page lays the elements' bounds, in device pixels, over
+	// the picture by its own width and height, and the default is half
+	// (CHALLENGES 537). On a desktop the picture is one window and the bounds
+	// are the screen's, so there the two still do not line up.
+	shot, err := s.call("app_screenshot", map[string]interface{}{"size": "full"})
 	if err != nil {
 		reply(w, State{Error: err.Error()})
 		return

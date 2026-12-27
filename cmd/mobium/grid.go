@@ -66,7 +66,37 @@ type gridDevice struct {
 	// environment says MOBIUM_GRID_PHONES=1. A phone plugged into a node is
 	// usually somebody's, and a grid run that took it would install, tap and
 	// change settings on it — so it is the node's choice, never the caller's.
+	// The node's own desktop is never lent (CHALLENGES 539).
 	Offered bool `json:"offered"`
+	// NotOffered is why not, in the node's words, for a grid's views.
+	NotOffered string `json:"not_offered,omitempty"`
+}
+
+// ownDesktop says whether d is the computer Mobium runs on, which the device
+// list has beside the devices attached to it.
+func ownDesktop(d agent.DeviceView) bool { return d.Platform == "macos" || d.Platform == "windows" }
+
+// nodeDevice is d as this node reports it to a grid.
+func nodeDevice(d agent.DeviceView) gridDevice {
+	g := gridDevice{DeviceView: d, OS: deviceOS(d)}
+	switch {
+	case ownDesktop(d):
+		g.NotOffered = "the node's own desktop"
+	case d.Emulator || os.Getenv("MOBIUM_GRID_PHONES") == "1":
+		g.Offered = true
+	default:
+		g.NotOffered = "a phone; MOBIUM_GRID_PHONES=1 on the node lends it"
+	}
+	return g
+}
+
+// nodeDevices is every device in the list, as this node reports it.
+func nodeDevices(dv agent.DevicesView) []gridDevice {
+	var out []gridDevice
+	for _, d := range dv.Devices {
+		out = append(out, nodeDevice(d))
+	}
+	return out
 }
 
 func newGridCmd() *cobra.Command {
@@ -90,11 +120,7 @@ func newGridCmd() *cobra.Command {
 			if err := remarshal(res.StructuredContent, &dv); err != nil {
 				return err
 			}
-			var st nodeStatus
-			for _, d := range dv.Devices {
-				st.Devices = append(st.Devices, gridDevice{DeviceView: d, OS: deviceOS(d),
-					Offered: d.Emulator || os.Getenv("MOBIUM_GRID_PHONES") == "1"})
-			}
+			st := nodeStatus{Devices: nodeDevices(dv)}
 			if st.Leases, err = grid.Live(); err != nil {
 				return err
 			}
