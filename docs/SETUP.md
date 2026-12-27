@@ -741,9 +741,11 @@ Mobium moves the real pointer and types on the real keyboard:
 - **Fence an agent** with `mobium mcp --device macos --apps <bundle id>`.
 
 `screenshot` without Screen Recording is refused, naming the setting. Mobium
-does not ask, because the prompt would take the front of the screen
-(CHALLENGES 416). [checks/desktop.sh](checks/desktop.sh) also needs `swiftc`,
-from Xcode or its command-line tools, to build the app it drives.
+does not ask, because the prompt would take the front of the screen. macOS may
+still ask once at the first screenshot after you allow it, so take one and
+answer before a run (CHALLENGES 416). [checks/desktop.sh](checks/desktop.sh)
+also needs `swiftc`, from Xcode or its command-line tools, to build the app it
+drives.
 
 ## A Windows PC
 
