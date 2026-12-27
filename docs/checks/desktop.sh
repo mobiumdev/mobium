@@ -25,7 +25,8 @@
 #   - a hover shows the tip, which goes when the pointer leaves;
 #   - cmd+shift+r (ctrl+shift+r on Windows), the Probe menu's shortcut,
 #     resets the counter;
-#   - a screenshot is the window's PNG, and says where the window is.
+#   - a screenshot is the window's PNG, and says where the window is;
+#   - a trace draws a tap's dot, and the outline of what it tapped, there.
 #
 # This moves the real pointer and types on the real keyboard: leave the
 # computer alone until the check ends. On Windows, run it in Git Bash on the
@@ -235,6 +236,28 @@ sys.exit(not (at and (at["x"] or at["y"]) and at["x"] < b["x1"] and b["x2"] < at
               and at["y"] < b["y1"] and b["y2"] < at["y"] + h))
 EOF
 row "shot" "the window, as a PNG, and where it is on the screen"
+
+$M trace start >/dev/null || fail "trace start was refused"
+$M map >/dev/null
+$M tap testid=username >/dev/null || fail "a traced tap was refused"
+$M trace stop -o "$WORK/trace.zip" >/dev/null || fail "trace stop was refused"
+python3 - "$WORK/trace.zip" "$WORK/field.json" "$WORK/shot.json" <<'EOF' || fail "the trace draws the tap somewhere else"
+import json, sys, zipfile
+events = [json.loads(l) for l in zipfile.ZipFile(sys.argv[1]).read("trace.trace").decode().splitlines()]
+def find(v, key):
+    if isinstance(v, dict):
+        return v[key] if key in v else next((r for r in (find(x, key) for x in v.values()) if r), None)
+    return next((r for r in (find(x, key) for x in v) if r), None) if isinstance(v, list) else None
+b, at = find(json.load(open(sys.argv[2])), "bounds"), find(json.load(open(sys.argv[3])), "window_at")
+frame = [e for e in events if e["type"] == "screencast-frame"][-1]
+dot = [e["point"] for e in events if e["type"] == "input"][-1]
+x1, y1, x2, y2 = b["x1"] - at["x"], b["y1"] - at["y"], b["x2"] - at["x"], b["y2"] - at["y"]
+outline = "left:%.3f%%;top:%.3f%%;" % (x1 * 100 / frame["width"], y1 * 100 / frame["height"])
+drawn = outline in json.dumps([e for e in events if e["type"] == "frame-snapshot"][-1])
+print("  dot", dot, "field", [x1, y1, x2, y2], "outline there:", drawn)
+sys.exit(not (drawn and x1 < dot["x"] < x2 and y1 < dot["y"] < y2))
+EOF
+row "trace" "the tap's dot and its field's outline, on the picture"
 
 $M terminate $APP >/dev/null || fail "terminate was refused"
 echo "PASS"

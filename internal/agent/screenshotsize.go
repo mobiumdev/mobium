@@ -2,10 +2,12 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"image"
 	"image/png"
 
+	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
@@ -73,4 +75,16 @@ func HalfScreenshotNote(w, h, fullW, fullH int, at *PointView) string {
 func WindowScreenshotNote(at PointView) string {
 	return fmt.Sprintf("window: this image is the front window. A tap's or another gesture's x and y are "+
 		"screen pixels: this image's, plus %d and %d, where the window is", at.X, at.Y)
+}
+
+// pictureOf is a driver's screenshot and, where that is a desktop's window
+// and not the whole screen, the place of its top-left corner on the screen.
+func pictureOf(ctx context.Context, d mobiumdriver.Driver) ([]byte, *PointView, error) {
+	w, ok := d.(mobiumdriver.WindowShooter)
+	if !ok {
+		png, err := d.Screenshot(ctx)
+		return png, nil, err
+	}
+	png, x, y, err := w.WindowShot(ctx)
+	return png, &PointView{X: x, Y: y}, err
 }
