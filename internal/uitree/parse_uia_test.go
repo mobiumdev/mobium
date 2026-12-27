@@ -111,3 +111,57 @@ func TestParseUIAOpenMenu(t *testing.T) {
 		t.Errorf("Dialog() = %+v: a menu is not a dialog", d)
 	}
 }
+
+// As TestParseMacPartlyOffTheScreen, on Windows (CHALLENGES 544).
+func TestParseUIAPartlyOffTheScreen(t *testing.T) {
+	button := func(id string, y int) *UIAElement {
+		return uiaEl("Button", id, id, Rect{X1: 110, Y1: y, X2: 210, Y2: y + 30})
+	}
+	main := func(kids ...*UIAElement) *UIAElement {
+		list := uiaEl("Pane", "", "", Rect{X1: 100, Y1: 660, X2: 500, Y2: 1200},
+			uiaEl("Group", "", "", Rect{X1: 100, Y1: 660, X2: 500, Y2: 2000}, button("first", 670), button("below", 810)))
+		list.Scrollable = true
+		return uiaEl("Window", "Store", "", Rect{X1: 100, Y1: 600, X2: 500, Y2: 1200}, append([]*UIAElement{button("top", 610), list}, kids...)...)
+	}
+	tree := ParseUIA([]*UIAElement{main()}, "store.exe", uiaScreen)
+	for id, want := range map[string]bool{"top": true, "first": true, "below": false} {
+		if n := find(tree, "UIAButton", id); n.Displayed != want {
+			t.Errorf("%s at %s shown %v, want %v", id, n.Bounds, n.Displayed, want)
+		}
+	}
+	ask := uiaEl("Window", "Remove?", "", Rect{X1: 100, Y1: 650, X2: 300, Y2: 1000}, button("no", 700))
+	ask.Modal = true
+	tree = ParseUIA([]*UIAElement{main(ask)}, "store.exe", uiaScreen)
+	if tree.Dialog() == nil || !find(tree, "UIAButton", "no").Displayed || find(tree, "UIAButton", "top").Displayed {
+		t.Error("a dialog whose middle is off the screen is not in front of its window")
+	}
+	hidden := main()
+	hidden.Offscreen = true
+	if n := find(ParseUIA([]*UIAElement{hidden}, "store.exe", uiaScreen), "UIAButton", "top"); n.Displayed {
+		t.Error("what a window holds is shown, and Windows says the window is not")
+	}
+}
+
+// A dialog dragged past the window that owns it keeps its buttons, and a
+// menu and a list are shown by any part, a text box by its center (544).
+func TestParseUIAPastItsWindow(t *testing.T) {
+	for _, y := range []int{420, 480, 600} {
+		ask := uiaEl("Window", "Remove?", "", Rect{X1: 100, Y1: y, X2: 300, Y2: y + 180},
+			uiaEl("Button", "Cancel", "no", Rect{X1: 110, Y1: y + 140, X2: 160, Y2: y + 170}))
+		ask.Modal = true
+		tree := ParseUIA([]*UIAElement{uiaEl("Window", "Store", "", Rect{X2: 500, Y2: 500},
+			uiaEl("Button", "Buy", "buy", Rect{X1: 10, Y1: 10, X2: 60, Y2: 40}), ask)}, "store.exe", uiaScreen)
+		if tree.Dialog() == nil || !find(tree, "UIAButton", "no").Displayed || find(tree, "UIAButton", "buy").Displayed {
+			t.Errorf("a dialog at %d: its button is hidden, or the one behind it is not", y)
+		}
+	}
+	at := func(kind string, scrolls bool, y int) bool {
+		e := uiaEl(kind, "", "x", Rect{Y1: y, X2: 200, Y2: y + 200})
+		e.Scrollable = scrolls
+		return find(ParseUIA([]*UIAElement{uiaEl("Window", "", "", Rect{X2: 500, Y2: 1200}, e)}, "a", uiaScreen), "UIA"+kind, "x").Displayed
+	}
+	if !at("Menu", false, 750) || !at("List", true, 750) || at("Edit", true, 750) || at("List", true, 850) {
+		t.Errorf("with an edge in view: menu %v, list %v, text box %v; a list out of view %v", at("Menu", false, 750),
+			at("List", true, 750), at("Edit", true, 750), at("List", true, 850))
+	}
+}

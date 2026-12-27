@@ -55,14 +55,20 @@ func ParseMac(app *AXElement, bundle string, scale float64, screen Rect, display
 	root := &Node{Class: "hierarchy", Enabled: true, Displayed: true, Bounds: screen}
 	tree := &Tree{Root: root, Screen: screen, Displays: displays}
 	if app != nil {
-		n := macNodeFrom(app, root, 0, bundle, scale, screen, screen)
+		n := macNodeFrom(app, root, 0, bundle, scale, screen, screen, true)
 		root.Children = []*Node{n}
 	}
 	if len(displays) > 0 {
 		tree.Walk(func(n *Node) bool {
-			if !n.Bounds.Empty() && !tree.OnScreen(n.Bounds.Center()) {
-				n.Displayed = false
+			if n.Bounds.Empty() || tree.OnScreen(n.Bounds.Center()) {
+				return true
 			}
+			for _, d := range displays {
+				if isPane(n) && overlaps(d, n.Bounds) {
+					return true
+				}
+			}
+			n.Displayed = false
 			return true
 		})
 	}
@@ -115,8 +121,19 @@ func hideOutsideMenuBar(n, open *Node) {
 	}
 }
 
-// clip is what of the screen the parent's window and scroll areas show.
-func macNodeFrom(e *AXElement, parent *Node, sibling int, bundle string, scale float64, screen, clip Rect) *Node {
+// isPane tells what is looked into and not pressed: a window, a sheet, a
+// dialog, a list, an open menu. It is shown when any of it is in view; a
+// control is shown when its center is, where a tap goes (CHALLENGES 544).
+func isPane(n *Node) bool {
+	if uiaInput[strings.TrimPrefix(n.Class, uiaPrefix)] {
+		return false // a text box scrolls, and is pressed
+	}
+	return n.Window || n.Scrollable || n.Class == "AXSheet" || n.Class == "AXMenu" || n.Class == uiaPrefix+"Menu"
+}
+
+// clip is what of the screen the parent's window and scroll areas show, and
+// inView whether any of the parent is in it.
+func macNodeFrom(e *AXElement, parent *Node, sibling int, bundle string, scale float64, screen, clip Rect, inView bool) *Node {
 	path := strconv.Itoa(sibling)
 	if parent.Parent != nil || parent.Path != "" {
 		path = parent.Path + "/" + path
@@ -180,20 +197,20 @@ func macNodeFrom(e *AXElement, parent *Node, sibling int, bundle string, scale f
 	// item covered by it.
 	separator := e.Role == "AXMenuItem" && e.Title == "" && !e.Enabled
 	// An element with no frame, the application itself, is as shown as its
-	// parent. What a hidden element holds is hidden too.
-	n.Displayed = parent.Displayed
+	// parent. What an element wholly out of view holds is hidden too.
+	n.Displayed = inView
 	// AppKit nests a sheet in a zero-size sheet; the outer one hides nothing.
 	if e.Frame != nil && !(e.Role == "AXSheet" && macEmpty(e.Frame)) {
+		if e.Role == "AXSheet" || e.Role == "AXMenu" {
+			clip = screen // either may run past its window's edge
+		}
 		var on bool
 		n.Bounds, on = macBounds(e.Frame, scale, screen)
+		inView = inView && on && overlaps(clip, n.Bounds) && !separator
 		x, y := n.Bounds.Center()
-		n.Displayed = n.Displayed && on && contains(clip, x, y) && !separator
+		n.Displayed = inView && (isPane(n) || contains(clip, x, y))
 	}
-	switch {
-	case e.Role == "AXSheet" && !n.Bounds.Empty():
-		// A sheet may run past its window's edge.
-		clip = macIntersect(screen, n.Bounds)
-	case e.Role == "AXWindow" || e.Role == "AXScrollArea":
+	if e.Role == "AXWindow" || e.Role == "AXScrollArea" || e.Role == "AXSheet" && !n.Bounds.Empty() {
 		clip = macIntersect(clip, n.Bounds)
 	}
 	// A scroll bar's arrows and pages are driven by scrolling, not by name.
@@ -204,7 +221,7 @@ func macNodeFrom(e *AXElement, parent *Node, sibling int, bundle string, scale f
 		n.Clickable = false
 	}
 	for i, c := range e.Children {
-		n.Children = append(n.Children, macNodeFrom(c, n, i, bundle, scale, screen, clip))
+		n.Children = append(n.Children, macNodeFrom(c, n, i, bundle, scale, screen, clip, inView))
 	}
 	if n.Window {
 		blockBehindSheet(n)

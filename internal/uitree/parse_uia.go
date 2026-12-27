@@ -65,7 +65,7 @@ func ParseUIA(windows []*UIAElement, app string, screen Rect) *Tree {
 	// The tree's later windows are over its earlier ones.
 	for i := range windows {
 		w := windows[len(windows)-1-i]
-		n := uiaNodeFrom(w, root, i, app, screen)
+		n := uiaNodeFrom(w, root, i, app, screen, screen, true)
 		if uiaIsMenu(w) {
 			n.Class, n.MenuTitle = uiaOpenMenu, menu
 		}
@@ -80,7 +80,7 @@ func ParseUIA(windows []*UIAElement, app string, screen Rect) *Tree {
 	return tree
 }
 
-func uiaNodeFrom(e *UIAElement, parent *Node, sibling int, app string, clip Rect) *Node {
+func uiaNodeFrom(e *UIAElement, parent *Node, sibling int, app string, screen, clip Rect, inView bool) *Node {
 	path := strconv.Itoa(sibling)
 	if parent.Parent != nil || parent.Path != "" {
 		path = parent.Path + "/" + path
@@ -131,10 +131,14 @@ func uiaNodeFrom(e *UIAElement, parent *Node, sibling int, app string, clip Rect
 	if e.Type == "RadioButton" {
 		n.Checkable, n.Checked = true, e.Selected
 	}
+	if e.Type == "Window" {
+		clip = screen // a dialog may run past the window that owns it
+	}
 	x, y := n.Bounds.Center()
-	n.Displayed = parent.Displayed && !n.Bounds.Empty() && !e.Offscreen && contains(clip, x, y)
+	inView = inView && !n.Bounds.Empty() && !e.Offscreen && overlaps(clip, n.Bounds)
+	n.Displayed = inView && (isPane(n) || contains(clip, x, y))
 	// A window the app put at no place on screen still holds what it holds.
-	if parent.Parent == nil || e.Scrollable {
+	if parent.Parent == nil || e.Scrollable || e.Type == "Window" {
 		clip = macIntersect(clip, n.Bounds)
 	}
 	// A scroll bar's arrows and thumb are driven by scrolling, not by name.
@@ -146,7 +150,7 @@ func uiaNodeFrom(e *UIAElement, parent *Node, sibling int, app string, clip Rect
 		if e.Type == "TitleBar" && c.Type == "MenuBar" {
 			continue
 		}
-		n.Children = append(n.Children, uiaNodeFrom(c, n, i, app, clip))
+		n.Children = append(n.Children, uiaNodeFrom(c, n, i, app, screen, clip, inView))
 	}
 	return n
 }
