@@ -124,7 +124,7 @@ func TestFillSaysWhatASeekBarsReadingIsIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := res.StructuredContent.(ActionView)
+	v := res.StructuredContent.(EntryView)
 	if v.Position == nil || *v.Position != 0.2 || v.Value != "2.0" || !strings.Contains(v.ValueScale, "own steps") {
 		t.Errorf("the structured answer does not say the reading is in the seek bar's own steps: %+v", v)
 	}
@@ -136,7 +136,7 @@ func TestFillSaysWhatASeekBarsReadingIsIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := res.StructuredContent.(ActionView); v.ValueScale != "" || v.Position == nil {
+	if v := res.StructuredContent.(EntryView); v.ValueScale != "" || v.Position == nil {
 		t.Errorf("an iOS slider's own reading is marked, or its position missing: %+v", v)
 	}
 }

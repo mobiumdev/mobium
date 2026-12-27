@@ -108,7 +108,7 @@ type TextView struct {
 	Text string `json:"text"`
 }
 
-// ActionView is the result of a tool that did something to the screen.
+// ActionView is the result of a tool that touched the screen at a point.
 type ActionView struct {
 	Action  string `json:"action"`
 	Target  string `json:"target,omitempty"`
@@ -118,6 +118,15 @@ type ActionView struct {
 	// Cover is what the app had drawn over the target, when anything was:
 	// a control the touch was aimed around, or a view that may take it.
 	Cover *CoverView `json:"cover,omitempty"`
+}
+
+// EntryView is the result of app_type and app_fill. It has no point: the text
+// goes to the element, and a zero one read as the screen's corner
+// (CHALLENGES 545).
+type EntryView struct {
+	Action  string `json:"action"`
+	Target  string `json:"target,omitempty"`
+	Context string `json:"context,omitempty"`
 	// Value is what a slider reads after app_fill moved it.
 	Value string `json:"value,omitempty"`
 	// Position is where app_fill moved a slider to, 0 to 1 — the caller's

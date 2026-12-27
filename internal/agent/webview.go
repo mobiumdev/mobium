@@ -1092,7 +1092,7 @@ func (h *Handlers) webFill(ctx context.Context, s *session, target string,
 				}
 				return Result(fmt.Sprintf("moved %s to position %s in %s%s — it reads %q, was %q", target,
 					formatPosition(pos), s.webCtx, how, r.Value, r.Was),
-					ActionView{Action: "fill", Target: target, Context: s.webCtx, Value: r.Value, Position: &pos}), nil
+					EntryView{Action: "fill", Target: target, Context: s.webCtx, Value: r.Value, Position: &pos}), nil
 			}
 			if time.Now().After(deadline) {
 				return nil, webCheckFailed(target, &webview.Actionability{Status: r.Status, Check: r.Check, Reason: r.Reason}, h.implicitWait)
@@ -1122,14 +1122,14 @@ func (h *Handlers) webFill(ctx context.Context, s *session, target string,
 			h.filled(ctx, s, target)
 			if f.Password {
 				return Result(fmt.Sprintf("typed %d characters into %s in %s, a password field — not echoed",
-					len([]rune(text)), target, s.webCtx), ActionView{Action: "type", Target: target, Context: s.webCtx}), nil
+					len([]rune(text)), target, s.webCtx), EntryView{Action: "type", Target: target, Context: s.webCtx}), nil
 			}
 			verb := fmt.Sprintf("typed %q into", text)
 			if text == "" {
 				verb = "cleared"
 			}
 			return Result(fmt.Sprintf("%s %s in %s", verb, target, s.webCtx),
-				ActionView{Action: "type", Target: target, Context: s.webCtx}), nil
+				EntryView{Action: "type", Target: target, Context: s.webCtx}), nil
 		}
 		if time.Now().After(deadline) {
 			return nil, webCheckFailed(target, &webview.Actionability{Status: f.Status, Check: f.Check, Reason: f.Reason}, h.implicitWait)

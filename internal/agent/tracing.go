@@ -286,9 +286,8 @@ func (h *Handlers) traceAfter(s *session, t *sessionTrace, id string, settle boo
 			X, Y   *int
 		}
 		if raw, merr := json.Marshal(res.StructuredContent); merr == nil && json.Unmarshal(raw, &at) == nil &&
-			at.Action != "" && at.X != nil && at.Y != nil && (*at.X != 0 || *at.Y != 0) {
-			// Only a point the action touched: typing reports none, and a
-			// dot at the corner would say it tapped there.
+			at.Action != "" && at.X != nil && at.Y != nil {
+			// Only a point the action touched: typing reports none.
 			// On a desktop the picture is a window, and the point is counted
 			// from its corner, as the boxes are (CHALLENGES 541): the last
 			// picture's, which the action found and the viewers draw it on.
