@@ -34,8 +34,8 @@ func (otherMac) Text(string) error                                             {
 func (otherMac) Focus(int32, axTarget) error                                   { return errNotMac() }
 func (otherMac) Value(int32, axTarget) (string, error)                         { return "", errNotMac() }
 func (otherMac) Caret(int32, axTarget) (int, error)                            { return 0, errNotMac() }
-func (otherMac) Scale() float64                                                { return 1 }
-func (otherMac) Screen() (float64, float64)                                    { return 0, 0 }
+func (otherMac) Displays() []macDisplay                                        { return nil }
+func (otherMac) Window(int32) (macRect, bool)                                  { return macRect{}, false }
 func (otherMac) Screenshot(int32) ([]byte, float64, float64, error)            { return nil, 0, 0, errNotMac() }
 func (otherMac) Open(...string) error                                          { return errNotMac() }
 func (otherMac) Quit(string) error                                             { return errNotMac() }

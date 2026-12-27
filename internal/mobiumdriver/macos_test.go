@@ -13,9 +13,13 @@ import (
 // otherFrom, when set, is where another app's window begins, in points.
 type fakeMac struct {
 	macSystem
-	scale  float64
-	wheels [][4]float64
-	press  []float64
+	scale float64
+	// displays and win, when set, are the displays and the front window.
+	displays []macDisplay
+	win      macRect
+	tree     *uitree.AXElement
+	wheels   [][4]float64
+	press    []float64
 
 	otherFrom float64
 	clicks    [][3]float64
@@ -43,7 +47,13 @@ func (f *fakeMac) Drag(x1, y1, x2, y2 float64, _, _ time.Duration) error {
 	return nil
 }
 
-func (f *fakeMac) Scale() float64 { return f.scale }
+func (f *fakeMac) Displays() []macDisplay {
+	if f.displays != nil {
+		return f.displays
+	}
+	return []macDisplay{{macRect{W: 2560, H: 1440}, f.scale}}
+}
+func (f *fakeMac) Window(int32) (macRect, bool) { return f.win, f.win != macRect{} }
 func (f *fakeMac) Wheel(x, y, dx, dy float64, _ time.Duration) error {
 	f.wheels = append(f.wheels, [4]float64{x, y, dx, dy})
 	return nil
@@ -52,7 +62,7 @@ func (f *fakeMac) Press(x, y float64, _ time.Duration) error {
 	f.press = append(f.press, x, y)
 	return nil
 }
-func (f *fakeMac) Tree(int32) (*uitree.AXElement, error) { return nil, nil }
+func (f *fakeMac) Tree(int32) (*uitree.AXElement, error) { return f.tree, nil }
 
 func TestMacSwipeIsTheWheel(t *testing.T) {
 	f := &fakeMac{scale: 2}
@@ -124,6 +134,9 @@ func TestMacMouseStaysInTheFrontApp(t *testing.T) {
 }
 
 func (f *fakeMac) Screenshot(int32) ([]byte, float64, float64, error) {
+	if f.win != (macRect{}) {
+		return []byte("png"), f.win.X, f.win.Y, nil
+	}
 	return []byte("png"), 100.5, 80, nil
 }
 
@@ -134,5 +147,123 @@ func TestMacWindowShotIsPlacedInPixels(t *testing.T) {
 	png, x, y, err := d.WindowShot(context.Background())
 	if err != nil || string(png) != "png" || x != 201 || y != 160 {
 		t.Errorf("%s at %d, %d: %v; want 201, 160", png, x, y, err)
+	}
+}
+
+// A window on a display other than the main one is mapped, pictured and
+// tapped in the pixels of its own display, wherever that display is, and the
+// same driver follows the displays as they change (CHALLENGES 542, 543). The
+// layouts are an iMac at 2x and a TV at 1x, each the main display in turn.
+func TestMacWindowOnAnotherDisplay(t *testing.T) {
+	ctx := context.Background()
+	imac := func(x float64) macDisplay { return macDisplay{macRect{x, 0, 2560, 1440}, 2} }
+	tv := func(x float64) macDisplay { return macDisplay{macRect{x, 0, 1920, 1080}, 1} }
+	f := &fakeMac{}
+	m := &Mac{sys: f}
+	for _, c := range []struct {
+		name     string
+		displays []macDisplay
+		winX     float64
+		// at is the window's corner in pixels, scale its display's.
+		at    [2]int
+		scale float64
+	}{
+		{"TV main, on the TV", []macDisplay{tv(0), imac(1920)}, 300, [2]int{300, 200}, 1},
+		{"TV main, on the iMac right of it", []macDisplay{tv(0), imac(1920)}, 2220, [2]int{4440, 400}, 2},
+		{"TV main, on the iMac left of it", []macDisplay{tv(0), imac(-2560)}, -2260, [2]int{600, 400}, 2},
+		{"iMac main, on the TV", []macDisplay{imac(0), tv(2560)}, 2860, [2]int{2860, 200}, 1},
+		{"iMac main, on the iMac", []macDisplay{imac(0), tv(2560)}, 300, [2]int{600, 400}, 2},
+	} {
+		f.displays, f.win, f.clicks = c.displays, macRect{c.winX, 200, 230, 408}, nil
+		f.tree = &uitree.AXElement{Role: "AXApplication", Enabled: true, Children: []*uitree.AXElement{
+			{Role: "AXWindow", Enabled: true, Frame: []float64{c.winX, 200, 230, 408}, Children: []*uitree.AXElement{
+				{Role: "AXButton", Description: "5", Enabled: true, Frame: []float64{c.winX + 64, 441, 48, 48}},
+			}},
+		}}
+		_, x, y, err := m.WindowShot(ctx)
+		if err != nil || x != c.at[0] || y != c.at[1] {
+			t.Errorf("%s: the picture is at %d, %d (%v), want %v", c.name, x, y, err, c.at)
+		}
+		if got := m.PointScale(); got != c.scale {
+			t.Errorf("%s: scale %v, want %v", c.name, got, c.scale)
+		}
+		tree, err := m.Snapshot(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var five *uitree.Node
+		tree.Walk(func(n *uitree.Node) bool {
+			if n.Label == "5" {
+				five = n
+			}
+			return true
+		})
+		if five == nil || !five.Displayed {
+			t.Errorf("%s: 5 is not on screen: %+v", c.name, five)
+			continue
+		}
+		s := int(c.scale)
+		want := uitree.Rect{X1: x + 64*s, Y1: y + 241*s, X2: x + 112*s, Y2: y + 289*s}
+		if five.Bounds != want {
+			t.Errorf("%s: 5 is at %v, want %v", c.name, five.Bounds, want)
+		}
+		cx, cy := five.Bounds.Center()
+		if err := m.Tap(ctx, cx, cy); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if len(f.clicks) != 1 || f.clicks[0] != [3]float64{c.winX + 88, 465, 1} {
+			t.Errorf("%s: clicked %v, want the middle of 5 at %v, 465 points", c.name, f.clicks, c.winX+88)
+		}
+	}
+}
+
+// A window across two displays is on the one that holds most of it.
+func TestMacWindowAcrossDisplays(t *testing.T) {
+	displays := []macDisplay{{macRect{0, 0, 1920, 1080}, 1}, {macRect{1920, 0, 2560, 1440}, 2}}
+	for x, want := range map[float64]float64{1720: 1, 1880: 2} {
+		if got := newMacSpace(displays, macRect{x, 200, 230, 408}).scale; got != want {
+			t.Errorf("a window at %v: scale %v, want %v", x, got, want)
+		}
+	}
+}
+
+// The wheel turns what is under the pointer, so a swipe that starts over
+// another app's window is refused and turns nothing (CHALLENGES 542).
+func TestMacSwipeStaysInTheFrontApp(t *testing.T) {
+	f := &fakeMac{scale: 1, otherFrom: 300}
+	m := &Mac{sys: f}
+	err := m.Swipe(context.Background(), 400, 700, 400, 300, time.Millisecond)
+	if mobiumerr.CodeOf(err) != mobiumerr.ElementNotReachable || len(f.wheels) != 0 {
+		t.Errorf("a swipe over another app's window: %v, wheel %v", err, f.wheels)
+	}
+	// It may end over one: only the start is under the pointer.
+	if err := m.Swipe(context.Background(), 200, 700, 400, 700, time.Millisecond); err != nil || len(f.wheels) != 1 {
+		t.Errorf("a swipe from the front window: %v, wheel %v", err, f.wheels)
+	}
+}
+
+// Displays of different heights leave a part of the screen on neither. What a
+// window has there is not shown, and the front window ends at its display.
+func TestMacWindowPastItsDisplay(t *testing.T) {
+	win := macRect{300, 900, 230, 408}
+	f := &fakeMac{win: win, displays: []macDisplay{{macRect{0, 0, 1920, 1080}, 1}, {macRect{1920, 0, 2560, 1440}, 2}},
+		tree: &uitree.AXElement{Role: "AXApplication", Enabled: true, Children: []*uitree.AXElement{
+			{Role: "AXButton", Description: "shown", Enabled: true, Frame: []float64{320, 920, 48, 48}},
+			{Role: "AXButton", Description: "below", Enabled: true, Frame: []float64{320, 1200, 48, 48}},
+		}}}
+	tree, err := (&Mac{sys: f}).Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (uitree.Rect{X1: 300, Y1: 900, X2: 530, Y2: 1080}); tree.FrontWindow != want {
+		t.Errorf("the front window is %v, want %v", tree.FrontWindow, want)
+	}
+	shown := map[string]bool{}
+	tree.Walk(func(n *uitree.Node) bool { shown[n.Label] = n.Displayed; return true })
+	if !shown["shown"] || shown["below"] {
+		t.Errorf("shown: %v; want what is on a display and not what is below it", shown)
+	}
+	if tree.OnScreen(400, 1200) || !tree.OnScreen(400, 1000) || !tree.OnScreen(2000, 1200) {
+		t.Error("the part of the screen on no display counts as shown, or a display does not")
 	}
 }

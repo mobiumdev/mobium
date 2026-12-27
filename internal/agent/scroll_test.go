@@ -1435,3 +1435,25 @@ func TestAHeadingUnderAPinnedPostIsNudgedInByItsRow(t *testing.T) {
 		t.Errorf("the row %s is not above the view %s", n.Bounds, in.Bounds)
 	}
 }
+
+// A swipe by direction goes across a Mac's front window. The middle of two
+// displays side by side is the edge of the second one, and another app's
+// (CHALLENGES 542). A phone, with no front window, is swiped as before.
+func TestASwipeByDirectionIsInTheFrontWindow(t *testing.T) {
+	screen := uitree.Rect{X2: 3840, Y2: 1080}
+	tree := &uitree.Tree{Root: &uitree.Node{Bounds: screen}, Screen: screen}
+	for _, c := range []struct {
+		front uitree.Rect
+		want  [4]int
+	}{
+		{uitree.Rect{X2: 1920, Y2: 1080}, [4]int{960, 756, 960, 324}},
+		{uitree.Rect{X1: 2020, Y1: 100, X2: 2420, Y2: 500}, [4]int{2220, 380, 2220, 220}},
+		{uitree.Rect{}, [4]int{1920, 756, 1920, 324}},
+	} {
+		tree.FrontWindow = c.front
+		sx, sy, ex, ey, err := acrossScreen(context.Background(), nil, tree, swipeDirections["up"])
+		if got := [4]int{sx, sy, ex, ey}; err != nil || got != c.want {
+			t.Errorf("front window %v: swiped %v (%v), want %v", c.front, got, err, c.want)
+		}
+	}
+}
