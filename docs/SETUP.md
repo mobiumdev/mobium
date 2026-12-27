@@ -736,6 +736,9 @@ Mobium moves the real pointer and types on the real keyboard:
 - **Leave the Mac alone during a run.** Your own click or keystroke lands in
   the middle of it, and the app under test has to stay in front.
 - **One run at a time.** There is one pointer and one keyboard.
+- **With more than one display**, coordinates are in the pixels of the display
+  the front window is on, counted from the top-left corner of all of them.
+  Read them again after a window moves to another display (CHALLENGES 542).
 - **Name the Mac.** A call that names no device never takes it, even with no
   phone connected.
 - **Fence an agent** with `mobium mcp --device macos --apps <bundle id>`.

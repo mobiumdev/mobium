@@ -39,8 +39,10 @@ type macSystem interface {
 	// Caret is where the insertion point is, which a password field still
 	// reports while it hides its value: after typing, the text's length.
 	Caret(pid int32, t axTarget) (int, error)
-	Scale() float64
-	Screen() (w, h float64)
+	// Displays are the active displays, the main one first.
+	Displays() []macDisplay
+	// Window is the frame of an app's front window, in points.
+	Window(pid int32) (macRect, bool)
 	// Screenshot is the app's front window and its top-left corner, in points.
 	Screenshot(pid int32) (png []byte, x, y float64, err error)
 	Open(args ...string) error
@@ -54,6 +56,63 @@ type macSystem interface {
 type axTarget struct {
 	Role, ID string
 	X, Y     float64
+}
+
+// macRect is a frame in points, as macOS counts them: from the main
+// display's top-left corner, so a display left of it or above is negative.
+type macRect struct{ X, Y, W, H float64 }
+
+// macDisplay is a display's frame and its pixels per point.
+type macDisplay struct {
+	macRect
+	Scale float64
+}
+
+// macSpace is how Mobium's pixels are counted for one front window: at the
+// scale of the display that window is on, which is its picture's, from the
+// top-left corner of all the displays together (CHALLENGES 542).
+type macSpace struct {
+	scale, x, y float64
+	screen      uitree.Rect
+}
+
+func newMacSpace(displays []macDisplay, win macRect) macSpace {
+	if len(displays) == 0 {
+		return macSpace{scale: 1}
+	}
+	on, most := displays[0], 0.0
+	all := displays[0].macRect
+	for _, d := range displays {
+		w := min(win.X+win.W, d.X+d.W) - max(win.X, d.X)
+		h := min(win.Y+win.H, d.Y+d.H) - max(win.Y, d.Y)
+		if w > 0 && h > 0 && w*h > most {
+			on, most = d, w*h
+		}
+		right, bottom := max(all.X+all.W, d.X+d.W), max(all.Y+all.H, d.Y+d.H)
+		all.X, all.Y = min(all.X, d.X), min(all.Y, d.Y)
+		all.W, all.H = right-all.X, bottom-all.Y
+	}
+	return macSpace{scale: on.Scale, x: all.X, y: all.Y,
+		screen: uitree.Rect{X2: int(all.W * on.Scale), Y2: int(all.H * on.Scale)}}
+}
+
+// points is where a point in Mobium's pixels is to macOS.
+func (s macSpace) points(x, y int) (float64, float64) {
+	return float64(x)/s.scale + s.x, float64(y)/s.scale + s.y
+}
+
+// shift moves a tree's frames to count from the space's corner.
+func (s macSpace) shift(e *uitree.AXElement) {
+	if e == nil {
+		return
+	}
+	if len(e.Frame) == 4 {
+		e.Frame[0] -= s.x
+		e.Frame[1] -= s.y
+	}
+	for _, c := range e.Children {
+		s.shift(c)
+	}
 }
 
 // Mac drives the apps of the Mac it runs on, through Accessibility.
@@ -87,13 +146,20 @@ func (m *Mac) Healthy(context.Context) bool {
 	return err == nil
 }
 
-// PointScale is the display's pixels per point.
-func (m *Mac) PointScale() float64 { return m.sys.Scale() }
+// PointScale is the pixels per point of the display the front window is on.
+func (m *Mac) PointScale() float64 {
+	pid, _, err := m.sys.Front()
+	if err != nil {
+		return newMacSpace(m.sys.Displays(), macRect{}).scale
+	}
+	return m.space(pid).scale
+}
 
-func (m *Mac) screen() uitree.Rect {
-	w, h := m.sys.Screen()
-	s := m.sys.Scale()
-	return uitree.Rect{X2: int(w * s), Y2: int(h * s)}
+// space is read for every call: a window moves between displays, and a
+// display comes and goes while a daemon runs (CHALLENGES 543).
+func (m *Mac) space(pid int32) macSpace {
+	win, _ := m.sys.Window(pid)
+	return newMacSpace(m.sys.Displays(), win)
 }
 
 // Snapshot reads the app in front.
@@ -106,7 +172,9 @@ func (m *Mac) Snapshot(context.Context) (*uitree.Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	return uitree.ParseMac(root, bundle, m.sys.Scale(), m.screen()), nil
+	s := m.space(pid)
+	s.shift(root)
+	return uitree.ParseMac(root, bundle, s.scale, s.screen), nil
 }
 
 // Screenshot captures the front app's front window, never the whole desktop.
@@ -123,8 +191,8 @@ func (m *Mac) WindowShot(context.Context) (png []byte, x, y int, err error) {
 		return nil, 0, 0, err
 	}
 	png, px, py, err := m.sys.Screenshot(pid)
-	s := m.sys.Scale()
-	return png, int(math.Round(px * s)), int(math.Round(py * s)), err
+	s := m.space(pid)
+	return png, int(math.Round((px - s.x) * s.scale)), int(math.Round((py - s.y) * s.scale)), err
 }
 
 // Tap clicks at a point in pixels. A click reaches the window on top, so it
@@ -183,12 +251,11 @@ func (m *Mac) RightTap(_ context.Context, x, y int) error {
 // reach converts a point to points and refuses it when a click there would
 // reach another app's window.
 func (m *Mac) reach(x, y int) (float64, float64, error) {
-	s := m.sys.Scale()
-	px, py := float64(x)/s, float64(y)/s
 	front, bundle, err := m.sys.Front()
 	if err != nil {
 		return 0, 0, err
 	}
+	px, py := m.space(front).points(x, y)
 	pid, role, err := m.sys.ElementAt(px, py)
 	if err != nil {
 		return 0, 0, err
@@ -309,9 +376,8 @@ func (m *Mac) target(n *uitree.Node) (int32, axTarget, error) {
 		return 0, axTarget{}, mobiumerr.New(mobiumerr.ElementNotReachable, "%s is no longer the app in front (%s is)",
 			n.Package, bundle).WithRemedy("app_launch " + n.Package)
 	}
-	s := m.sys.Scale()
-	x, y := n.Bounds.Center()
-	return pid, axTarget{Role: n.Class, ID: n.TestID, X: float64(x) / s, Y: float64(y) / s}, nil
+	x, y := m.space(pid).points(n.Bounds.Center())
+	return pid, axTarget{Role: n.Class, ID: n.TestID, X: x, Y: y}, nil
 }
 
 // Launch opens an app by bundle id and waits for it to be in front.
@@ -394,9 +460,14 @@ const wheelSign = 1
 // Swipe scrolls with the wheel at the start point: a drag on a Mac selects,
 // it does not scroll. Coordinates are pixels.
 func (m *Mac) Swipe(_ context.Context, x1, y1, x2, y2 int, d time.Duration) error {
-	s := m.sys.Scale()
-	dx, dy := float64(x2-x1)/s, float64(y2-y1)/s
-	return m.sys.Wheel(float64(x1)/s, float64(y1)/s, wheelSign*dx, wheelSign*dy, d)
+	pid, _, err := m.sys.Front()
+	if err != nil {
+		return err
+	}
+	s := m.space(pid)
+	px, py := s.points(x1, y1)
+	dx, dy := float64(x2-x1)/s.scale, float64(y2-y1)/s.scale
+	return m.sys.Wheel(px, py, wheelSign*dx, wheelSign*dy, d)
 }
 
 // pointerMoved is the refusal of an action the pointer did not stay for:

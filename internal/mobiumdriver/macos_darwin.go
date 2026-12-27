@@ -56,9 +56,12 @@ type darwinMac struct {
 	axUIElementGetPid                func(e uintptr, pid *int32) int32
 	axValueGetValue                  func(v uintptr, typ uint32, out unsafe.Pointer) bool
 
-	cgMainDisplayID                 func() uint32
-	cgDisplayPixelsWide             func(id uint32) uint64
-	cgDisplayPixelsHigh             func(id uint32) uint64
+	cgGetActiveDisplayList          func(max uint32, ids, n *uint32) int32
+	cgDisplayBounds                 func(id uint32) macRect
+	cgDisplayCopyDisplayMode        func(id uint32) uintptr
+	cgDisplayModeGetWidth           func(mode uintptr) uint64
+	cgDisplayModeGetPixelWidth      func(mode uintptr) uint64
+	cgDisplayModeRelease            func(mode uintptr)
 	cgWindowListCopyWindowInfo      func(opt, rel uint32) uintptr
 	cgEventCreate                   func(src uintptr) uintptr
 	cgEventGetLocation              func(ev uintptr) cgPoint
@@ -130,9 +133,12 @@ func (d *darwinMac) load() error {
 		{as, &d.axUIElementCopyElementAtPosition, "AXUIElementCopyElementAtPosition"},
 		{as, &d.axUIElementGetPid, "AXUIElementGetPid"},
 		{as, &d.axValueGetValue, "AXValueGetValue"},
-		{as, &d.cgMainDisplayID, "CGMainDisplayID"},
-		{as, &d.cgDisplayPixelsWide, "CGDisplayPixelsWide"},
-		{as, &d.cgDisplayPixelsHigh, "CGDisplayPixelsHigh"},
+		{as, &d.cgGetActiveDisplayList, "CGGetActiveDisplayList"},
+		{as, &d.cgDisplayBounds, "CGDisplayBounds"},
+		{as, &d.cgDisplayCopyDisplayMode, "CGDisplayCopyDisplayMode"},
+		{as, &d.cgDisplayModeGetWidth, "CGDisplayModeGetWidth"},
+		{as, &d.cgDisplayModeGetPixelWidth, "CGDisplayModeGetPixelWidth"},
+		{as, &d.cgDisplayModeRelease, "CGDisplayModeRelease"},
 		{as, &d.cgWindowListCopyWindowInfo, "CGWindowListCopyWindowInfo"},
 		{as, &d.cgEventCreate, "CGEventCreate"},
 		{as, &d.cgEventGetLocation, "CGEventGetLocation"},
@@ -716,37 +722,49 @@ func (d *darwinMac) Caret(pid int32, t axTarget) (int, error) {
 	return int(r.Loc + r.Len), nil
 }
 
-func (d *darwinMac) Scale() float64 {
-	var s float64 = 1
+// Displays asks Quartz, not NSScreen: NSScreen's answer does not change in a
+// process that runs no event loop, which a daemon is (CHALLENGES 543).
+func (d *darwinMac) Displays() []macDisplay {
 	if d.lock() != nil {
-		return s
+		return nil
 	}
 	defer d.mu.Unlock()
-	pool(func() {
-		scr := objc.ID(objc.GetClass("NSScreen")).Send(objc.RegisterName("mainScreen"))
-		if scr != 0 {
-			if v := objc.Send[float64](scr, objc.RegisterName("backingScaleFactor")); v > 0 {
-				s = v
+	ids := make([]uint32, 16)
+	var n uint32
+	if d.cgGetActiveDisplayList(uint32(len(ids)), &ids[0], &n) != 0 {
+		return nil
+	}
+	var out []macDisplay
+	for _, id := range ids[:n] {
+		s := 1.0
+		if mode := d.cgDisplayCopyDisplayMode(id); mode != 0 {
+			if w := d.cgDisplayModeGetWidth(mode); w > 0 {
+				s = float64(d.cgDisplayModeGetPixelWidth(mode)) / float64(w)
 			}
+			d.cgDisplayModeRelease(mode)
 		}
-	})
-	return s
+		out = append(out, macDisplay{macRect: d.cgDisplayBounds(id), Scale: s})
+	}
+	return out
 }
 
-func (d *darwinMac) Screen() (float64, float64) {
+func (d *darwinMac) Window(pid int32) (macRect, bool) {
 	if d.lock() != nil {
-		return 0, 0
+		return macRect{}, false
 	}
 	defer d.mu.Unlock()
-	id := d.cgMainDisplayID()
-	return float64(d.cgDisplayPixelsWide(id)), float64(d.cgDisplayPixelsHigh(id))
+	_, at, ok := d.windowOf(pid)
+	if !ok || at == nil {
+		return macRect{}, false
+	}
+	return *at, true
 }
 
 // windows calls f for each on-screen window below the Dock's level (20),
 // front to back, until f returns false. The Dock, Notification Center, the
-// menu bar and its status items are above it. at is the window's top-left
-// corner in points, nil when the window server does not say.
-func (d *darwinMac) windows(f func(owner int32, id int64, at []float64) bool) {
+// menu bar and its status items are above it. at is the window's frame in
+// points, nil when the window server does not say.
+func (d *darwinMac) windows(f func(owner int32, id int64, at *macRect) bool) {
 	list := d.cgWindowListCopyWindowInfo(1|16, 0) // on screen only, excluding the desktop
 	if list == 0 {
 		return
@@ -763,15 +781,18 @@ func (d *darwinMac) windows(f func(owner int32, id int64, at []float64) bool) {
 		}
 		return int64(i), true
 	}
-	corner := func(w uintptr) []float64 {
+	frame := func(w uintptr) *macRect {
 		bounds := d.cfDictionaryGetValue(w, d.cfstr("kCGWindowBounds"))
 		if bounds == 0 {
 			return nil
 		}
-		at := make([]float64, 2)
-		for i, key := range []string{"X", "Y"} {
-			v := d.cfDictionaryGetValue(bounds, d.cfstr(key))
-			if v == 0 || !d.cfNumberGetValue(v, cfNumberF64, unsafe.Pointer(&at[i])) {
+		at := &macRect{}
+		for _, side := range []struct {
+			key string
+			to  *float64
+		}{{"X", &at.X}, {"Y", &at.Y}, {"Width", &at.W}, {"Height", &at.H}} {
+			v := d.cfDictionaryGetValue(bounds, d.cfstr(side.key))
+			if v == 0 || !d.cfNumberGetValue(v, cfNumberF64, unsafe.Pointer(side.to)) {
 				return nil
 			}
 		}
@@ -782,24 +803,24 @@ func (d *darwinMac) windows(f func(owner int32, id int64, at []float64) bool) {
 		layer, _ := num(w, "kCGWindowLayer")
 		owner, ok1 := num(w, "kCGWindowOwnerPID")
 		id, ok2 := num(w, "kCGWindowNumber")
-		if layer >= 0 && layer < 20 && ok1 && ok2 && !f(int32(owner), id, corner(w)) {
+		if layer >= 0 && layer < 20 && ok1 && ok2 && !f(int32(owner), id, frame(w)) {
 			return
 		}
 	}
 }
 
 func (d *darwinMac) frontPID() (pid int32, ok bool) {
-	d.windows(func(owner int32, _ int64, _ []float64) bool {
+	d.windows(func(owner int32, _ int64, _ *macRect) bool {
 		pid, ok = owner, true
 		return false
 	})
 	return pid, ok
 }
 
-func (d *darwinMac) windowOf(pid int32) (id int64, at []float64, ok bool) {
-	d.windows(func(owner int32, w int64, corner []float64) bool {
+func (d *darwinMac) windowOf(pid int32) (id int64, at *macRect, ok bool) {
+	d.windows(func(owner int32, w int64, frame *macRect) bool {
 		if owner == pid {
-			id, at, ok = w, corner, true
+			id, at, ok = w, frame, true
 			return false
 		}
 		return true
@@ -844,7 +865,7 @@ func (d *darwinMac) Screenshot(pid int32) (png []byte, x, y float64, err error) 
 			"mobium needs Screen Recording permission").
 			WithRemedy("System Settings > Privacy & Security > Screen & System Audio Recording: allow it")
 	}
-	return b, at[0], at[1], nil
+	return b, at.X, at.Y, nil
 }
 
 func (d *darwinMac) Open(args ...string) error {
