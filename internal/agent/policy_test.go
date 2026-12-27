@@ -3,6 +3,8 @@ package agent
 import (
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
@@ -355,6 +357,83 @@ func TestPolicyWindowsProgramNames(t *testing.T) {
 	} {
 		if got := p.allows(app); got != want {
 			t.Errorf("allows(%q) = %v, want %v", app, got, want)
+		}
+	}
+}
+
+// A tool list offers its tools and refuses the rest, the tools that run
+// outside the handlers' lock included.
+func TestAToolListOffersAndAllowsOnlyItsTools(t *testing.T) {
+	p := Policy{Tools: []string{"app_map", "app_tap", "app_batch"}}
+	var names []string
+	for _, tl := range ToolsFor(p) {
+		names = append(names, tl.Name)
+	}
+	slices.Sort(names)
+	if got := strings.Join(names, ","); got != "app_batch,app_map,app_tap" {
+		t.Errorf("offered %s", got)
+	}
+	p.ReadOnly = true
+	if got := ToolsFor(p); len(got) != 1 || got[0].Name != "app_map" {
+		t.Errorf("under read-only too: %d tools", len(got))
+	}
+
+	h := NewHandlers()
+	h.SetPolicy(Policy{Tools: []string{"app_map", "app_batch"}})
+	for _, call := range []string{
+		`{"name":"app_tap","arguments":{"target":"@e1","device":"emulator-9999"}}`,
+		`{"name":"app_check","arguments":{"claim":"x"}}`,
+	} {
+		res, rpcErr := CallTool(json.RawMessage(call), h)
+		if rpcErr != nil {
+			t.Fatal(rpcErr)
+		}
+		if out, _ := json.Marshal(res); !strings.Contains(string(out), "not one of the tools this Mobium offers") {
+			t.Errorf("%s: %s", call, out)
+		}
+	}
+	h = NewHandlers()
+	h.SetPolicy(Policy{Tools: []string{"app_map"}})
+	if _, err := h.Call("app_batch", map[string]interface{}{}); mobiumerr.CodeOf(err) != mobiumerr.NotPermitted {
+		t.Errorf("a batch left out: %v", err)
+	}
+}
+
+func TestToolListsOnlyNarrow(t *testing.T) {
+	a := Policy{Tools: []string{"app_map", "app_tap"}}
+	if m := a.Merge(Policy{Tools: []string{"app_tap", "app_text"}}); !slices.Equal(m.Tools, []string{"app_tap"}) {
+		t.Errorf("two lists = %v, want their common tool", m.Tools)
+	}
+	if m := a.Merge(Policy{}); !slices.Equal(m.Tools, a.Tools) {
+		t.Errorf("one list = %v", m.Tools)
+	}
+	if n := len(ToolsFor(a.Merge(Policy{Tools: []string{"app_text"}}))); n != 0 {
+		t.Errorf("two lists with nothing in common offer %d tools", n)
+	}
+}
+
+func TestParseTools(t *testing.T) {
+	if got, err := ParseTools(" app_map, app_tap,"); err != nil || !slices.Equal(got, []string{"app_map", "app_tap"}) {
+		t.Errorf("%v, %v", got, err)
+	}
+	for _, bad := range []string{"", " , ", "app_map,app_tpa"} {
+		if got, err := ParseTools(bad); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+			t.Errorf("%q: %v, %v", bad, got, err)
+		}
+	}
+}
+
+// A step the list leaves out refuses the whole batch, before a step it allows
+// has run: app_devices needs no device, and would have.
+func TestABatchWithAToolLeftOutRunsNothing(t *testing.T) {
+	h := NewHandlers()
+	h.SetPolicy(Policy{Tools: []string{"app_batch", "app_devices"}})
+	for _, left := range []string{"app_text", "app_nosuch"} {
+		_, err := h.Call("app_batch", map[string]interface{}{"steps": []interface{}{
+			map[string]interface{}{"name": "app_devices"}, map[string]interface{}{"name": left}}})
+		if mobiumerr.CodeOf(err) != mobiumerr.NotPermitted || !strings.Contains(err.Error(), "step 2") ||
+			strings.Contains(err.Error(), "ran before") {
+			t.Errorf("%s: %v", left, err)
 		}
 	}
 }

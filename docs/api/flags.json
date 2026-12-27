@@ -3722,7 +3722,8 @@
         "--mark-device-text",
         "--max-calls",
         "--max-duration",
-        "--read-only"
+        "--read-only",
+        "--tools"
       ]
     },
     {

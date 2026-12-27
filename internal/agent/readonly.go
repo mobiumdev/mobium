@@ -133,18 +133,16 @@ func Annotations(name string) map[string]interface{} {
 	return a
 }
 
-// ToolsFor is the tools a policy leaves an agent able to call: under
-// read-only, those that can read — every read-only tool and every tool that
-// reads unless told to act — so an agent is not offered what it would be
-// refused.
+// ToolsFor is the tools a policy leaves an agent able to call: those on its
+// tool list, when it has one, and under read-only, those that can read —
+// every read-only tool and every tool that reads unless told to act — so an
+// agent is not offered what it would be refused.
 func ToolsFor(p Policy) []Tool {
 	all := GetToolSchemas()
-	if !p.ReadOnly {
-		return all
-	}
 	out := make([]Tool, 0, len(all))
 	for _, t := range all {
-		if _, reads := readUnless[t.Name]; readOnlyTools[t.Name] || reads {
+		_, reads := readUnless[t.Name]
+		if p.offers(t.Name) && (!p.ReadOnly || readOnlyTools[t.Name] || reads) {
 			out = append(out, t)
 		}
 	}

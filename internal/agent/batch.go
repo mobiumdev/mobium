@@ -58,6 +58,17 @@ type batchStep struct {
 // first failure, whose code is the step's own, so a caller's exception says
 // what went wrong rather than that a batch did.
 func (h *Handlers) batch(ctx context.Context, args map[string]interface{}) (*ToolsCallResult, error) {
+	// A tool left out is known before anything runs, as an unknown one is.
+	raw, _ := args["steps"].([]interface{})
+	for i, item := range raw {
+		step, _ := item.(map[string]interface{})
+		if name, _ := step["name"].(string); name != "" {
+			if err := h.policy.permitTool(name); err != nil {
+				e, _ := mobiumerr.As(err)
+				return nil, mobiumerr.New(e.Code, "step %d: %s; nothing ran", i+1, e.Message).WithRemedy(e.Remedy)
+			}
+		}
+	}
 	steps, err := parseBatch(args)
 	if err != nil {
 		return nil, err

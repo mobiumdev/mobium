@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mobiumdev/mobium/internal/claim"
@@ -88,6 +89,9 @@ type Handlers struct {
 	// policy is what whoever started Mobium allows (policy.go): read-only,
 	// an app list. Every dispatch is held to it.
 	policy Policy
+	// limits is policy again, for a stateless call, which never waits for
+	// the lock policy is read under.
+	limits atomic.Pointer[Policy]
 	// callPolicy is the running call's own (MetaPolicy), narrowing policy
 	// for that call alone.
 	callPolicy Policy
