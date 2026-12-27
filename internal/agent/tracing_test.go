@@ -3,14 +3,17 @@ package agent
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"errors"
-	"github.com/mobiumdev/mobium/internal/uitree"
+	"image"
+	"image/png"
 	"io"
 	"strings"
 	"testing"
 
 	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/trace"
+	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
 func traceOf(t *testing.T, st *sessionTrace) string {
@@ -178,6 +181,71 @@ func TestATracesMapLeavesOutAPagesFields(t *testing.T) {
 		}
 		if got := strings.Join(labels, "|"); got != want {
 			t.Errorf("in a page's context %v: %s, want %s", inPage, got, want)
+		}
+	}
+}
+
+// traceWindow is a desktop's: a 400x200 picture of a window, which is at the
+// next of its places each time. With none left the picture is refused.
+type traceWindow struct {
+	*fakeDriver
+	places []PointView
+}
+
+func (d *traceWindow) WindowShot(context.Context) ([]byte, int, int, error) {
+	if len(d.places) == 0 {
+		return nil, 0, 0, errors.New("no window")
+	}
+	at := d.places[0]
+	d.places = d.places[1:]
+	var buf bytes.Buffer
+	err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 400, 200)))
+	return buf.Bytes(), at.X, at.Y, err
+}
+
+// A desktop's picture is a window, so a step's outlines and its tap's dot are
+// counted from the window's corner (CHALLENGES 541): the outlines in their
+// own picture, the dot in the one before the tap, which it is drawn on. The
+// screen's 350, 235 is tapped after reads calls, and the window is at places.
+func TestADesktopsTraceIsDrawnOnItsWindow(t *testing.T) {
+	tree, err := uitree.ParseAndroid([]byte(`<hierarchy rotation="0"><node class="android.widget.Button" package="a" text="Save" clickable="true" enabled="true" bounds="[300,210][400,260]"/></hierarchy>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := PointView{200, 160}, PointView{100, 110}
+	const inA, inB = "left:25.000%;top:25.000%;width:25.000%;height:25.000%", "left:50.000%;top:50.000%;width:25.000%;height:25.000%"
+	for name, c := range map[string]struct {
+		reads    int
+		places   []PointView
+		noShots  bool
+		dot, box string // box is the last picture's outline
+	}{
+		"after a read":             {1, []PointView{a, a}, false, `{"x":150,"y":75}`, inA},
+		"the tap moves the window": {1, []PointView{a, b}, false, `{"x":150,"y":75}`, inB},
+		"moved between two reads":  {2, []PointView{a, b, b}, false, `{"x":250,"y":125}`, inB},
+		"first call, one picture":  {0, []PointView{b, a}, false, `{"x":250,"y":125}`, inB},
+		"first call, none":         {0, nil, false, "", ""},
+		"a trace without pictures": {1, []PointView{a, a}, true, `{"x":350,"y":235}`, ""},
+	} {
+		st := &sessionTrace{rec: trace.New(trace.Options{}), screenshots: !c.noShots, maps: true}
+		s := &session{dev: fakeDevice(), trace: st,
+			driver: &traceWindow{&fakeDriver{screens: []*uitree.Tree{tree}}, c.places}}
+		h := NewHandlers()
+		for i := 0; i < c.reads; i++ {
+			id := traceBefore(st, "app_map", map[string]interface{}{}, nil)
+			h.traceAfter(s, st, id, false, TextResult("Save"), nil)
+		}
+		id := traceBefore(st, "app_tap", map[string]interface{}{"target": "Save"}, nil)
+		h.traceAfter(s, st, id, false, Result("tapped", ActionView{Action: "tap", X: 350, Y: 235}), nil)
+		out := traceOf(t, st)
+		if c.dot == "" && strings.Contains(out, `"type":"input"`) {
+			t.Errorf("%s: a dot with no picture to place it on", name)
+		}
+		if c.dot != "" && !strings.Contains(out, `"point":`+c.dot) {
+			t.Errorf("%s: the dot is not at %s", name, c.dot)
+		}
+		if i := strings.LastIndex(out, "left:"); c.box != "" && (i < 0 || !strings.HasPrefix(out[i:], c.box)) {
+			t.Errorf("%s: the last outline is not at %s", name, c.box)
 		}
 	}
 }

@@ -39,6 +39,8 @@ type sessionTrace struct {
 	screenshots bool
 	maps        bool
 	started     time.Time
+	// window is where the last picture's window was, on a desktop.
+	window *PointView
 }
 
 // TraceView is the result of app_trace.
@@ -287,7 +289,24 @@ func (h *Handlers) traceAfter(s *session, t *sessionTrace, id string, settle boo
 			at.Action != "" && at.X != nil && at.Y != nil && (*at.X != 0 || *at.Y != 0) {
 			// Only a point the action touched: typing reports none, and a
 			// dot at the corner would say it tapped there.
-			t.rec.Input(id, *at.X, *at.Y, nil)
+			// On a desktop the picture is a window, and the point is counted
+			// from its corner, as the boxes are (CHALLENGES 541): the last
+			// picture's, which the action found and the viewers draw it on.
+			// A trace's first call has none, and waits for its own; with no
+			// picture there is nothing to place it on.
+			_, desktop := s.driver.(mobiumdriver.WindowShooter)
+			switch {
+			case !desktop || !t.screenshots:
+				t.rec.Input(id, *at.X, *at.Y, nil)
+			case t.window != nil:
+				t.rec.Input(id, *at.X-t.window.X, *at.Y-t.window.Y, nil)
+			default:
+				defer func() {
+					if t.window != nil {
+						t.rec.Input(id, *at.X-t.window.X, *at.Y-t.window.Y, nil)
+					}
+				}()
+			}
 		}
 	}
 	t.rec.After(id, err, result)
@@ -317,7 +336,7 @@ func (h *Handlers) traceAfter(s *session, t *sessionTrace, id string, settle boo
 	// phone began with a call that had no frame. CHALLENGES 270.
 	ctx, cancel := context.WithTimeout(context.Background(), traceCapture)
 	defer cancel()
-	png, serr := s.driver.Screenshot(ctx)
+	png, at, serr := pictureOf(ctx, s.driver)
 	if serr != nil || len(png) == 0 {
 		return
 	}
@@ -337,6 +356,13 @@ func (h *Handlers) traceAfter(s *session, t *sessionTrace, id string, settle boo
 		}
 		if terr == nil {
 			boxes = traceBoxes(tree, s.web != nil)
+		}
+	}
+	if at != nil {
+		t.window = at
+		for i := range boxes {
+			boxes[i].X1, boxes[i].X2 = boxes[i].X1-at.X, boxes[i].X2-at.X
+			boxes[i].Y1, boxes[i].Y2 = boxes[i].Y1-at.Y, boxes[i].Y2-at.Y
 		}
 	}
 	b := img.Bounds()

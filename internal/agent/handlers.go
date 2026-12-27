@@ -1301,14 +1301,7 @@ func (h *Handlers) screenshot(ctx context.Context, args map[string]interface{}) 
 	if err != nil {
 		return nil, err
 	}
-	var png []byte
-	var at *PointView
-	if d, ok := driver.(mobiumdriver.WindowShooter); ok {
-		at = &PointView{}
-		png, at.X, at.Y, err = d.WindowShot(ctx)
-	} else {
-		png, err = driver.Screenshot(ctx)
-	}
+	png, at, err := pictureOf(ctx, driver)
 	if err != nil {
 		return nil, err
 	}
