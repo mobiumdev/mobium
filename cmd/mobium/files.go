@@ -259,12 +259,15 @@ func sendFilesAsContent(tool string, args map[string]interface{}) (func(*agent.T
 				}
 				note := ""
 				for _, t := range r.Content {
-					if t.Type == "text" && strings.HasPrefix(t.Text, "half size:") {
+					if t.Type == "text" && (strings.HasPrefix(t.Text, "half size:") || strings.HasPrefix(t.Text, "window:")) {
 						note = t.Text
 					}
 				}
-				return agent.Result(agent.ScreenshotSavedMessage(path, len(png), note),
-					agent.ScreenshotView{Path: path, Bytes: len(png)}), nil
+				v := agent.ScreenshotView{Path: path, Bytes: len(png), Note: note}
+				if c.Meta != nil {
+					v.WindowAt = c.Meta.WindowAt
+				}
+				return agent.Result(agent.ScreenshotSavedMessage(path, len(png), note), v), nil
 			}
 			return nil, mobiumerr.New(mobiumerr.DeviceServer, "the daemon returned no image to save at %s", path)
 		}, nil

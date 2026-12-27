@@ -122,3 +122,17 @@ func TestMacMouseStaysInTheFrontApp(t *testing.T) {
 		t.Errorf("something was pressed anyway: %v %v %v %v", f.clicks, f.press, f.moves, f.drags)
 	}
 }
+
+func (f *fakeMac) Screenshot(int32) ([]byte, float64, float64, error) {
+	return []byte("png"), 100.5, 80, nil
+}
+
+// A screenshot is the front window, and WindowShot says where that is in the
+// pixels a tap takes, not the points macOS counts in (CHALLENGES 540).
+func TestMacWindowShotIsPlacedInPixels(t *testing.T) {
+	var d WindowShooter = &Mac{sys: &fakeMac{scale: 2}}
+	png, x, y, err := d.WindowShot(context.Background())
+	if err != nil || string(png) != "png" || x != 201 || y != 160 {
+		t.Errorf("%s at %d, %d: %v; want 201, 160", png, x, y, err)
+	}
+}

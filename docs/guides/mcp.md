@@ -239,7 +239,9 @@ Every answer has two halves: `content`, text for the model to read, and
 back as an image the model can look at, at half the screen's width and
 height: a quarter of the image tokens, about 930 instead of 3,600 on a
 1080x2400 screen. A note beside it gives both sizes, since a point read off
-the image is doubled for `app_tap`. `size: "full"` sends the whole size. A
+the image is doubled for `app_tap`. On a Mac or Windows desktop the image is
+the front window, and the note says what to add for where the window is.
+`size: "full"` sends the whole size. A
 screenshot saved with `path` is the whole size unless `size` is `"half"`;
 `mobium screenshot --half` asks for that from the command line:
 

@@ -818,7 +818,7 @@ func (w *realWin) Screen() (r uitree.Rect) {
 
 // Screenshot asks the window in front to draw itself, so no other app's
 // window is in the picture.
-func (w *realWin) Screenshot(pid uint32) (out []byte, err error) {
+func (w *realWin) Screenshot(pid uint32) (out []byte, x, y int, err error) {
 	err = w.do(func() error {
 		hwnd, _, _ := procGetForeground.Call()
 		if hwnd == 0 || ownerOf(hwnd) != pid {
@@ -868,10 +868,11 @@ func (w *realWin) Screenshot(pid uint32) (out []byte, err error) {
 		if err := png.Encode(&buf, img.SubImage(crop)); err != nil {
 			return mobiumerr.New(mobiumerr.Internal, "encode the screenshot: %v", err)
 		}
-		out = buf.Bytes()
+		// The corner the picture was cut at, not the border's.
+		out, x, y = buf.Bytes(), int(r.Left)+crop.Min.X, int(r.Top)+crop.Min.Y
 		return nil
 	})
-	return out, err
+	return out, x, y, err
 }
 
 func shellOpen(what string) error {

@@ -547,3 +547,10 @@ type ElementBounder interface {
 type BundleResetter interface {
 	ResetFromBundle(ctx context.Context, appID, bundle string) (device.ClearedData, error)
 }
+
+// WindowShooter is a driver whose screenshot is one window and not the whole
+// screen: a desktop's. x and y are the picture's top-left corner on the
+// screen, in the pixels a tap takes.
+type WindowShooter interface {
+	WindowShot(ctx context.Context) (png []byte, x, y int, err error)
+}

@@ -25,7 +25,7 @@
 #   - a hover shows the tip, which goes when the pointer leaves;
 #   - cmd+shift+r (ctrl+shift+r on Windows), the Probe menu's shortcut,
 #     resets the counter;
-#   - a screenshot is the window's PNG.
+#   - a screenshot is the window's PNG, and says where the window is.
 #
 # This moves the real pointer and types on the real keyboard: leave the
 # computer alone until the check ends. On Windows, run it in Git Bash on the
@@ -218,7 +218,23 @@ row "shortcut" "$KEYS, the menu's shortcut, reset the counter"
 
 $M screenshot -o "$WORK/shot.png" >/dev/null || fail "screenshot was refused"
 file "$WORK/shot.png" | grep -q "PNG image data" || fail "the screenshot is not a PNG"
-row "shot" "the window, as a PNG"
+# The picture is the window, and a tap's point is the screen's: the answer
+# says where the window is, and a field is inside the picture put there.
+$M --json screenshot -o "$WORK/shot.png" > "$WORK/shot.json"
+$M --json find testid=username > "$WORK/field.json"
+python3 - "$WORK/shot.png" "$WORK/shot.json" "$WORK/field.json" <<'EOF' || fail "the picture and the elements do not line up"
+import json, struct, sys
+w, h = struct.unpack(">II", open(sys.argv[1], "rb").read(24)[16:])
+def find(v, key):
+    if isinstance(v, dict):
+        return v[key] if key in v else next((r for r in (find(x, key) for x in v.values()) if r), None)
+    return next((r for r in (find(x, key) for x in v) if r), None) if isinstance(v, list) else None
+at, b = find(json.load(open(sys.argv[2])), "window_at"), find(json.load(open(sys.argv[3])), "bounds")
+print("  window at", at, "picture", w, "x", h, "field", b)
+sys.exit(not (at and (at["x"] or at["y"]) and at["x"] < b["x1"] and b["x2"] < at["x"] + w
+              and at["y"] < b["y1"] and b["y2"] < at["y"] + h))
+EOF
+row "shot" "the window, as a PNG, and where it is on the screen"
 
 $M terminate $APP >/dev/null || fail "terminate was refused"
 echo "PASS"

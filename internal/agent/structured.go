@@ -128,10 +128,23 @@ type ActionView struct {
 	ValueScale string `json:"value_scale,omitempty"`
 }
 
+// PointView is a point on the screen, in pixels.
+type PointView struct {
+	X int `json:"x"`
+	Y int `json:"y"`
+}
+
 // ScreenshotView is the result of app_screenshot when written to disk.
 type ScreenshotView struct {
 	Path  string `json:"path"`
 	Bytes int    `json:"bytes"`
+	// WindowAt is, on a desktop, where the picture's top-left corner is on the
+	// screen: the picture is the front window, and a tap's point is the
+	// screen's (CHALLENGES 540).
+	WindowAt *PointView `json:"window_at,omitempty"`
+	// Note says how a point read off the picture becomes a tap's, when it is
+	// not one already.
+	Note string `json:"note,omitempty"`
 }
 
 // ScreenshotSavedMessage is what a screenshot says once it is on disk — the

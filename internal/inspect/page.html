@@ -148,13 +148,21 @@ code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
     return r.json();
   }
 
-  function pct(v, of) { return (v / of * 100) + '%'; }
+  // The picture's top-left corner is at (state.x, state.y) on the screen, which
+  // is not 0, 0 for a desktop's window. Everything else is the screen's.
+  function left(x) { return (x - state.x) / state.width * 100 + '%'; }
+  function top(y) { return (y - state.y) / state.height * 100 + '%'; }
+  function at(ev) {
+    const r = $('screen').getBoundingClientRect();
+    return {x: Math.round((ev.clientX - r.left) / r.width * state.width) + state.x,
+      y: Math.round((ev.clientY - r.top) / r.height * state.height) + state.y};
+  }
 
   function boxFor(b, cls) {
     const d = document.createElement('div');
     d.className = 'box' + (cls ? ' ' + cls : '');
-    d.style.left = pct(b.x1, state.width); d.style.top = pct(b.y1, state.height);
-    d.style.width = pct(b.x2 - b.x1, state.width); d.style.height = pct(b.y2 - b.y1, state.height);
+    d.style.left = left(b.x1); d.style.top = top(b.y1);
+    d.style.width = (b.x2 - b.x1) / state.width * 100 + '%'; d.style.height = (b.y2 - b.y1) / state.height * 100 + '%';
     return d;
   }
 
@@ -169,7 +177,7 @@ code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
     }
     for (const h of hits) wrap.append(boxFor(h.bounds, 'hit'));
     const pin = $('pin');
-    if (point) { pin.style.display = 'block'; pin.style.left = pct(point.x, state.width); pin.style.top = pct(point.y, state.height); }
+    if (point) { pin.style.display = 'block'; pin.style.left = left(point.x); pin.style.top = top(point.y); }
     else pin.style.display = 'none';
   }
 
@@ -248,9 +256,7 @@ code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
   // The smallest element under the click is the one meant.
   $('screenWrap').onclick = (ev) => {
     if (!state || !state.width) return;
-    const r = $('screen').getBoundingClientRect();
-    const x = Math.round((ev.clientX - r.left) / r.width * state.width);
-    const y = Math.round((ev.clientY - r.top) / r.height * state.height);
+    const {x, y} = at(ev);
     const under = state.elements.filter((e) => e.bounds.x1 <= x && x <= e.bounds.x2 && e.bounds.y1 <= y && y <= e.bounds.y2);
     under.sort((a, b) => (a.bounds.x2 - a.bounds.x1) * (a.bounds.y2 - a.bounds.y1) - (b.bounds.x2 - b.bounds.x1) * (b.bounds.y2 - b.bounds.y1));
     if (under.length) { sel = under[0]; point = null; } else { sel = null; point = {x, y}; }
@@ -258,8 +264,7 @@ code,.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
   };
   $('screenWrap').onmousemove = (ev) => {
     if (!state || !state.width) return;
-    const r = $('screen').getBoundingClientRect();
-    const x = (ev.clientX - r.left) / r.width * state.width, y = (ev.clientY - r.top) / r.height * state.height;
+    const {x, y} = at(ev);
     const under = state.elements.filter((e) => e.bounds.x1 <= x && x <= e.bounds.x2 && e.bounds.y1 <= y && y <= e.bounds.y2);
     under.sort((a, b) => (a.bounds.x2 - a.bounds.x1) * (a.bounds.y2 - a.bounds.y1) - (b.bounds.x2 - b.bounds.x1) * (b.bounds.y2 - b.bounds.y1));
     const ref = under.length ? under[0].ref : null;

@@ -2,7 +2,9 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -109,6 +111,45 @@ func TestASavedScreenshotIsWholeUnlessAskedForHalf(t *testing.T) {
 		f.Close()
 		if cfg.Width != c.w || cfg.Height != c.ht || strings.Contains(resultText(res), "half size:") != c.withNote {
 			t.Errorf("size %q saved %dx%d: %q", c.size, cfg.Width, cfg.Height, resultText(res))
+		}
+	}
+}
+
+// windowDriver is a desktop's: its picture is a window at 200, 160.
+type windowDriver struct{ *boxDriver }
+
+func (d windowDriver) WindowShot(ctx context.Context) ([]byte, int, int, error) {
+	png, err := d.Screenshot(ctx)
+	return png, 200, 160, err
+}
+
+// A desktop's picture is its front window. A tap takes the screen's pixels,
+// so the answer says where the window is, at either size, and a whole
+// screen's says nothing of it (CHALLENGES 540).
+func TestAWindowsScreenshotSaysWhereTheWindowIs(t *testing.T) {
+	h, d := withBox(t)
+	h.sessions["fake"].driver = windowDriver{d}
+	for size, want := range map[string]string{
+		"half": "twice this image's, plus 200 and 160",
+		"full": "this image's, plus 200 and 160",
+	} {
+		res, err := h.Call("app_screenshot", map[string]interface{}{"size": size})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Through JSON, as the inspector and the CLI get it from the daemon.
+		raw, _ := json.Marshal(res)
+		var back ToolsCallResult
+		if err := json.Unmarshal(raw, &back); err != nil {
+			t.Fatal(err)
+		}
+		m := back.Content[0].Meta
+		if !strings.Contains(resultText(&back), want) || m == nil || m.WindowAt == nil || *m.WindowAt != (PointView{200, 160}) {
+			t.Errorf("%s: %q, %+v", size, resultText(&back), m)
+		}
+		// A structured answer would hide the picture and the note (303).
+		if back.StructuredContent != nil {
+			t.Errorf("%s: a structured answer beside the image: %v", size, back.StructuredContent)
 		}
 	}
 }

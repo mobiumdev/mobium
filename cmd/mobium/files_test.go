@@ -94,6 +94,18 @@ func TestFilesTravelAsContent(t *testing.T) {
 	if r, err := finish(res); err != nil || !strings.Contains(r.Content[0].Text, "half size: this image is 3x2") {
 		t.Errorf("a half-size save lost its note: %v, %v", r, err)
 	}
+	// So does a desktop window's place, in the text and in the data.
+	res = &agent.ToolsCallResult{Content: []agent.Content{{Type: "image", Data: base64.StdEncoding.EncodeToString([]byte("png")), MimeType: "image/png",
+		Meta: &agent.ContentMeta{WindowAt: &agent.PointView{X: 200, Y: 160}}},
+		{Type: "text", Text: agent.WindowScreenshotNote(agent.PointView{X: 200, Y: 160})}}}
+	r, err = finish(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := r.StructuredContent.(agent.ScreenshotView); v.Path != shot || v.WindowAt == nil || v.WindowAt.X != 200 ||
+		!strings.Contains(r.Content[0].Text, "plus 200 and 160") {
+		t.Errorf("a window's save lost its place: %+v, %s", r.StructuredContent, r.Content[0].Text)
+	}
 
 	// A recording comes back as data on stop, saved where the caller said;
 	// a start is left alone.

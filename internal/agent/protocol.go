@@ -150,6 +150,14 @@ type Content struct {
 	Text     string `json:"text,omitempty"`
 	Data     string `json:"data,omitempty"`     // base64, for images
 	MimeType string `json:"mimeType,omitempty"` // for images
+	// Meta is MCP's _meta: for the program that asked, not for a model.
+	Meta *ContentMeta `json:"_meta,omitempty"`
+}
+
+// ContentMeta is what a block says of itself to a program.
+type ContentMeta struct {
+	// WindowAt is a desktop screenshot's place (ScreenshotView.WindowAt).
+	WindowAt *PointView `json:"window_at,omitempty"`
 }
 
 // MarshalJSON emits exactly the fields the MCP content union requires for the
@@ -164,10 +172,11 @@ func (c Content) MarshalJSON() ([]byte, error) {
 	switch c.Type {
 	case "image":
 		return json.Marshal(struct {
-			Type     string `json:"type"`
-			Data     string `json:"data"`
-			MimeType string `json:"mimeType"`
-		}{c.Type, c.Data, c.MimeType})
+			Type     string       `json:"type"`
+			Data     string       `json:"data"`
+			MimeType string       `json:"mimeType"`
+			Meta     *ContentMeta `json:"_meta,omitempty"`
+		}{c.Type, c.Data, c.MimeType, c.Meta})
 	default:
 		return json.Marshal(struct {
 			Type string `json:"type"`

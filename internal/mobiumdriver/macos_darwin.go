@@ -744,8 +744,9 @@ func (d *darwinMac) Screen() (float64, float64) {
 
 // windows calls f for each on-screen window below the Dock's level (20),
 // front to back, until f returns false. The Dock, Notification Center, the
-// menu bar and its status items are above it.
-func (d *darwinMac) windows(f func(owner int32, id int64) bool) {
+// menu bar and its status items are above it. at is the window's top-left
+// corner in points, nil when the window server does not say.
+func (d *darwinMac) windows(f func(owner int32, id int64, at []float64) bool) {
 	list := d.cgWindowListCopyWindowInfo(1|16, 0) // on screen only, excluding the desktop
 	if list == 0 {
 		return
@@ -762,71 +763,88 @@ func (d *darwinMac) windows(f func(owner int32, id int64) bool) {
 		}
 		return int64(i), true
 	}
+	corner := func(w uintptr) []float64 {
+		bounds := d.cfDictionaryGetValue(w, d.cfstr("kCGWindowBounds"))
+		if bounds == 0 {
+			return nil
+		}
+		at := make([]float64, 2)
+		for i, key := range []string{"X", "Y"} {
+			v := d.cfDictionaryGetValue(bounds, d.cfstr(key))
+			if v == 0 || !d.cfNumberGetValue(v, cfNumberF64, unsafe.Pointer(&at[i])) {
+				return nil
+			}
+		}
+		return at
+	}
 	for i := int64(0); i < d.cfArrayGetCount(list); i++ {
 		w := d.cfArrayGetValueAtIndex(list, i)
 		layer, _ := num(w, "kCGWindowLayer")
 		owner, ok1 := num(w, "kCGWindowOwnerPID")
 		id, ok2 := num(w, "kCGWindowNumber")
-		if layer >= 0 && layer < 20 && ok1 && ok2 && !f(int32(owner), id) {
+		if layer >= 0 && layer < 20 && ok1 && ok2 && !f(int32(owner), id, corner(w)) {
 			return
 		}
 	}
 }
 
 func (d *darwinMac) frontPID() (pid int32, ok bool) {
-	d.windows(func(owner int32, _ int64) bool {
+	d.windows(func(owner int32, _ int64, _ []float64) bool {
 		pid, ok = owner, true
 		return false
 	})
 	return pid, ok
 }
 
-func (d *darwinMac) windowOf(pid int32) (id int64, ok bool) {
-	d.windows(func(owner int32, w int64) bool {
+func (d *darwinMac) windowOf(pid int32) (id int64, at []float64, ok bool) {
+	d.windows(func(owner int32, w int64, corner []float64) bool {
 		if owner == pid {
-			id, ok = w, true
+			id, at, ok = w, corner, true
 			return false
 		}
 		return true
 	})
-	return id, ok
+	return id, at, ok
 }
 
-func (d *darwinMac) Screenshot(pid int32) ([]byte, error) {
+func (d *darwinMac) Screenshot(pid int32) (png []byte, x, y float64, err error) {
 	if err := d.lock(); err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	allowed := d.cgPreflightScreenCaptureAccess()
-	id, ok := d.windowOf(pid)
+	id, at, ok := d.windowOf(pid)
 	d.mu.Unlock()
 	// Capturing without the grant raises a prompt that takes the front of
 	// the screen and stops every later action until someone answers it.
 	if !allowed {
-		return nil, mobiumerr.New(mobiumerr.NotPermitted, "the process that runs mobium has no Screen Recording "+
+		return nil, 0, 0, mobiumerr.New(mobiumerr.NotPermitted, "the process that runs mobium has no Screen Recording "+
 			"permission, and asking for it would put a prompt in front of the app").
 			WithRemedy("System Settings > Privacy & Security > Screen & System Audio Recording: allow it, then " +
 				"start mobium again")
 	}
 	if !ok {
-		return nil, mobiumerr.New(mobiumerr.NoSuchElement, "the app in front has no window on screen")
+		return nil, 0, 0, mobiumerr.New(mobiumerr.NoSuchElement, "the app in front has no window on screen")
+	}
+	if at == nil {
+		return nil, 0, 0, mobiumerr.New(mobiumerr.DeviceServer, "macOS does not say where the front window is")
 	}
 	dir, err := os.MkdirTemp("", "mobium-shot")
 	if err != nil {
-		return nil, mobiumerr.New(mobiumerr.Internal, "screenshot: %v", err)
+		return nil, 0, 0, mobiumerr.New(mobiumerr.Internal, "screenshot: %v", err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	file := filepath.Join(dir, "w.png")
 	out, err := exec.Command("screencapture", "-x", "-o", "-t", "png", "-l", strconv.FormatInt(id, 10), file).CombinedOutput()
 	if err != nil {
-		return nil, mobiumerr.New(mobiumerr.DeviceServer, "screencapture: %v: %s", err, out)
+		return nil, 0, 0, mobiumerr.New(mobiumerr.DeviceServer, "screencapture: %v: %s", err, out)
 	}
 	b, err := os.ReadFile(file)
 	if err != nil || len(b) == 0 {
-		return nil, mobiumerr.New(mobiumerr.NotPermitted, "screencapture wrote no image: the process that runs "+
+		return nil, 0, 0, mobiumerr.New(mobiumerr.NotPermitted, "screencapture wrote no image: the process that runs "+
 			"mobium needs Screen Recording permission").
 			WithRemedy("System Settings > Privacy & Security > Screen & System Audio Recording: allow it")
 	}
-	return b, nil
+	return b, at[0], at[1], nil
 }
 
 func (d *darwinMac) Open(args ...string) error {

@@ -36,6 +36,6 @@ func (otherMac) Value(int32, axTarget) (string, error)                         {
 func (otherMac) Caret(int32, axTarget) (int, error)                            { return 0, errNotMac() }
 func (otherMac) Scale() float64                                                { return 1 }
 func (otherMac) Screen() (float64, float64)                                    { return 0, 0 }
-func (otherMac) Screenshot(int32) ([]byte, error)                              { return nil, errNotMac() }
+func (otherMac) Screenshot(int32) ([]byte, float64, float64, error)            { return nil, 0, 0, errNotMac() }
 func (otherMac) Open(...string) error                                          { return errNotMac() }
 func (otherMac) Quit(string) error                                             { return errNotMac() }

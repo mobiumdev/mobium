@@ -56,9 +56,21 @@ func halfScreenshot(full []byte) (half []byte, w, h, fullW, fullH int, err error
 }
 
 // HalfScreenshotNote goes beside a half-size screenshot: a point read off
-// the image is half the device pixels app_tap takes.
-func HalfScreenshotNote(w, h, fullW, fullH int) string {
-	return fmt.Sprintf("half size: this image is %dx%d of the screen's %dx%d pixels. "+
-		"A tap's or another gesture's x and y are screen pixels, twice this image's. "+
-		"The whole size is size full, or a CLI screenshot without --half", w, h, fullW, fullH)
+// the image is half the device pixels app_tap takes. at is where a desktop's
+// window is, nil for a whole screen.
+func HalfScreenshotNote(w, h, fullW, fullH int, at *PointView) string {
+	of, how := "screen's", "are screen pixels, twice this image's"
+	if at != nil {
+		of = "front window's"
+		how = fmt.Sprintf("are screen pixels: twice this image's, plus %d and %d, where the window is", at.X, at.Y)
+	}
+	return fmt.Sprintf("half size: this image is %dx%d of the %s %dx%d pixels. "+
+		"A tap's or another gesture's x and y %s. "+
+		"The whole size is size full, or a CLI screenshot without --half", w, h, of, fullW, fullH, how)
+}
+
+// WindowScreenshotNote goes beside a desktop's full-size screenshot.
+func WindowScreenshotNote(at PointView) string {
+	return fmt.Sprintf("window: this image is the front window. A tap's or another gesture's x and y are "+
+		"screen pixels: this image's, plus %d and %d, where the window is", at.X, at.Y)
 }
