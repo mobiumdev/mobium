@@ -876,25 +876,21 @@ func (d *darwinMac) Open(args ...string) error {
 	return nil
 }
 
+// Quit asks an app to quit. One that is not running is left as it is, as on
+// the other platforms: a session that opens an app stops it first.
 func (d *darwinMac) Quit(bundle string) error {
 	if err := d.lock(); err != nil {
 		return err
 	}
 	defer d.mu.Unlock()
-	found := false
 	pool(func() {
 		id := objc.ID(objc.GetClass("NSString")).Send(objc.RegisterName("stringWithUTF8String:"), bundle)
 		apps := objc.ID(objc.GetClass("NSRunningApplication")).Send(
 			objc.RegisterName("runningApplicationsWithBundleIdentifier:"), id)
 		n := objc.Send[uint64](apps, objc.RegisterName("count"))
 		for i := uint64(0); i < n; i++ {
-			app := apps.Send(objc.RegisterName("objectAtIndex:"), i)
-			app.Send(objc.RegisterName("terminate"))
-			found = true
+			apps.Send(objc.RegisterName("objectAtIndex:"), i).Send(objc.RegisterName("terminate"))
 		}
 	})
-	if !found {
-		return mobiumerr.New(mobiumerr.InvalidArgument, "%s is not running", bundle)
-	}
 	return nil
 }
