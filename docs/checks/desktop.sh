@@ -26,7 +26,9 @@
 #   - cmd+shift+r (ctrl+shift+r on Windows), the Probe menu's shortcut,
 #     resets the counter;
 #   - a screenshot is the window's PNG, and says where the window is;
-#   - a trace draws a tap's dot, and the outline of what it tapped, there.
+#   - a trace draws a tap's dot, and the outline of what it tapped, there;
+#   - stopping the app once it is closed succeeds, and on a Mac a session
+#     opens it (CHALLENGES 547).
 #
 # This moves the real pointer and types on the real keyboard: leave the
 # computer alone until the check ends. On Windows, run it in Git Bash on the
@@ -260,4 +262,11 @@ EOF
 row "trace" "the tap's dot and its field's outline, on the picture"
 
 $M terminate $APP >/dev/null || fail "terminate was refused"
+$M terminate $APP >/dev/null || fail "terminate was refused with the app closed"
+if [ "$DEV" = macos ]; then
+  $M session start --app $APP >/dev/null || fail "a session did not open the closed app"
+  $M wait testid=increment --timeout 5s >/dev/null || fail "the session opened, and the app did not"
+  $M session end >/dev/null || fail "the session did not end"
+fi
+row "closed" "stopped again without an error, and on a Mac a session opened it"
 echo "PASS"
