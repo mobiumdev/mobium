@@ -322,6 +322,52 @@ func TestInstallSaysWhatItGranted(t *testing.T) {
 	}
 }
 
+// slowInstallDriver installs until it is told to finish.
+type slowInstallDriver struct {
+	openDriver
+	finish chan struct{}
+}
+
+func (d *slowInstallDriver) InstallGranting(ctx context.Context, path string, grantAll bool) error {
+	select {
+	case <-d.finish:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// TestInstallReportsProgress: a long install says it is still going, which is
+// what keeps the client waiting past 120 seconds (CHALLENGES 546).
+func TestInstallReportsProgress(t *testing.T) {
+	old := slowHeartbeat
+	slowHeartbeat = 5 * time.Millisecond
+	t.Cleanup(func() { slowHeartbeat = old })
+
+	apk := filepath.Join(t.TempDir(), "app.apk")
+	if err := os.WriteFile(apk, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := &slowInstallDriver{finish: make(chan struct{})}
+	h := NewHandlers()
+	notices := 0
+	h.SetProgress(func(m string) {
+		if !strings.HasPrefix(m, "installing app.apk: ") {
+			t.Errorf("notice %q", m)
+		}
+		if notices++; notices == 2 {
+			close(d.finish)
+		}
+	})
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendUIA2}
+	h.sessions["fake"] = s
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, err := h.installAppOn(ctx, s, map[string]interface{}{"path": apk}); err != nil {
+		t.Fatalf("after %d notices: %v", notices, err)
+	}
+}
+
 // TestInstallGrantRefusedWhereNothingIsGranted: an iOS install grants
 // nothing, so asking it to grant is refused rather than ignored.
 func TestInstallGrantRefusedWhereNothingIsGranted(t *testing.T) {

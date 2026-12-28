@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
 
@@ -180,6 +181,14 @@ func TestStringArgTrims(t *testing.T) {
 	}
 	if got := stringArg(map[string]interface{}{"t": 5}, "t"); got != "" {
 		t.Errorf("non-string arg = %q", got)
+	}
+}
+
+// An install that runs to its limit must be the one to say so, with room for
+// the session the call may have started first (CHALLENGES 546).
+func TestCallTimeoutExceedsAnInstall(t *testing.T) {
+	if room := callTimeout - device.InstallTimeout; room < 45*time.Second {
+		t.Errorf("callTimeout (%s) leaves %s beside an install's %s", callTimeout, room, device.InstallTimeout)
 	}
 }
 

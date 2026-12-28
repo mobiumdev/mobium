@@ -140,7 +140,8 @@ func (s *Simctl) Run(ctx context.Context, args ...string) ([]byte, error) {
 // runEnv is Run with extra environment for simctl, which is how a launched
 // app gets environment of its own: simctl passes SIMCTL_CHILD_X on as X.
 func (s *Simctl) runEnv(ctx context.Context, env []string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	limit := commandTimeout(args)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, s.Path, append([]string{"simctl"}, args...)...)
@@ -153,7 +154,7 @@ func (s *Simctl) runEnv(ctx context.Context, env []string, args ...string) ([]by
 	err := cmd.Run()
 
 	if ctx.Err() == context.DeadlineExceeded {
-		return nil, mobiumerr.New(mobiumerr.Timeout, "simctl %s timed out after %s", strings.Join(args, " "), defaultTimeout)
+		return nil, mobiumerr.New(mobiumerr.Timeout, "simctl %s timed out after %s", strings.Join(args, " "), limit)
 	}
 	if err != nil {
 		return stdout.Bytes(), fmt.Errorf("simctl %s: %w: %s",

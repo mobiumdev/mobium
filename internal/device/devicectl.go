@@ -185,7 +185,8 @@ func runDevicectl(ctx context.Context, xcrun string, args ...string) (json.RawMe
 // JSON written to a file so standard output is the command's own: `device
 // pasteboard paste` writes the pasteboard there and refuses `--json-output -`.
 func execDevicectl(ctx context.Context, xcrun string, in io.Reader, data bool, args ...string) (json.RawMessage, []byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	limit := commandTimeout(args)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
 	jsonOut := "-"
@@ -211,7 +212,7 @@ func execDevicectl(ctx context.Context, xcrun string, in io.Reader, data bool, a
 	if ctx.Err() == context.DeadlineExceeded {
 		// devicectl waits without a word while the phone asks for its
 		// passcode on its own screen (CHALLENGES 474).
-		return nil, nil, mobiumerr.New(mobiumerr.Timeout, "%s timed out after %s", what, defaultTimeout).
+		return nil, nil, mobiumerr.New(mobiumerr.Timeout, "%s timed out after %s", what, limit).
 			WithRemedy("look at the iPhone: it may be locked, or asking for its passcode for this Mac — " +
 				"unlock it or enter the passcode, then try again")
 	}
