@@ -267,3 +267,20 @@ func TestMacWindowPastItsDisplay(t *testing.T) {
 		t.Error("the part of the screen on no display counts as shown, or a display does not")
 	}
 }
+
+// emptyMac has no window on screen, so nothing is in front.
+type emptyMac struct{ macSystem }
+
+func (emptyMac) Quit(string) error { return nil }
+func (emptyMac) Front() (int32, string, error) {
+	return 0, "", mobiumerr.New(mobiumerr.DeviceNotReady, "no app has a window on screen")
+}
+
+// An app has left the front when no window is on screen (CHALLENGES 547).
+func TestMacTerminateNoWindows(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := (&Mac{sys: emptyMac{}}).Terminate(ctx, "dev.mobium.desk"); err != nil {
+		t.Fatal(err)
+	}
+}

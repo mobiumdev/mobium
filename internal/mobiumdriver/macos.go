@@ -425,6 +425,10 @@ func (m *Mac) waitFront(ctx context.Context, appID string, want bool) error {
 		if err == nil && (bundle == appID) == want {
 			return nil
 		}
+		// No window on screen: whatever was in front has left it.
+		if !want && mobiumerr.CodeOf(err) == mobiumerr.DeviceNotReady {
+			return nil
+		}
 		if time.Now().After(deadline) || ctx.Err() != nil {
 			verb := "come to the front"
 			if !want {
