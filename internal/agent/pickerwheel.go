@@ -32,5 +32,5 @@ func (h *Handlers) turnPickerWheel(ctx context.Context, s *session, target strin
 	}
 	delete(h.refs, s.dev.Serial)
 	return Result(fmt.Sprintf("turned %s to %s", target, value),
-		ActionView{Action: "fill", Target: target}), nil
+		EntryView{Action: "fill", Target: target}), nil
 }

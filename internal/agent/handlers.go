@@ -2853,7 +2853,7 @@ func (h *Handlers) typeTextOn(ctx context.Context, s *session, args map[string]i
 			return nil, err
 		}
 		return Result(fmt.Sprintf("cleared %s", target),
-			ActionView{Action: "clear", Target: target}), nil
+			EntryView{Action: "clear", Target: target}), nil
 	}
 	// app_type adds to what the field holds, as Vibium's type does; app_fill
 	// replaces it. Neither platform can type at the cursor through its
@@ -2901,17 +2901,17 @@ func (h *Handlers) typeTextOn(ctx context.Context, s *session, args map[string]i
 		// every transcript and log this result reaches — which is what the
 		// rule against printing a password field exists to stop.
 		return Result(fmt.Sprintf("typed %d characters into %s, a password field — not echoed",
-			len([]rune(text)), target), ActionView{Action: "type", Target: target}), nil
+			len([]rune(text)), target), EntryView{Action: "type", Target: target}), nil
 	}
 	// A driver that read the field back puts on the node what it shows
 	// when the app formatted the text as it arrived (CHALLENGES 324): say
 	// so, or the next wait for the text as typed fails with no reason.
 	if node.Text != shown && node.Text != want {
 		return Result(fmt.Sprintf("typed %q into %s, which shows it as %q — the app formats it as it is typed",
-			text, target, node.Text), ActionView{Action: "type", Target: target}), nil
+			text, target, node.Text), EntryView{Action: "type", Target: target}), nil
 	}
 	return Result(fmt.Sprintf("typed %q into %s", text, target),
-		ActionView{Action: "type", Target: target}), nil
+		EntryView{Action: "type", Target: target}), nil
 }
 
 // swipeDirections maps a named direction to a drag across the middle of the

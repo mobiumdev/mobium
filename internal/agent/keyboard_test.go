@@ -163,6 +163,48 @@ func TestAppTypeDoesNotEchoAPassword(t *testing.T) {
 	}
 }
 
+// Typing touches no point, so its answer has none: a zero one read as the
+// screen's corner (CHALLENGES 545). A tap's always has one, at the corner too.
+func TestTypingReportsNoPoint(t *testing.T) {
+	field := &uitree.Node{Class: "android.widget.EditText", TestID: "user", Text: "held",
+		Clickable: true, Enabled: true, Displayed: true, Bounds: uitree.Rect{X1: 0, Y1: 100, X2: 100, Y2: 150}}
+	root := &uitree.Node{Class: "android.widget.FrameLayout", Package: "com.example", Displayed: true,
+		Bounds: uitree.Rect{X1: 0, Y1: 0, X2: 1000, Y2: 2000}, Children: []*uitree.Node{field}}
+	field.Parent = root
+	d := &typeDriver{}
+	d.screens = []*uitree.Tree{{Root: root}}
+	h := NewHandlers()
+	h.implicitWait, h.settleWindow = 0, 0
+	s := &session{dev: fakeDevice(), driver: d, backend: BackendUIA2}
+	fields := func(res *ToolsCallResult, err error) map[string]interface{} {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(res.StructuredContent)
+		var v map[string]interface{}
+		if err := json.Unmarshal(raw, &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for _, c := range []struct {
+		text    string
+		replace bool
+	}{{"a", false}, {"a", true}, {"", true}} {
+		v := fields(h.typeTextOn(context.Background(), s, map[string]interface{}{"target": "testid=user", "text": c.text}, c.replace))
+		_, x := v["x"]
+		_, y := v["y"]
+		if x || y || v["target"] != "testid=user" {
+			t.Errorf("text %q, replace %v: %v, want the target and no point", c.text, c.replace, v)
+		}
+	}
+	v := fields(h.tapOn(context.Background(), s, map[string]interface{}{"x": 0.0, "y": 0.0}))
+	if v["x"] != 0.0 || v["y"] != 0.0 {
+		t.Errorf("a tap at the corner: %v, want its point", v)
+	}
+}
+
 // secretPage is a page that says whether its focused field is secret.
 type secretPage struct {
 	webview.Page

@@ -44,7 +44,7 @@ func TestAWebRangeIsFilledByPosition(t *testing.T) {
 	if !strings.Contains(p.got, "const pos = 0.2;") || strings.Contains(p.got, "const text") {
 		t.Errorf("the page was not asked to move the range to 0.2:\n%.300s", p.got)
 	}
-	v := res.StructuredContent.(ActionView)
+	v := res.StructuredContent.(EntryView)
 	if v.Value != "20" || v.Position == nil || *v.Position != 0.2 || !strings.Contains(textOf(res), `reads "20", was "50"`) {
 		t.Errorf("result %q, %+v", textOf(res), v)
 	}

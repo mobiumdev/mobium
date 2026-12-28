@@ -63,7 +63,7 @@ func (h *Handlers) setSlider(ctx context.Context, s *session, target string, nod
 		msg = fmt.Sprintf("touched %s at position %s and it still reads %q — nothing moved, or it was there already",
 			target, formatPosition(pos), after.Value)
 	}
-	view := ActionView{Action: "fill", Target: target, Value: after.Value, Position: &pos}
+	view := EntryView{Action: "fill", Target: target, Value: after.Value, Position: &pos}
 	if after.ValueSteps {
 		msg += ", in " + seekBarSteps
 		view.ValueScale = seekBarSteps
@@ -117,7 +117,7 @@ func (h *Handlers) readThumbBack(ctx context.Context, s *session, target string,
 		}
 		return true
 	})
-	view := ActionView{Action: "fill", Target: target, Position: &pos}
+	view := EntryView{Action: "fill", Target: target, Position: &pos}
 	switch {
 	case thumb != nil:
 		view.Value = thumb.Value

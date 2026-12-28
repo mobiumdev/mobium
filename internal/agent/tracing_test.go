@@ -66,9 +66,11 @@ func TestATraceKeepsNoTypedText(t *testing.T) {
 	h := NewHandlers()
 
 	id := traceBefore(st, "app_fill", map[string]interface{}{"target": "testid=password", "text": "Sup3rSecret!"}, nil)
-	h.traceAfter(s, st, id, true, Result("filled", ActionView{Action: "fill", Target: "testid=password"}), nil)
+	h.traceAfter(s, st, id, true, Result("filled", EntryView{Action: "fill", Target: "testid=password"}), nil)
 	id = traceBefore(st, "app_tap", map[string]interface{}{"target": "@e3"}, nil)
 	h.traceAfter(s, st, id, true, Result("tapped", ActionView{Action: "tap", X: 540, Y: 1200}), nil)
+	id = traceBefore(st, "app_tap", map[string]interface{}{"x": 0, "y": 0}, nil)
+	h.traceAfter(s, st, id, true, Result("tapped", ActionView{Action: "tap"}), nil)
 	id = traceBefore(st, "app_tap", map[string]interface{}{"target": "@e9"}, nil)
 	h.traceAfter(s, st, id, true, nil, errors.New("no element matches @e9"))
 
@@ -84,13 +86,13 @@ func TestATraceKeepsNoTypedText(t *testing.T) {
 		}
 	}
 	for _, want := range []string{`"(12 characters, not recorded)"`, `"title":"fill testid=password"`,
-		`"point":{"x":540,"y":1200}`, `"message":"no element matches @e9"`} {
+		`"point":{"x":540,"y":1200}`, `"point":{"x":0,"y":0}`, `"message":"no element matches @e9"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the trace has no %s", want)
 		}
 	}
-	if strings.Count(out, `"type":"input"`) != 1 {
-		t.Errorf("want one input event, the tap's:\n%s", out)
+	if strings.Count(out, `"type":"input"`) != 2 {
+		t.Errorf("want two input events, the taps':\n%s", out)
 	}
 }
 
