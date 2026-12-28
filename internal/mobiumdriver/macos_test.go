@@ -2,6 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -13,6 +14,9 @@ import (
 // otherFrom, when set, is where another app's window begins, in points.
 type fakeMac struct {
 	macSystem
+	locked bool
+	// locks has the Mac lock while its tree is read.
+	locks bool
 	scale float64
 	// displays and win, when set, are the displays and the front window.
 	displays []macDisplay
@@ -27,6 +31,7 @@ type fakeMac struct {
 	drags     [][4]float64
 }
 
+func (f *fakeMac) Locked() bool                  { return f.locked }
 func (f *fakeMac) Front() (int32, string, error) { return 1, "dev.mobium.desk", nil }
 func (f *fakeMac) ElementAt(x, _ float64) (int32, string, error) {
 	if f.otherFrom > 0 && x >= f.otherFrom {
@@ -62,7 +67,10 @@ func (f *fakeMac) Press(x, y float64, _ time.Duration) error {
 	f.press = append(f.press, x, y)
 	return nil
 }
-func (f *fakeMac) Tree(int32) (*uitree.AXElement, error) { return f.tree, nil }
+func (f *fakeMac) Tree(int32) (*uitree.AXElement, error) {
+	f.locked = f.locked || f.locks
+	return f.tree, nil
+}
 
 func TestMacSwipeIsTheWheel(t *testing.T) {
 	f := &fakeMac{scale: 2}
@@ -273,7 +281,7 @@ type emptyMac struct{ macSystem }
 
 func (emptyMac) Quit(string) error { return nil }
 func (emptyMac) Front() (int32, string, error) {
-	return 0, "", mobiumerr.New(mobiumerr.DeviceNotReady, "no app has a window on screen")
+	return 0, "", ErrNoWindow
 }
 
 // An app has left the front when no window is on screen (CHALLENGES 547).
@@ -282,5 +290,36 @@ func TestMacTerminateNoWindows(t *testing.T) {
 	defer cancel()
 	if err := (&Mac{sys: emptyMac{}}).Terminate(ctx, "dev.mobium.desk"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// blindMac is asked for the windows on screen and gets no list.
+type blindMac struct{ macSystem }
+
+func (blindMac) Quit(string) error { return nil }
+func (blindMac) Front() (int32, string, error) {
+	return 0, "", mobiumerr.New(mobiumerr.DeviceNotReady, "macOS gave no list of the windows on screen")
+}
+
+// A screen that cannot be read does not say an app has gone.
+func TestMacTerminateUnreadScreen(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := (&Mac{sys: blindMac{}}).Terminate(ctx, "dev.mobium.desk"); mobiumerr.CodeOf(err) != mobiumerr.Timeout {
+		t.Errorf("err = %v, want a timeout", err)
+	}
+}
+
+// A locked Mac is not an empty desktop, though an app has a window behind the
+// lock screen (CHALLENGES 549).
+func TestMacSnapshotLocked(t *testing.T) {
+	for name, sys := range map[string]*fakeMac{
+		"before the read": {scale: 1, locked: true, tree: &uitree.AXElement{Role: "AXApplication"}},
+		"during the read": {scale: 1, locks: true, tree: &uitree.AXElement{Role: "AXApplication"}},
+	} {
+		_, err := (&Mac{sys: sys}).Snapshot(context.Background())
+		if mobiumerr.CodeOf(err) != mobiumerr.DeviceNotReady || errors.Is(err, ErrNoWindow) {
+			t.Errorf("locked %s: err = %v, want device_not_ready, and not ErrNoWindow", name, err)
+		}
 	}
 }

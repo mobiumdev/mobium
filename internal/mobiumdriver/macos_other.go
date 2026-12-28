@@ -20,6 +20,7 @@ func errNotMac() error {
 }
 
 func (otherMac) Trusted() bool                                                 { return false }
+func (otherMac) Locked() bool                                                  { return false }
 func (otherMac) Front() (int32, string, error)                                 { return 0, "", errNotMac() }
 func (otherMac) Tree(int32) (*uitree.AXElement, error)                         { return nil, errNotMac() }
 func (otherMac) ElementAt(float64, float64) (int32, string, error)             { return 0, "", errNotMac() }

@@ -2,6 +2,7 @@ package mobiumdriver
 
 import (
 	"context"
+	"errors"
 	"math"
 	"runtime"
 	"time"
@@ -14,7 +15,9 @@ import (
 // talks to Accessibility and Quartz; every other build refuses.
 type macSystem interface {
 	Trusted() bool
-	// Front is the app with keyboard focus.
+	// Locked is whether the lock screen is up.
+	Locked() bool
+	// Front is the app with keyboard focus, or ErrNoWindow.
 	Front() (pid int32, bundle string, err error)
 	Tree(pid int32) (*uitree.AXElement, error)
 	// ElementAt is the process and role of what a click at a point would reach.
@@ -182,8 +185,31 @@ func (m *Mac) space(pid int32) macSpace {
 	return newMacSpace(m.sys.Displays(), win)
 }
 
-// Snapshot reads the app in front.
+// ErrNoWindow means the desktop was read, and no app has a window on it: what
+// is not there is not on screen. A screen that could not be read is another
+// error, since nothing is known of it.
+var ErrNoWindow = mobiumerr.New(mobiumerr.DeviceNotReady, "no app has a window on screen")
+
+// Snapshot reads the app in front, and refuses on a locked Mac: an app behind
+// the lock screen keeps its window and reads as empty (CHALLENGES 549).
 func (m *Mac) Snapshot(context.Context) (*uitree.Tree, error) {
+	if m.sys.Locked() {
+		return nil, errMacLocked()
+	}
+	tree, err := m.read()
+	// Asked again, since the Mac can lock during the read.
+	if m.sys.Locked() {
+		return nil, errMacLocked()
+	}
+	return tree, err
+}
+
+func errMacLocked() error {
+	return mobiumerr.New(mobiumerr.DeviceNotReady, "the screen could not be read because this Mac is locked").
+		WithRemedy("unlock it by hand")
+}
+
+func (m *Mac) read() (*uitree.Tree, error) {
 	pid, bundle, err := m.sys.Front()
 	if err != nil {
 		return nil, err
@@ -426,7 +452,7 @@ func (m *Mac) waitFront(ctx context.Context, appID string, want bool) error {
 			return nil
 		}
 		// No window on screen: whatever was in front has left it.
-		if !want && mobiumerr.CodeOf(err) == mobiumerr.DeviceNotReady {
+		if !want && errors.Is(err, ErrNoWindow) {
 			return nil
 		}
 		if time.Now().After(deadline) || ctx.Err() != nil {

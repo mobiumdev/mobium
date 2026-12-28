@@ -28,7 +28,14 @@
 #   - a screenshot is the window's PNG, and says where the window is;
 #   - a trace draws a tap's dot, and the outline of what it tapped, there;
 #   - stopping the app once it is closed succeeds, and on a Mac a session
-#     opens it (CHALLENGES 547).
+#     opens it (CHALLENGES 547);
+#   - on a Mac with no other window open, a wait that begins before the app
+#     has a window sees it open (CHALLENGES 548).
+#
+# By hand, since only a person unlocks a Mac: with text on screen, run
+# `sleep 5; mobium --device macos wait text=<it> --for hidden --timeout 20s` and
+# lock the Mac. It says the Mac is locked, not that the text is hidden
+# (CHALLENGES 549).
 #
 # This moves the real pointer and types on the real keyboard: leave the
 # computer alone until the check ends. On Windows, run it in Git Bash on the
@@ -267,6 +274,20 @@ if [ "$DEV" = macos ]; then
   $M session start --app $APP >/dev/null || fail "a session did not open the closed app"
   $M wait testid=increment --timeout 5s >/dev/null || fail "the session opened, and the app did not"
   $M session end >/dev/null || fail "the session did not end"
+  $M terminate $APP >/dev/null || fail "terminate was refused"
 fi
 row "closed" "stopped again without an error, and on a Mac a session opened it"
+
+if [ "$DEV" = macos ]; then
+  if $M map 2>&1 | grep -q "no app has a window on screen"; then
+    $M wait testid=increment --for hidden --timeout 2s >/dev/null || fail "a wait for a button to go failed with no window on screen"
+    (sleep 2; open "$BUNDLE") &
+    $M wait testid=increment --timeout 15s >/dev/null || fail "a wait did not go on until the app opened"
+    wait
+    $M terminate $APP >/dev/null || fail "terminate was refused"
+    row "empty" "a wait began with no window on screen, and saw the app open"
+  else
+    echo "  empty      NOT RUN: another app has a window on screen; close them all, or run it over SSH"
+  fi
+fi
 echo "PASS"
