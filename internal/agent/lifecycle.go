@@ -493,6 +493,7 @@ func (h *Handlers) installAppOn(ctx context.Context, s *session, args map[string
 		bundle, from = app, fmt.Sprintf(" (%s, from %s)", filepath.Base(app), filepath.Base(abs))
 	}
 
+	defer h.heartbeat("installing "+filepath.Base(abs), slowHeartbeat)()
 	_, grantSet := args["grant"]
 	view := InstallView{Path: abs, Device: s.dev.Serial}
 	if g, ok := mobiumdriver.AsGrantingInstaller(s.driver); ok {

@@ -49,7 +49,24 @@ var ErrNoDevice = mobiumerr.New(mobiumerr.NoDevice,
 
 // defaultTimeout bounds any single adb invocation. A wedged adb server is the
 // most common way a mobile run hangs forever, so nothing here runs unbounded.
-const defaultTimeout = 30 * time.Second
+// A variable so a test need not wait it out.
+var defaultTimeout = 30 * time.Second
+
+// InstallTimeout bounds one install, on Android and iOS alike: the time goes
+// with the app's size and the machine's speed (CHALLENGES 546). It must stay
+// below the agent's limit on a whole call.
+var InstallTimeout = 3 * time.Minute
+
+// commandTimeout is the limit for one adb, simctl or devicectl command.
+func commandTimeout(args []string) time.Duration {
+	if len(args) > 1 && args[0] == "device" {
+		args = args[1:] // devicectl's "device install app"
+	}
+	if len(args) > 0 && args[0] == "install" {
+		return InstallTimeout
+	}
+	return defaultTimeout
+}
 
 // ADB is a located adb binary, optionally pinned to one device serial.
 type ADB struct {
@@ -175,7 +192,8 @@ const ADBTimeoutKey = "adb_timeout"
 // run is Run, also handing back stderr for callers that need to read the
 // device command's own diagnostics.
 func (a *ADB) run(ctx context.Context, rest ...string) (stdout, stderr []byte, err error) {
-	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	limit := commandTimeout(rest)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, a.Path, a.args(rest...)...)
@@ -186,7 +204,7 @@ func (a *ADB) run(ctx context.Context, rest ...string) (stdout, stderr []byte, e
 
 	if ctx.Err() == context.DeadlineExceeded {
 		return nil, errBuf.Bytes(), mobiumerr.New(mobiumerr.Timeout, "adb %s timed out after %s",
-			strings.Join(rest, " "), defaultTimeout).WithDetail(ADBTimeoutKey, strings.Join(rest, " "))
+			strings.Join(rest, " "), limit).WithDetail(ADBTimeoutKey, strings.Join(rest, " "))
 	}
 	if e := unreachable(a.Serial, errBuf.String()); e != nil {
 		return outBuf.Bytes(), errBuf.Bytes(), e

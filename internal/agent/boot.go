@@ -19,10 +19,11 @@ import (
 // could not start a device at all. A real phone is refused by both: it is
 // somebody's.
 
-// bootHeartbeat is how often a boot says it is still going. Each notice
-// moves the client's read deadline on: the client waits 120 seconds for an
-// answer, and a boot waits up to 210 (CHALLENGES 400).
-var bootHeartbeat = 30 * time.Second
+// slowHeartbeat is how often a boot or an install says it is still going.
+// Each notice moves the client's read deadline on: the client waits 120
+// seconds for an answer, a boot waits up to 210 and an install up to 180
+// (CHALLENGES 400, 546).
+var slowHeartbeat = 30 * time.Second
 
 // heartbeat reports what is going on every interval until the returned
 // function is called, and that function returns only once no notice can
@@ -89,7 +90,7 @@ func (h *Handlers) boot(ctx context.Context, args map[string]interface{}) (*Tool
 	isSim := bootSimulator(ctx, name)
 	var b device.Booted
 	var err error
-	defer h.heartbeat("booting "+name, bootHeartbeat)()
+	defer h.heartbeat("booting "+name, slowHeartbeat)()
 	switch {
 	case isAVD && isSim:
 		return nil, mobiumerr.New(mobiumerr.InvalidArgument, "%q names both an AVD and a simulator — give the "+
