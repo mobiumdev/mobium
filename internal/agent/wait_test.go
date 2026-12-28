@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mobiumdev/mobium/internal/device"
+	"github.com/mobiumdev/mobium/internal/mobiumdriver"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"github.com/mobiumdev/mobium/internal/uitree"
 )
@@ -21,7 +22,9 @@ type fakeDriver struct {
 	screens []*uitree.Tree
 	calls   atomic.Int32
 	err     error
-	tapped  []string
+	// errs fail the first reads, one each.
+	errs   []error
+	tapped []string
 }
 
 func (f *fakeDriver) Snapshot(ctx context.Context) (*uitree.Tree, error) {
@@ -29,6 +32,10 @@ func (f *fakeDriver) Snapshot(ctx context.Context) (*uitree.Tree, error) {
 		return nil, f.err
 	}
 	n := int(f.calls.Add(1)) - 1
+	if n < len(f.errs) {
+		return nil, f.errs[n]
+	}
+	n -= len(f.errs)
 	if len(f.screens) == 0 {
 		// Nothing scripted: an empty screen, for a test about something else.
 		return &uitree.Tree{Root: &uitree.Node{Class: "hierarchy", Displayed: true, Enabled: true}}, nil
@@ -216,6 +223,78 @@ func TestWaitForHiddenTreatsZeroSizedAsGone(t *testing.T) {
 		"target": "text=Loading", "condition": "hidden", "timeout_ms": 100,
 	}); err != nil {
 		t.Errorf("zero-sized element counted as visible: %v", err)
+	}
+}
+
+// A wait goes on past a screen that is not ready yet: a Mac with no window
+// open, or an app that does not answer accessibility yet (CHALLENGES 548).
+func TestWaitGoesOnUntilTheScreenIsReady(t *testing.T) {
+	noAnswer := mobiumerr.New(mobiumerr.DeviceNotReady, "dev.mobium.desk does not answer accessibility")
+	for _, notReady := range []error{mobiumdriver.ErrNoWindow, noAnswer} {
+		h, s, f := withFake(t, screen(t, "Home"))
+		s.backend = BackendMac
+		f.errs = []error{notReady, notReady}
+		if _, err := wait(h, s, map[string]interface{}{"target": "text=Home", "timeout_ms": 5000.0}); err != nil {
+			t.Errorf("after %q: %v", notReady, err)
+		}
+	}
+}
+
+// With no window on screen a target is absent, so a wait for it to go holds
+// and one for it to show times out, saying why.
+func TestWaitWithNoWindow(t *testing.T) {
+	for name, args := range map[string]map[string]interface{}{
+		"hidden":      {"condition": "hidden"},
+		"not visible": {"not": true},
+		"count 0":     {"condition": "count", "count": 0.0},
+	} {
+		h, s, f := withFake(t)
+		f.err = mobiumdriver.ErrNoWindow
+		args["target"], args["timeout_ms"] = "text=Home", 0.0
+		if _, err := wait(h, s, args); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	h, s, f := withFake(t)
+	f.err = mobiumdriver.ErrNoWindow
+	_, err := wait(h, s, map[string]interface{}{"target": "text=Home", "timeout_ms": 0.0})
+	if mobiumerr.CodeOf(err) != mobiumerr.Timeout || !strings.Contains(err.Error(), "no app has a window on screen") {
+		t.Errorf("err = %v, want a timeout saying no app has a window", err)
+	}
+}
+
+// A screen that could not be read says nothing of what is on it: no condition
+// holds, a target gone least of all, and the reason is the answer.
+func TestWaitOnAnUnreadScreen(t *testing.T) {
+	locked := mobiumerr.New(mobiumerr.DeviceNotReady, "the screen could not be read because this Mac is locked")
+	for _, args := range []map[string]interface{}{
+		{}, {"condition": "hidden"}, {"not": true}, {"condition": "count", "count": 0.0},
+	} {
+		h, s, f := withFake(t, screen(t, "Home"))
+		s.backend = BackendMac
+		f.err = locked
+		args["target"], args["timeout_ms"] = "text=Home", 0.0
+		if _, err := wait(h, s, args); !errors.Is(err, locked) {
+			t.Errorf("%v: err = %v, want the read's", args, err)
+		}
+	}
+	// Once the screen is read, what it shows is the reason, not the old failure.
+	h, s, f := withFake(t, screen(t, "Home"))
+	s.backend = BackendMac
+	f.errs = []error{locked}
+	_, err := wait(h, s, map[string]interface{}{"target": "text=Away", "timeout_ms": 600.0})
+	if mobiumerr.CodeOf(err) != mobiumerr.Timeout {
+		t.Errorf("err = %v, want a timeout", err)
+	}
+	// Any other failure ends the wait at once, and so does a phone's.
+	gone := mobiumerr.New(mobiumerr.DeviceNotReady, "device 'emulator-5554' not found")
+	for backend, fatal := range map[Backend]error{BackendMac: errors.New("boom"), BackendDump: gone} {
+		h, s, f := withFake(t, screen(t, "Home"))
+		s.backend = backend
+		f.errs = []error{fatal}
+		if _, err := wait(h, s, map[string]interface{}{"target": "text=Home", "timeout_ms": 5000.0}); !errors.Is(err, fatal) {
+			t.Errorf("%s: err = %v, want %v", backend, err, fatal)
+		}
 	}
 }
 

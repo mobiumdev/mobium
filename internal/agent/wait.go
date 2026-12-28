@@ -225,16 +225,33 @@ func (h *Handlers) waitOn(ctx context.Context, s *session, args map[string]inter
 	var saw string
 	var matched *uitree.Node
 	var tree *uitree.Tree
+	// unread is why the last read of the screen failed, nil once one works.
+	var unread error
+	desktop := s.backend == BackendMac || s.backend == BackendWindows
 	started := time.Now()
 	answered := 0
 
 	err = pollUntil(ctx, timeout, func(ctx context.Context) (bool, error) {
 		t, err := s.driver.Snapshot(ctx)
+		tree, unread = t, nil
+		if errors.Is(err, mobiumdriver.ErrNoWindow) {
+			// A desktop with no window on it is a screen with nothing on it,
+			// and the window waited for may be the next to open (CHALLENGES 548).
+			holds, _, desc, err := judge(ctx, cond, nil, err.Error(), loc, want, exact, count, focus)
+			saw = desc
+			return err == nil && holds != negate, err
+		}
+		if desktop && mobiumerr.CodeOf(err) == mobiumerr.DeviceNotReady {
+			// Nothing is known of the screen, so no condition holds on it,
+			// hidden least of all. Not on Android, where an unplugged phone
+			// has this code too.
+			unread = err
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}
 		h.nameWebControls(ctx, s, t)
-		tree = t
 		nodes := visible(loc.Resolve(t))
 		// What a dialog covers is not on screen, whatever its own flag says:
 		// iOS keeps the covered screen in the tree, and under iOS's "Save
@@ -331,6 +348,9 @@ func (h *Handlers) waitOn(ctx context.Context, s *session, args map[string]inter
 	}
 	if err != nil {
 		if errors.Is(err, errPollTimeout) {
+			if unread != nil {
+				return nil, unread
+			}
 			return nil, mobiumerr.New(mobiumerr.Timeout, "timed out after %s waiting for %s to %s — %s",
 				waited.Round(time.Millisecond), loc, phrase(condPhrase(cond, want, exact, count), negate), saw)
 		}

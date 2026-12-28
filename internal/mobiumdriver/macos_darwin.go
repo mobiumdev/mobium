@@ -62,6 +62,7 @@ type darwinMac struct {
 	cgDisplayModeGetWidth           func(mode uintptr) uint64
 	cgDisplayModeGetPixelWidth      func(mode uintptr) uint64
 	cgDisplayModeRelease            func(mode uintptr)
+	cgSessionCopyCurrentDictionary  func() uintptr
 	cgWindowListCopyWindowInfo      func(opt, rel uint32) uintptr
 	cgEventCreate                   func(src uintptr) uintptr
 	cgEventGetLocation              func(ev uintptr) cgPoint
@@ -139,6 +140,7 @@ func (d *darwinMac) load() error {
 		{as, &d.cgDisplayModeGetWidth, "CGDisplayModeGetWidth"},
 		{as, &d.cgDisplayModeGetPixelWidth, "CGDisplayModeGetPixelWidth"},
 		{as, &d.cgDisplayModeRelease, "CGDisplayModeRelease"},
+		{as, &d.cgSessionCopyCurrentDictionary, "CGSessionCopyCurrentDictionary"},
 		{as, &d.cgWindowListCopyWindowInfo, "CGWindowListCopyWindowInfo"},
 		{as, &d.cgEventCreate, "CGEventCreate"},
 		{as, &d.cgEventGetLocation, "CGEventGetLocation"},
@@ -312,6 +314,22 @@ func (d *darwinMac) Trusted() bool {
 	return d.axIsProcessTrusted()
 }
 
+// Locked reads the flag the window server sets while the lock screen is up. It
+// is absent when it is not. Apple documents the dictionary and not this key.
+func (d *darwinMac) Locked() bool {
+	if d.lock() != nil {
+		return false
+	}
+	defer d.mu.Unlock()
+	s := d.cgSessionCopyCurrentDictionary()
+	if s == 0 {
+		return false
+	}
+	defer d.cfRelease(s)
+	v := d.cfDictionaryGetValue(s, d.cfstr("CGSSessionScreenIsLocked"))
+	return v != 0 && d.cfGetTypeID(v) == d.cfBooleanGetTypeID() && d.cfBooleanGetValue(v)
+}
+
 // Front is the owner of the frontmost window below the Dock's level, so a
 // system alert (level 8) is in front of the app it covers. AXFocusedApplication
 // fails with kAXErrorCannotComplete in a macOS 26.6 guest, and NSWorkspace
@@ -321,9 +339,12 @@ func (d *darwinMac) Front() (int32, string, error) {
 		return 0, "", err
 	}
 	defer d.mu.Unlock()
-	pid, ok := d.frontPID()
+	pid, ok, read := d.frontPID()
+	if !read {
+		return 0, "", mobiumerr.New(mobiumerr.DeviceNotReady, "macOS gave no list of the windows on screen")
+	}
 	if !ok {
-		return 0, "", mobiumerr.New(mobiumerr.DeviceNotReady, "no app has a window on screen")
+		return 0, "", ErrNoWindow
 	}
 	return pid, d.bundleOf(pid), nil
 }
@@ -763,11 +784,12 @@ func (d *darwinMac) Window(pid int32) (macRect, bool) {
 // windows calls f for each on-screen window below the Dock's level (20),
 // front to back, until f returns false. The Dock, Notification Center, the
 // menu bar and its status items are above it. at is the window's frame in
-// points, nil when the window server does not say.
-func (d *darwinMac) windows(f func(owner int32, id int64, at *macRect) bool) {
+// points, nil when the window server does not say. read is false when it gave
+// no list, which is not a list with nothing in it.
+func (d *darwinMac) windows(f func(owner int32, id int64, at *macRect) bool) (read bool) {
 	list := d.cgWindowListCopyWindowInfo(1|16, 0) // on screen only, excluding the desktop
 	if list == 0 {
-		return
+		return false
 	}
 	defer d.cfRelease(list)
 	num := func(dict uintptr, key string) (int64, bool) {
@@ -804,17 +826,18 @@ func (d *darwinMac) windows(f func(owner int32, id int64, at *macRect) bool) {
 		owner, ok1 := num(w, "kCGWindowOwnerPID")
 		id, ok2 := num(w, "kCGWindowNumber")
 		if layer >= 0 && layer < 20 && ok1 && ok2 && !f(int32(owner), id, frame(w)) {
-			return
+			return true
 		}
 	}
+	return true
 }
 
-func (d *darwinMac) frontPID() (pid int32, ok bool) {
-	d.windows(func(owner int32, _ int64, _ *macRect) bool {
+func (d *darwinMac) frontPID() (pid int32, ok, read bool) {
+	read = d.windows(func(owner int32, _ int64, _ *macRect) bool {
 		pid, ok = owner, true
 		return false
 	})
-	return pid, ok
+	return pid, ok, read
 }
 
 func (d *darwinMac) windowOf(pid int32) (id int64, at *macRect, ok bool) {
