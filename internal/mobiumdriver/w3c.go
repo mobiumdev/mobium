@@ -350,7 +350,7 @@ func doubleTapActions(x, y int) []map[string]interface{} {
 		// a bounce, so no dblclick was ever synthesized. A pause while the
 		// pointer is down is honored only in part: a drag's closing hold,
 		// after its moves, arrives in full, and its opening one, straight
-		// after pointerDown, does not — see dragHoldChain.
+		// after pointerDown, does not — see wdaDragActions.
 		//
 		// Spending the interval on a timed pointerMove instead reaches a
 		// WebView as a second contact, two touchstarts before either
@@ -382,14 +382,44 @@ func doubleTapActions(x, y int) []map[string]interface{} {
 //
 // **It holds before releasing.** A release in the same frame as the arrival
 // is dropped before the target under the finger has seen it.
+//
+// **It leaves room between the steps.** The UiAutomator2 server waits for each
+// move to be handled but lifts by the clock, so moves that run late are taken
+// out of the closing hold. A pointerMove becomes a move every 20ms, and a slow
+// Android 17 emulator needs 33. So each step is one move and a pause
+// (CHALLENGES 558).
 func dragHoldActions(x1, y1, x2, y2 int, hold, move time.Duration) []map[string]interface{} {
-	return dragHoldChain(x1, y1, x2, y2, hold, move, false)
+	// The server rounds every duration up to its 20ms tick, so a step is two
+	// ticks whatever the travel. Five of them are enough to be a hover, which
+	// makes 200ms the quickest.
+	const tick = 20
+	steps := (move.Milliseconds() + tick) / (2 * tick)
+	if steps < 5 {
+		steps = 5
+	}
+
+	chain := []map[string]interface{}{
+		{"type": "pointerMove", "duration": 0, "x": x1, "y": y1},
+		{"type": "pointerDown", "button": 0},
+		{"type": "pause", "duration": hold.Milliseconds()},
+	}
+	for i := int64(1); i <= steps; i++ {
+		f := float64(i) / float64(steps)
+		chain = append(chain, map[string]interface{}{"type": "pause", "duration": int64(tick)}, map[string]interface{}{
+			"type": "pointerMove", "duration": int64(tick),
+			"x": x1 + int(float64(x2-x1)*f),
+			"y": y1 + int(float64(y2-y1)*f),
+		})
+	}
+	return append(chain,
+		map[string]interface{}{"type": "pause", "duration": hold.Milliseconds()},
+		map[string]interface{}{"type": "pointerUp", "button": 0})
 }
 
-// dragHoldChain is dragHoldActions, with the opening hold sent either as a
-// pause or, when holdByMoving, as a move to the point the finger is already on.
+// wdaDragActions is dragHoldActions for WebDriverAgent: the opening hold is a
+// move to the point the finger is already on, and the travel is plain moves.
 //
-// WebDriverAgent needs the move. A pause straight after pointerDown arrived
+// It needs that move. A pause straight after pointerDown arrived
 // as 183ms whatever was asked — measured three times in three on an iPhone
 // 17 Pro simulator, by MobiumApp's drop zone, with 1500ms asked — while the
 // closing pause, after the moves, arrived in full. Sent as a move in place,
@@ -398,7 +428,7 @@ func dragHoldActions(x1, y1, x2, y2 int, hold, move time.Duration) []map[string]
 // CHALLENGES 84's lesson on the other platform: a finger that is down holds
 // still by moving to where it already is. Android's pause arrives in full
 // (1522ms, the same measurement) and keeps it.
-func dragHoldChain(x1, y1, x2, y2 int, hold, move time.Duration, holdByMoving bool) []map[string]interface{} {
+func wdaDragActions(x1, y1, x2, y2 int, hold, move time.Duration) []map[string]interface{} {
 	// One step per 50 device pixels of travel, never fewer than 5 and never
 	// more than 40: below the floor a short drag sends too few events to be
 	// a hover, above the ceiling a long one only makes the payload bigger.
@@ -418,10 +448,7 @@ func dragHoldChain(x1, y1, x2, y2 int, hold, move time.Duration, holdByMoving bo
 	chain := []map[string]interface{}{
 		{"type": "pointerMove", "duration": 0, "x": x1, "y": y1},
 		{"type": "pointerDown", "button": 0},
-		{"type": "pause", "duration": hold.Milliseconds()},
-	}
-	if holdByMoving {
-		chain[2] = map[string]interface{}{"type": "pointerMove", "duration": hold.Milliseconds(), "x": x1, "y": y1}
+		{"type": "pointerMove", "duration": hold.Milliseconds(), "x": x1, "y": y1},
 	}
 	for i := 1; i <= steps; i++ {
 		f := float64(i) / float64(steps)

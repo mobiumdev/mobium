@@ -10,8 +10,8 @@ Pro on Android 17 (UiAutomator2 10.6.6), an iPhone 17 Pro simulator (iOS 26.5)
 and an iPhone 15 Plus (iOS 26.6.2), both through WebDriverAgent 16.12.8.
 `docs/checks/gestures.sh <device>` walks the whole chart in this order and
 passes on the Android 15 AVD, the Pixel 8 Pro, the simulator and the iPhone.
-The Android 17 AVD is too slow to deliver a drag's closing hold (CHALLENGES
-86), which the check rightly fails. On the phone: a 120ms swipe
+The Android 17 AVD failed it then on a drag's closing hold, and has passed since
+2026-12-29 (CHALLENGES 558). On the phone: a 120ms swipe
 coasted 1418pt and a 2500ms one 0, a zoom went 1 → 2.79 → 1, a rotation turned
 89.1° and back to −0.6°, and press-tap and press-drag were refused as below.
 
