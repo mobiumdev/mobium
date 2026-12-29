@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mobiumdev/mobium/internal/fakecmd"
 )
 
 // The head of `dumpsys input_method` captured on the Pixel 7 AVD (API 35)
@@ -58,6 +60,9 @@ func TestKeyboardShownStopsAtItsLine(t *testing.T) {
 			if up != c.up || (err != nil) != c.fails {
 				t.Errorf("up = %v, err = %v; want %v, error %v", up, err, c.up, c.fails)
 			}
+			if c.fails && !strings.Contains(err.Error(), "did not say") {
+				t.Errorf("err = %v; want that Android did not say", err)
+			}
 			if _, err := os.Stat(filepath.Join(dir, "dumpsys.read")); err == nil {
 				t.Error("the whole dump was read")
 			}
@@ -104,5 +109,19 @@ func TestClipboardPreviewRegions(t *testing.T) {
 	// With no preview up, dumpsys names no window.
 	if got := parseIMERegions("WINDOW MANAGER WINDOWS (dumpsys window windows)\n"); got != nil {
 		t.Errorf("no preview has regions: %v", got)
+	}
+}
+
+// As `dumpsys input_method` gave it on Android 15 for a keyboard with no keys
+// and for Gboard (CHALLENGES 553).
+func TestKeyboardDeclinedReadsTheKeyboardsOwnAnswer(t *testing.T) {
+	const line = "  mShowInputRequested=%s mLastShowInputRequested=%[1]s mShowInputFlags=0x0"
+	for answer, want := range map[string]bool{fmt.Sprintf(line, "false"): true, fmt.Sprintf(line, "true"): false, "": false} {
+		dir := t.TempDir()
+		bin := fakecmd.Script(t, dir, "adb", `case "$*" in *mShowInputRequested=*) echo "`+answer+`" ;; esac`)
+		got, err := (&ADB{Path: bin, Serial: "emulator-5554"}).KeyboardDeclined(context.Background())
+		if err != nil || got != want {
+			t.Errorf("%q: declined = %v, %v; want %v", answer, got, err, want)
+		}
 	}
 }

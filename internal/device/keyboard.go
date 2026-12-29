@@ -26,6 +26,15 @@ func (a *ADB) KeyboardShown(ctx context.Context) (bool, error) {
 	return parseInputShown(string(out))
 }
 
+// KeyboardDeclined reports whether the keyboard itself says it was not asked to
+// show, or was and put nothing up, as one with no keys does: mInputShown is
+// true for it all the same. One still arriving can say so too for a moment, so
+// only an answer that stays means it (CHALLENGES 553).
+func (a *ADB) KeyboardDeclined(ctx context.Context) (bool, error) {
+	out, err := a.Shell(ctx, "dumpsys input_method 2>/dev/null | grep -m 1 mShowInputRequested= || true")
+	return err == nil && strings.Contains(string(out), "mShowInputRequested=false"), err
+}
+
 func parseInputShown(out string) (bool, error) {
 	for _, field := range strings.Fields(out) {
 		if v, ok := strings.CutPrefix(field, "mInputShown="); ok {

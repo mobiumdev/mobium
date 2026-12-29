@@ -7,15 +7,15 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-552 defects, 401 were found only by running against a real device. Fifty-two
+554 defects, 402 were found only by running against a real device. Fifty-two
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510, 520, 537, 539, 545 and 546 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
-design rather than in the platform. The other ninety-nine — 4, 5, 6, 14, 23,
+design rather than in the platform. The other 100 — 4, 5, 6, 14, 23,
 24, 32, 35, 36, 39, 44, 50, 53, 54, 57, 66, 89, 99, 100, 121, 123, 129, 130,
 133, 134, 139, 140, 141, 142, 144, 150, 158, 162, 164, 165, 172, 222, 231, 232,
 243, 274, 278, 279, 286, 287, 305, 306, 308, 309, 310, 313, 314, 321, 361, 362,
 363, 372, 373, 374, 378, 381, 407, 409, 410, 420, 421, 422, 423, 425, 426, 427, 461, 484,
-488, 489, 491, 492, 503, 505, 511, 513, 518, 519, 521, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 540, 541, 542 and 544 — came from reading code, the compiler, a test, a linter,
+488, 489, 491, 492, 503, 505, 511, 513, 518, 519, 521, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 540, 541, 542, 544 and 554 — came from reading code, the compiler, a test, a linter,
 cross-checking a computed number against a screenshot, using the tooling on
 itself, typing a negative number at a command line, and driving the clients
 against a stand-in daemon, CI on Windows, following the quick start from

@@ -69,6 +69,14 @@ const hideKeyboardWait = 3 * time.Second
 // be on the screen. A variable so a test can shorten it.
 var keyboardOnScreenWait = 10 * time.Second
 
+// keyboardDeclinedFor is how long a keyboard must keep saying it is not
+// showing. On a busy emulator one on its way said so for under a second.
+var keyboardDeclinedFor = 2 * time.Second
+
+// ErrNoKeyboard is returned by HideKeyboard when the platform calls the
+// keyboard shown and the keyboard put nothing on the screen.
+var ErrNoKeyboard = mobiumerr.New(mobiumerr.NotConfirmed, "no keyboard is on the screen to hide")
+
 // activeElement asks for the element with keyboard focus — W3C's Get Active
 // Element, which both UiAutomator2 and WebDriverAgent answer with the focused
 // text field (measured on each) — or reports ErrNoFocus.
@@ -174,12 +182,14 @@ func androidPressKeyboardKey(ctx context.Context, adb interface {
 func androidHideKeyboard(ctx context.Context, adb interface {
 	KeyboardShown(context.Context) (bool, error)
 	KeyboardRegions(context.Context) ([][4]int, error)
+	KeyboardDeclined(context.Context) (bool, error)
 	PressKey(context.Context, string) error
 }) error {
 	up, err := adb.KeyboardShown(ctx)
 	if err != nil || !up {
 		return err
 	}
+	var declined time.Time
 	for deadline := time.Now().Add(keyboardOnScreenWait); ; {
 		at, err := adb.KeyboardRegions(ctx)
 		if err != nil {
@@ -190,6 +200,13 @@ func androidHideKeyboard(ctx context.Context, adb interface {
 		}
 		if up, err := adb.KeyboardShown(ctx); err != nil || !up {
 			return err
+		}
+		if no, err := adb.KeyboardDeclined(ctx); err != nil || !no {
+			declined = time.Time{}
+		} else if declined.IsZero() {
+			declined = time.Now()
+		} else if time.Since(declined) >= keyboardDeclinedFor {
+			return ErrNoKeyboard
 		}
 		if time.Now().After(deadline) {
 			return mobiumerr.New(mobiumerr.NotConfirmed, "Android says the keyboard is up, and it was not on the screen "+
