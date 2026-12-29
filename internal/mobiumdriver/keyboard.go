@@ -65,6 +65,10 @@ var ErrNoFocus = mobiumerr.New(mobiumerr.NoSuchElement, "no field has keyboard f
 // hideKeyboardWait bounds the wait for a hidden keyboard to be reported gone.
 const hideKeyboardWait = 3 * time.Second
 
+// keyboardOnScreenWait bounds the wait for a keyboard Android calls shown to
+// be on the screen. A variable so a test can shorten it.
+var keyboardOnScreenWait = 10 * time.Second
+
 // activeElement asks for the element with keyboard focus — W3C's Get Active
 // Element, which both UiAutomator2 and WebDriverAgent answer with the focused
 // text field (measured on each) — or reports ErrNoFocus.
@@ -164,14 +168,38 @@ func androidPressKeyboardKey(ctx context.Context, adb interface {
 
 // androidHideKeyboard sends Back, and only while the keyboard is up: Back is
 // the key the keyboard consumes first, which Android defines, but with no
-// keyboard showing it navigates the app back instead.
+// keyboard showing it navigates the app back instead. Android says "shown"
+// before the keyboard is on the screen to take the key, over 3 s before on a
+// busy emulator, so it waits for that too (CHALLENGES 550).
 func androidHideKeyboard(ctx context.Context, adb interface {
 	KeyboardShown(context.Context) (bool, error)
+	KeyboardRegions(context.Context) ([][4]int, error)
 	PressKey(context.Context, string) error
 }) error {
 	up, err := adb.KeyboardShown(ctx)
 	if err != nil || !up {
 		return err
+	}
+	for deadline := time.Now().Add(keyboardOnScreenWait); ; {
+		at, err := adb.KeyboardRegions(ctx)
+		if err != nil {
+			return err
+		}
+		if len(at) > 0 {
+			break
+		}
+		if up, err := adb.KeyboardShown(ctx); err != nil || !up {
+			return err
+		}
+		if time.Now().After(deadline) {
+			return mobiumerr.New(mobiumerr.NotConfirmed, "Android says the keyboard is up, and it was not on the screen "+
+				"after %s — back was not pressed, since the app would get it", keyboardOnScreenWait)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
 	if err := adb.PressKey(ctx, "KEYCODE_BACK"); err != nil {
 		return err
