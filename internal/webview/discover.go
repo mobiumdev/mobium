@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -145,7 +146,8 @@ func frozenPIDs(ctx context.Context, adb *device.ADB, sockets []Socket) map[stri
 	if len(sockets) == 0 {
 		return frozen
 	}
-	const state = `$(cat /sys/fs/cgroup/uid_*/pid_$p/cgroup.freeze 2>/dev/null)`
+	// Newer Android keeps it under apps/ (CHALLENGES 551).
+	const state = `$(cat /sys/fs/cgroup/uid_*/pid_$p/cgroup.freeze /sys/fs/cgroup/*/uid_*/pid_$p/cgroup.freeze 2>/dev/null)`
 	var script []string
 	if len(pids) > 0 {
 		script = append(script, "for p in "+strings.Join(pids, " ")+`; do echo "$p `+state+`"; done`)
@@ -202,7 +204,7 @@ func Contexts(ctx context.Context, adb *device.ADB) ([]Context, error) {
 		if s.Frozen {
 			continue
 		}
-		found, err := contextsOn(ctx, adb, s)
+		_, found, err := contextsOn(ctx, adb, s, 2*listTimeout)
 		if err != nil {
 			// One unreachable socket must not hide the others: a WebView can
 			// disappear between listing and querying.
@@ -234,7 +236,7 @@ func ContextsOf(ctx context.Context, adb *device.ADB, pkg string) ([]Context, er
 		if s.Frozen || s.Package != pkg && (s.PID == "" || !pids[s.PID]) {
 			continue
 		}
-		found, err := contextsOn(ctx, adb, s)
+		_, found, err := contextsOn(ctx, adb, s, 2*listTimeout)
 		if err != nil {
 			continue
 		}
@@ -243,22 +245,70 @@ func ContextsOf(ctx context.Context, adb *device.ADB, pkg string) ([]Context, er
 	return out, nil
 }
 
-func contextsOn(ctx context.Context, adb *device.ADB, s Socket) ([]Context, error) {
-	port, err := adb.ForwardAbstract(ctx, s.Name)
+// ErrAsleep is a browser that Android holds, or that is not running: it
+// answers nothing until it is brought to the front.
+var ErrAsleep = mobiumerr.New(mobiumerr.DeviceServer, "the browser is frozen or not running")
+
+// PagesOf lists the pages of one running browser. An error means it did not
+// say, as while it is frozen, starting or gone: then it may hold any pages,
+// which is not the same as none (CHALLENGES 554). wait bounds each
+// socket's answer.
+func PagesOf(ctx context.Context, adb *device.ADB, pkg string, wait time.Duration) ([]Context, error) {
+	sockets, err := Sockets(ctx, adb)
 	if err != nil {
 		return nil, err
 	}
+	out, err := adb.Shell(ctx, "pidof", pkg)
+	pids := strings.Fields(string(out))
+	if err != nil || len(pids) == 0 {
+		return nil, ErrAsleep
+	}
+	var pages []Context
+	answered := false
+	for _, s := range sockets {
+		if s.PID != "" && !slices.Contains(pids, s.PID) {
+			continue
+		}
+		if s.Frozen {
+			return nil, ErrAsleep
+		}
+		app, found, err := contextsOn(ctx, adb, s, wait)
+		if app != "" && app != pkg {
+			continue // another browser's
+		}
+		if err != nil {
+			return nil, err
+		}
+		if app == pkg {
+			pages, answered = append(pages, found...), true
+		}
+	}
+	if !answered {
+		return nil, mobiumerr.New(mobiumerr.DeviceServer, "%s did not list its pages", pkg)
+	}
+	return pages, nil
+}
+
+// contextsOn lists a socket's pages, and the app that says it owns them.
+func contextsOn(ctx context.Context, adb *device.ADB, s Socket, wait time.Duration) (app string, pages []Context, err error) {
+	port, err := adb.ForwardAbstract(ctx, s.Name)
+	if err != nil {
+		return "", nil, err
+	}
 	defer adb.RemoveForward(ctx, port)
+	// Not the context the forward is removed with, which must outlive it.
+	ask, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
 
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
 	pkg := s.Package
-	if v, err := getJSON[version](ctx, base+"/json/version"); err == nil && v.AndroidPackage != "" {
+	if v, err := getJSON[version](ask, base+"/json/version"); err == nil && v.AndroidPackage != "" {
 		pkg = v.AndroidPackage
 	}
 
-	targets, err := getJSON[[]target](ctx, base+"/json/list")
+	targets, err := getJSON[[]target](ask, base+"/json/list")
 	if err != nil {
-		return nil, err
+		return pkg, nil, err
 	}
 
 	name := pkg
@@ -304,7 +354,7 @@ func contextsOn(ctx context.Context, adb *device.ADB, s Socket) ([]Context, erro
 			out[i].URL, out[i].Title = href, title
 		}
 	}
-	return out, nil
+	return pkg, out, nil
 }
 
 // pageAddress asks the page at a CDP WebSocket for its location and title,

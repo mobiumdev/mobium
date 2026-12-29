@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -307,29 +308,48 @@ func (h *Handlers) stopLaunched(s *session) (closedTabs int, err error) {
 	defer cancel()
 	s.closeWeb()
 	closedTabs = h.closeOpenedTabs(ctx, s)
-	return closedTabs, ctrl.Terminate(ctx, s.launched)
+	// A browser that does not answer may have used all of ctx.
+	stop, cancelStop := context.WithTimeout(context.Background(), endTerminateTimeout)
+	defer cancelStop()
+	return closedTabs, ctrl.Terminate(stop, s.launched)
 }
 
-// tabsWait bounds how long an open waits for the tab it made to be listed.
+// tabsWait bounds how long an open waits for the browser to list its tabs, and
+// then for the tab it made to be listed. A variable so a test can shorten it.
 // Chrome publishes the target after the page starts loading, which is after
 // the browser is in front.
-const tabsWait = 3 * time.Second
+var tabsWait = 3 * time.Second
 
 // tabsBefore lists the page targets before an open, when the open may land
 // in a browser the session launched, so the tabs it adds can be told apart
-// from the ones already there. Android only: Safari's tabs cannot be closed
-// from outside, and the list is not worth reading for them.
+// from the ones already there. nil is "not known", and then the open's tab is
+// left alone: against a list the browser did not give, every tab the user had
+// counted as added, and the session's end closed them (CHALLENGES 554).
+// Android only: Safari's tabs cannot be closed from outside, and the list is
+// not worth reading for them.
 func (h *Handlers) tabsBefore(ctx context.Context, s *session) map[string]bool {
 	if s.launched == "" || (s.backend != BackendUIA2 && s.backend != BackendDump) {
 		return nil
 	}
-	seen := map[string]bool{}
-	if ctxs, err := h.webContexts(ctx, s); err == nil {
-		for _, c := range ctxs {
-			seen[c.Socket+" "+c.TargetID] = true
+	adb, err := h.adbFor(ctx, s)
+	// Any other app has no tab to wait for (CHALLENGES 552).
+	if err != nil || adb.NotABrowser(ctx, s.launched) {
+		return nil
+	}
+	// One just started takes most of a second to answer.
+	for deadline := time.Now().Add(tabsWait); ; time.Sleep(200 * time.Millisecond) {
+		pages, err := webview.PagesOf(ctx, adb, s.launched, max(time.Until(deadline), 200*time.Millisecond))
+		if err == nil {
+			seen := map[string]bool{}
+			for _, c := range pages {
+				seen[c.Socket+" "+c.TargetID] = true
+			}
+			return seen
+		}
+		if errors.Is(err, webview.ErrAsleep) || time.Now().After(deadline) || ctx.Err() != nil {
+			return nil
 		}
 	}
-	return seen
 }
 
 // trackOpenedTabs records the tabs an open added to the browser the session
@@ -338,15 +358,23 @@ func (h *Handlers) trackOpenedTabs(ctx context.Context, s *session, app string, 
 	if before == nil || app != s.launched {
 		return
 	}
+	adb, err := h.adbFor(ctx, s)
+	if err != nil {
+		return
+	}
 	for deadline := time.Now().Add(tabsWait); ; time.Sleep(200 * time.Millisecond) {
-		ctxs, err := h.webContexts(ctx, s)
+		pages, _ := webview.PagesOf(ctx, adb, s.launched, max(time.Until(deadline), 200*time.Millisecond))
 		var added []webview.Context
-		for _, c := range ctxs {
+		for _, c := range pages {
 			if c.TargetID != "" && !before[c.Socket+" "+c.TargetID] {
 				added = append(added, c)
 			}
 		}
-		if err == nil && len(added) > 0 {
+		// One link adds one tab. More, and some were the user's, listed late.
+		if len(added) > 1 {
+			return
+		}
+		if len(added) == 1 {
 			s.openedTabs = append(s.openedTabs, added...)
 			return
 		}

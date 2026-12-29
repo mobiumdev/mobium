@@ -22,6 +22,7 @@ type keyboardDriver struct {
 	field   *mobiumdriver.FocusedField
 	pressed []string
 	hides   int
+	hideErr error
 	// rewrites has the field not read back as typed.
 	rewrites bool
 }
@@ -47,7 +48,7 @@ func (k *keyboardDriver) PressKeyboardKey(ctx context.Context, key string) error
 func (k *keyboardDriver) HideKeyboard(ctx context.Context) error {
 	k.hides++
 	k.shown = false
-	return nil
+	return k.hideErr
 }
 
 var _ mobiumdriver.Keyboard = (*keyboardDriver)(nil)
@@ -95,6 +96,15 @@ func TestHidingAHiddenKeyboardSendsNothing(t *testing.T) {
 	d.shown = true
 	if _, err := h(map[string]interface{}{"hide": true}); err != nil || d.hides != 1 {
 		t.Errorf("a shown keyboard: hides = %d, err = %v", d.hides, err)
+	}
+}
+
+// A keyboard that shows nothing is not one that was hidden (CHALLENGES 553).
+func TestHidingAKeyboardThatShowsNothingSaysSo(t *testing.T) {
+	h := withKeyboard(t, &keyboardDriver{shown: true, hideErr: mobiumdriver.ErrNoKeyboard})
+	res, err := h(map[string]interface{}{"hide": true})
+	if err != nil || !strings.Contains(textOf(res), "no keyboard is on the screen") {
+		t.Errorf("result %q, err = %v", textOf(res), err)
 	}
 }
 

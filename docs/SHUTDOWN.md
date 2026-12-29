@@ -42,7 +42,8 @@ and a daemon still running after it is reported as an error with the
 `timeout` code rather than as stopped (defect 133). Ending a session also
 stops the app `session start --app` launched. A browser restores its tabs on
 its next launch, Chrome and Safari both, so on Android the tabs `open`
-opened in it are closed first, over CDP, and only those; Safari's tabs
+opened in it are closed first, over CDP, and only those: when the browser did
+not list its tabs before a link, that link's tab is left open. Safari's tabs
 cannot be closed from outside and come back.
 
 **It no longer waits forever for a stuck call.** A tool call that never

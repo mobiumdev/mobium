@@ -57,6 +57,41 @@ esac
 	}
 }
 
+// Where the freezer's file is depends on the Android version (CHALLENGES 551).
+func TestAFrozenProcessIsFoundInEitherPlace(t *testing.T) {
+	for _, place := range []string{"uid_10", "apps/uid_10", "system/uid_10"} {
+		dir := t.TempDir()
+		for pid, state := range map[string]string{"100": "1", "200": "0"} {
+			at := filepath.Join(dir, "cgroup", filepath.FromSlash(place), "pid_"+pid)
+			if err := os.MkdirAll(at, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(at, "cgroup.freeze"), []byte(state+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		bin := fakecmd.Script(t, dir, "adb", `
+case "$*" in
+  *"cat /proc/net/unix"*)
+    echo "0000: 00000002 00000000 00010000 0001 01 1 @webview_devtools_remote_100"
+    echo "0000: 00000002 00000000 00010000 0001 01 2 @webview_devtools_remote_200" ;;
+  *cgroup.freeze*)
+    while [ "$1" != shell ]; do shift; done; shift
+    sh -c "$(echo "$*" | sed "s#/sys/fs/cgroup#"`+fakecmd.Path(filepath.Join(dir, "cgroup"))+`"#g")" ;;
+esac
+`)
+		t.Setenv("MOBIUM_ADB_PATH", bin)
+		adb, err := device.New("emulator-5554")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := Sockets(context.Background(), adb)
+		if err != nil || len(got) != 2 || !got[0].Frozen || got[1].Frozen {
+			t.Errorf("%s: sockets = %+v, %v; want 100 frozen and 200 not", place, got, err)
+		}
+	}
+}
+
 // A device whose cgroup files cannot be read has nothing frozen, so every
 // socket is asked as before.
 func TestContextsWithNoFreezerAskEverySocket(t *testing.T) {

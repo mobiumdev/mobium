@@ -65,7 +65,10 @@ func (h *Handlers) keyboardOn(ctx context.Context, s *session, args map[string]i
 			return Result("the keyboard is already hidden", view), nil
 		}
 		wasApp, _ := h.screenNow(ctx, s)
-		if err := kb.HideKeyboard(ctx); err != nil {
+		if err := kb.HideKeyboard(ctx); err == mobiumdriver.ErrNoKeyboard {
+			view.Hidden = true
+			return Result("no keyboard is on the screen: the one selected shows nothing here", view), nil
+		} else if err != nil {
 			return nil, err
 		}
 		delete(h.refs, s.dev.Serial)

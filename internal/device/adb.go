@@ -948,6 +948,14 @@ func NoAppOpensIt(out string) bool {
 		strings.Contains(out, "LSApplicationWorkspaceErrorDomain") && strings.Contains(strings.ToLower(out), "code=115")
 }
 
+// NotABrowser says Android has pkg open no web page by itself. An answer that
+// could not be read is false.
+func (a *ADB) NotABrowser(ctx context.Context, pkg string) bool {
+	out, err := a.Shell(ctx, "cmd", "package", "query-activities", "--brief", "-a", "android.intent.action.VIEW",
+		"-c", "android.intent.category.BROWSABLE", "-d", "http:", "-p", shellQuote(pkg))
+	return err == nil && strings.Contains(string(out), "No activities found")
+}
+
 // LinkHandler names the package OpenURL's intent would start for url,
 // without starting it, or "" when none would or Android would ask which.
 // CHALLENGES 434.
