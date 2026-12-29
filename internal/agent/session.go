@@ -323,6 +323,10 @@ func (h *Handlers) tabsBefore(ctx context.Context, s *session) map[string]bool {
 	if s.launched == "" || (s.backend != BackendUIA2 && s.backend != BackendDump) {
 		return nil
 	}
+	// Any other app has no tab to wait for (CHALLENGES 552).
+	if adb, err := h.adbFor(ctx, s); err == nil && adb.NotABrowser(ctx, s.launched) {
+		return nil
+	}
 	seen := map[string]bool{}
 	if ctxs, err := h.webContexts(ctx, s); err == nil {
 		for _, c := range ctxs {

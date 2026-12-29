@@ -145,7 +145,8 @@ func frozenPIDs(ctx context.Context, adb *device.ADB, sockets []Socket) map[stri
 	if len(sockets) == 0 {
 		return frozen
 	}
-	const state = `$(cat /sys/fs/cgroup/uid_*/pid_$p/cgroup.freeze 2>/dev/null)`
+	// Newer Android keeps it under apps/ or system/ (CHALLENGES 551).
+	const state = `$(cat /sys/fs/cgroup/uid_*/pid_$p/cgroup.freeze /sys/fs/cgroup/*/uid_*/pid_$p/cgroup.freeze 2>/dev/null)`
 	var script []string
 	if len(pids) > 0 {
 		script = append(script, "for p in "+strings.Join(pids, " ")+`; do echo "$p `+state+`"; done`)
