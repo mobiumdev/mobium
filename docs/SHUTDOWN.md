@@ -268,7 +268,8 @@ mobium --device <serial> uninstall io.appium.uiautomator2.server
 mobium --device <serial> apps                      # should list neither
 ```
 
-They are reinstalled automatically next run.
+They are reinstalled automatically next run. Skip this when Mobium said it was
+using the device's own server: another tool put that one there.
 
 ---
 

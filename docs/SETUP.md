@@ -921,7 +921,9 @@ On the machine, under `~/.mobium`:
 
 On an **Android** device, the default backend installs two APKs —
 `io.appium.uiautomator2.server` and `io.appium.uiautomator2.server.test`.
-Nothing else, and nothing at all with `--driver uiautomator`.
+Nothing else, and nothing at all with `--driver uiautomator`. When the device
+already has a newer pair, Mobium says it is using the device's and installs
+nothing: that pair is another tool's, so skip the two uninstalls below.
 
 On an **iOS simulator**, `com.facebook.WebDriverAgentRunner.xctrunner`.
 

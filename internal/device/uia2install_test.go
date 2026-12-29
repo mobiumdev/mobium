@@ -12,6 +12,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/mobiumdev/mobium/internal/fakecmd"
+	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
 
 func TestFileMatchesChecksum(t *testing.T) {
@@ -199,5 +202,66 @@ func TestUnzipPreservesExecutableBit(t *testing.T) {
 	// Windows has no executable bit to keep.
 	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o111 == 0 {
 		t.Errorf("mode = %o, executable bit lost", fi.Mode().Perm())
+	}
+}
+
+// A server newer than the pinned one is used or refused, and never replaced:
+// Android refuses the downgrade (CHALLENGES 555).
+func TestEnsureUIA2InstalledLeavesANewerServerAlone(t *testing.T) {
+	t.Setenv("MOBIUM_HOME", t.TempDir())
+	for _, c := range []struct {
+		version, packages string
+		installs          bool
+		refused           string
+	}{
+		{UIA2Version, uia2TestPkg, false, ""},
+		{"11.10.1", uia2TestPkg, false, ""},
+		{"10.10.0", uia2TestPkg, false, ""},
+		{"11.10.1", "", false, "without " + uia2TestPkg},
+		{"12.0.0", uia2TestPkg, false, "not run against"},
+		{UIA2Version, "", true, ""}, // an install that stopped halfway
+		{"10.6.5", uia2TestPkg, true, ""},
+		{"9.11.1", uia2TestPkg, true, ""},
+		{"", "", true, ""},
+	} {
+		t.Run("version "+c.version+" "+c.packages, func(t *testing.T) {
+			dir := t.TempDir()
+			calls := filepath.Join(dir, "calls")
+			bin := fakecmd.Script(t, dir, "adb", `echo "$*" >> `+fakecmd.Path(calls)+`
+case "$*" in
+  *"dumpsys package"*) echo "    versionName=`+c.version+`" ;;
+  *"pm list packages"*) echo "package:`+c.packages+`" ;;
+esac`)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var said []string
+			// Reaching for the APKs is wanting to install; stop there.
+			err := (&ADB{Path: bin, Serial: "emulator-5554"}).EnsureUIA2Installed(ctx, func(s string) {
+				said = append(said, s)
+				if strings.HasPrefix(s, "downloading") {
+					cancel()
+				}
+			})
+			out, _ := os.ReadFile(calls)
+			if strings.Contains(string(out), "install") {
+				t.Errorf("the device was changed:\n%s", out)
+			}
+			all := strings.Join(said, "\n")
+			if got := strings.Contains(all, "downloading"); got != c.installs {
+				t.Errorf("went to install = %v, want %v (%v)", got, c.installs, err)
+			}
+			switch {
+			case c.refused != "":
+				e, ok := mobiumerr.As(err)
+				if !ok || e.Code != mobiumerr.Unsupported || !strings.Contains(e.Message, c.refused) || !strings.Contains(e.Remedy, "uninstall "+uia2ServerPkg) ||
+					strings.Contains(e.Remedy, uia2TestPkg) != (c.packages != "") {
+					t.Errorf("err = %v; want unsupported, %q and how to remove it", err, c.refused)
+				}
+			case !c.installs && err != nil:
+				t.Errorf("err = %v, want none", err)
+			case !c.installs && c.version != UIA2Version && !strings.Contains(all, c.version):
+				t.Errorf("did not say it uses %s: %q", c.version, all)
+			}
+		})
 	}
 }
