@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +29,10 @@ const (
 	uia2Release   = "https://github.com/appium/appium-uiautomator2-server/releases/download/v" + UIA2Version
 	uia2ServerPkg = "io.appium.uiautomator2.server"
 	uia2TestPkg   = "io.appium.uiautomator2.server.test"
+
+	// uia2NewestMajor is the newest major version Mobium was run against. A
+	// device may already have a newer server than the pinned one.
+	uia2NewestMajor = 11
 )
 
 // uia2Artifact is one APK of the pair.
@@ -203,17 +209,29 @@ func (a *ADB) StopUIA2(ctx context.Context) {
 	}
 }
 
-// EnsureUIA2Installed makes sure the right server version is on the device,
-// downloading and installing it if not.
+// EnsureUIA2Installed makes sure a server Mobium can use is on the device,
+// downloading and installing the pinned one if it is absent or older. A newer
+// one is used as it is and never replaced: another tool put it there, and
+// Android refuses the downgrade (CHALLENGES 555).
 func (a *ADB) EnsureUIA2Installed(ctx context.Context, progress func(string)) error {
 	version, err := a.InstalledUIA2Version(ctx)
 	if err != nil {
 		return err
 	}
-	if version == UIA2Version {
+	major, newer := newerUIA2(version)
+	if newer || version == UIA2Version {
 		has, err := a.hasPackage(ctx, uia2TestPkg)
 		if err != nil {
 			return err
+		}
+		switch {
+		case newer && major > uia2NewestMajor:
+			return a.uia2Refused(has, "UiAutomator2 server %s is on the device, and mobium was not run against any newer than %d.x",
+				version, uia2NewestMajor)
+		case newer && !has:
+			return a.uia2Refused(has, "UiAutomator2 server %s is on the device without %s, which starts it", version, uia2TestPkg)
+		case newer && progress != nil:
+			progress("using the device's UiAutomator2 server " + version + ", newer than mobium's " + UIA2Version)
 		}
 		if has {
 			return nil
@@ -241,6 +259,38 @@ func (a *ADB) EnsureUIA2Installed(ctx context.Context, progress func(string)) er
 		}
 	}
 	return nil
+}
+
+// newerUIA2 is a server version's major number, and whether the version is
+// newer than the pinned one. One that is not numbers is not called newer.
+func newerUIA2(version string) (major int, newer bool) {
+	parse := func(v string) ([]int, bool) {
+		var n []int
+		for _, p := range strings.Split(v, ".") {
+			i, err := strconv.Atoi(p)
+			if err != nil {
+				return nil, false
+			}
+			n = append(n, i)
+		}
+		return n, true
+	}
+	have, ok := parse(version)
+	if !ok {
+		return 0, false
+	}
+	pinned, _ := parse(UIA2Version)
+	return have[0], slices.Compare(have, pinned) > 0
+}
+
+// uia2Refused is a server that is left alone and cannot be used. Removing it is
+// for whoever put it there.
+func (a *ADB) uia2Refused(hasTest bool, format string, args ...interface{}) error {
+	remedy := fmt.Sprintf("to have mobium install its own, remove that one: adb -s %s uninstall %s", a.Serial, uia2ServerPkg)
+	if hasTest {
+		remedy += fmt.Sprintf("; adb -s %s uninstall %s", a.Serial, uia2TestPkg)
+	}
+	return mobiumerr.New(mobiumerr.Unsupported, "%s — it was left as it is; %s", fmt.Sprintf(format, args...), remedy).WithRemedy(remedy)
 }
 
 func (a *ADB) hasPackage(ctx context.Context, pkg string) (bool, error) {
