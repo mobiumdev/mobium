@@ -15,8 +15,11 @@ import (
 // (API 35): false with nothing focused, true the moment a text field took
 // focus, false again after the keyboard was hidden. The keyboard's own keys
 // never appear in the hierarchy on Android, so nothing else would say so.
+//
+// Read no further than that line: the keyboard's own dump follows it, and
+// Gboard's was 870 KB (CHALLENGES 550).
 func (a *ADB) KeyboardShown(ctx context.Context) (bool, error) {
-	out, err := a.Shell(ctx, "dumpsys", "input_method")
+	out, err := a.Shell(ctx, "dumpsys input_method 2>/dev/null | grep -m 1 mInputShown= || true")
 	if err != nil {
 		return false, err
 	}

@@ -1,8 +1,11 @@
 package device
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -24,6 +27,41 @@ func TestParseInputShownReadsARealDump(t *testing.T) {
 	// Output that does not say is not taken as "hidden".
 	if _, err := parseInputShown("Current Input Method Manager state:"); err == nil {
 		t.Error("an answer with no mInputShown was read as hidden")
+	}
+}
+
+// The keyboard's own dump follows the line, and is not read (CHALLENGES 550).
+func TestKeyboardShownStopsAtItsLine(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in adb is a shell script")
+	}
+	const rest = "head -c 1000000 /dev/zero && touch \"$0.read\""
+	for _, c := range []struct {
+		name, dump string
+		up, fails  bool
+	}{
+		{"up", "echo '  mShowRequested=true mInputShown=true'; " + rest, true, false},
+		{"hidden", "echo '      mInputShown=false'; " + rest, false, false},
+		{"not said", "echo 'Current Input Method Manager state:'", false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, body := range map[string]string{
+				"dumpsys": c.dump,
+				"adb":     `while [ "$1" != shell ]; do shift; done; shift; PATH="` + dir + `:$PATH" exec sh -c "$*"`,
+			} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			up, err := (&ADB{Path: filepath.Join(dir, "adb"), Serial: "emulator-5554"}).KeyboardShown(context.Background())
+			if up != c.up || (err != nil) != c.fails {
+				t.Errorf("up = %v, err = %v; want %v, error %v", up, err, c.up, c.fails)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "dumpsys.read")); err == nil {
+				t.Error("the whole dump was read")
+			}
+		})
 	}
 }
 
