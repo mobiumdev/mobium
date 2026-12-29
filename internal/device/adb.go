@@ -518,9 +518,10 @@ func (a *ADB) Forward(ctx context.Context, devicePort int) (int, error) {
 	return port, nil
 }
 
-// RemoveForward tears down a forward created by Forward.
+// RemoveForward tears down a forward created by Forward, also for a call that
+// was canceled, whose forward stayed (CHALLENGES 556).
 func (a *ADB) RemoveForward(ctx context.Context, localPort int) error {
-	_, err := a.Run(ctx, "forward", "--remove", fmt.Sprintf("tcp:%d", localPort))
+	_, err := a.Run(context.WithoutCancel(ctx), "forward", "--remove", fmt.Sprintf("tcp:%d", localPort))
 	return err
 }
 
