@@ -17,7 +17,7 @@ import (
 const maxBackground = 180 * time.Second
 
 // backgroundNotice is how long an absence runs before the caller is told
-// about it: the daemon's client gives up on a call silent for two minutes.
+// about it.
 const backgroundNotice = 60 * time.Second
 
 // AppStateView is the result of app_state.

@@ -145,6 +145,7 @@ func openRemote(node string) error {
 		return mobiumerr.New(mobiumerr.DeviceServer, "the forwarded socket %s is not owner-only", local)
 	}
 	remoteActive = true
+	daemon.StopRemedy = "`mobium daemon stop`, run on the node, ends a call that is stuck"
 	return os.Setenv("MOBIUM_FILES", "content")
 }
 

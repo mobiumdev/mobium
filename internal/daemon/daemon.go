@@ -17,6 +17,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mobiumdev/mobium/internal/agent"
@@ -31,16 +32,24 @@ type Daemon struct {
 	wg           sync.WaitGroup // tracks in-flight connections
 	version      string
 	startTime    time.Time
+	activityMu   sync.Mutex // not mu, which a call holds until it ends
 	lastActivity time.Time
+	running      atomic.Int32 // connections being served
 	idleTimeout  time.Duration
 	socketPath   string
 	shutdownOnce sync.Once
 	done         chan struct{}
 	shutdownDone chan struct{}
 
+	// calls is the parent of every call's context; cancelCalls ends them.
+	calls       context.Context
+	cancelCalls context.CancelFunc
+
 	// closeHandlers ends every device session. A field so a test can make it
 	// hang the way a stuck tool call makes the real one hang.
 	closeHandlers func()
+	// onCall, when a test sets it, runs before a call's work.
+	onCall func(context.Context)
 }
 
 // closeTimeout bounds closing the device sessions at shutdown. A var so
@@ -69,6 +78,7 @@ func New(opts Options) *Daemon {
 		done:         make(chan struct{}),
 		shutdownDone: make(chan struct{}),
 	}
+	d.calls, d.cancelCalls = context.WithCancel(context.Background())
 	d.closeHandlers = d.handlers.Close
 	return d
 }
@@ -137,7 +147,8 @@ func (d *Daemon) Shutdown() {
 		go func() { d.wg.Wait(); close(waitDone) }()
 		select {
 		case <-waitDone:
-		case <-time.After(10 * time.Second):
+		case <-time.After(callGrace):
+			d.cancelCalls()
 		}
 
 		// Bounded, because a tool call that never returns holds the lock
@@ -173,9 +184,9 @@ func (d *Daemon) Shutdown() {
 }
 
 func (d *Daemon) touchActivity() {
-	d.mu.Lock()
+	d.activityMu.Lock()
 	d.lastActivity = time.Now()
-	d.mu.Unlock()
+	d.activityMu.Unlock()
 }
 
 // watchIdle shuts the daemon down once nothing has used it for idleTimeout.
@@ -193,14 +204,14 @@ func (d *Daemon) watchIdle(ctx context.Context) {
 	for {
 		select {
 		case <-ticker.C:
-			// A recording in progress is use, though no call comes. Asked
-			// before d.mu is taken: the handlers have a lock of their own.
-			if d.handlers.Recording() {
+			// A recording in progress is use, though no call comes. This
+			// waits for a call in progress too, which is no idleness either.
+			if d.handlers.Recording() || d.running.Load() > 0 {
 				d.touchActivity()
 			}
-			d.mu.Lock()
+			d.activityMu.Lock()
 			idle := time.Since(d.lastActivity)
-			d.mu.Unlock()
+			d.activityMu.Unlock()
 			if idle >= d.idleTimeout {
 				d.Shutdown()
 				return
@@ -221,6 +232,17 @@ func (d *Daemon) watchIdle(ctx context.Context) {
 // so a legitimately slow install is not cut off as a wedged daemon.
 const progressMethod = "mobium/progress"
 
+// workingMethod is the notification the daemon writes while a call runs, so
+// that a client can tell a long call from a daemon that has stopped.
+const workingMethod = "mobium/working"
+
+// callGrace is how long a shutdown lets the calls in progress run on before it
+// cancels them. A var so tests can shrink it.
+var callGrace = 10 * time.Second
+
+// workingEvery is a var so tests can shrink it.
+var workingEvery = 15 * time.Second
+
 // connReadTimeout bounds how long a client may take to send its request.
 const connReadTimeout = 60 * time.Second
 
@@ -231,6 +253,8 @@ const connWriteTimeout = 60 * time.Second
 func (d *Daemon) handleConnection(conn net.Conn) {
 	defer conn.Close()
 	d.touchActivity()
+	d.running.Add(1)
+	defer func() { d.touchActivity(); d.running.Add(-1) }()
 
 	conn.SetReadDeadline(time.Now().Add(connReadTimeout))
 	// bufio.Reader grows as needed; a Scanner would cap the request size.
@@ -239,9 +263,15 @@ func (d *Daemon) handleConnection(conn net.Conn) {
 		return
 	}
 
-	// Progress notifications go out on this connection ahead of the
-	// response. The handler runs synchronously below, so these writes cannot
-	// interleave with the response write.
+	// Notifications go out on this connection ahead of the response, from the
+	// call and from the ticker below: one write at a time, and none after it.
+	var writes sync.Mutex
+	send := func(line []byte, limit time.Duration) {
+		writes.Lock()
+		defer writes.Unlock()
+		conn.SetWriteDeadline(time.Now().Add(limit))
+		fmt.Fprintf(conn, "%s\n", line)
+	}
 	notify := func(msg string) {
 		payload, err := json.Marshal(map[string]interface{}{
 			"jsonrpc": "2.0",
@@ -251,8 +281,7 @@ func (d *Daemon) handleConnection(conn net.Conn) {
 		if err != nil {
 			return
 		}
-		conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		fmt.Fprintf(conn, "%s\n", payload)
+		send(payload, 5*time.Second)
 	}
 
 	// A client sends one line and then only reads, so a read here returns
@@ -261,10 +290,14 @@ func (d *Daemon) handleConnection(conn net.Conn) {
 	// until its timeout: everything else waited behind it, and on Windows,
 	// where a named pipe takes a write only when it is read, the next command
 	// failed with "write request: i/o timeout" (CHALLENGES 375).
-	callCtx, cancelCall := watchClient(conn)
+	callCtx, cancelCall := watchClient(d.calls, conn)
 	defer cancelCall()
 
+	stopWorking := every(workingEvery, func() {
+		send([]byte(`{"jsonrpc":"2.0","method":"`+workingMethod+`"}`), 5*time.Second)
+	})
 	resp := d.handleRequest(callCtx, line, notify)
+	stopWorking()
 	if resp == nil {
 		return
 	}
@@ -272,14 +305,34 @@ func (d *Daemon) handleConnection(conn net.Conn) {
 	if err != nil {
 		return
 	}
-	conn.SetWriteDeadline(time.Now().Add(connWriteTimeout))
-	fmt.Fprintf(conn, "%s\n", data)
+	send(data, connWriteTimeout)
 }
 
-// watchClient returns a context canceled when the client on conn goes away.
+// every calls fn at each interval until the returned stop, which waits for a
+// call of fn in progress.
+func every(interval time.Duration, fn func()) (stop func()) {
+	done, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-tick.C:
+				fn()
+			case <-done:
+				return
+			}
+		}
+	}()
+	return func() { close(done); <-ended }
+}
+
+// watchClient returns a context canceled with parent, or when the client on
+// conn goes away.
 // It reads conn to find out, so it is called only once the request is read.
-func watchClient(conn net.Conn) (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithCancel(context.Background())
+func watchClient(parent context.Context, conn net.Conn) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(parent)
 	conn.SetReadDeadline(time.Time{})
 	go func() {
 		var b [1]byte
@@ -316,10 +369,19 @@ func (d *Daemon) handleRequest(callCtx context.Context, data []byte, notify func
 		return &agent.Response{JSONRPC: "2.0", ID: req.ID, Result: result}
 	}
 
+	// Status and shutdown touch no handler either, and shutdown is how a stuck
+	// call is ended: behind the lock it would wait for that call.
+	if result, rpcErr, ok := d.daemonMethods(req); ok && req.ID != nil {
+		return &agent.Response{JSONRPC: "2.0", ID: req.ID, Result: result, Error: rpcErr}
+	}
+
 	// The handlers are not safe for concurrent use, and two CLI commands can
 	// arrive at once. The progress callback targets this request's
 	// connection, so it is installed and cleared under the same lock.
 	d.mu.Lock()
+	if d.onCall != nil {
+		d.onCall(callCtx)
+	}
 	d.handlers.SetProgress(notify)
 	d.handlers.SetCallParent(callCtx)
 	result, rpcErr := agent.Route(req, d.handlers, d.version, d.daemonMethods)
