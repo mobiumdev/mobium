@@ -1207,7 +1207,7 @@ func (h *Handlers) text(ctx context.Context, args map[string]interface{}) (*Tool
 		// hiding the keyboard can.
 		if kb, ok := mobiumdriver.AsKeyboard(s.driver); ok && mobiumerr.CodeOf(err) == mobiumerr.NoSuchElement && !isNearMiss(err) {
 			if shown, kerr := kb.KeyboardShown(ctx); kerr == nil && shown {
-				return nil, keyboardOver(loc, false)
+				return nil, h.missWithKeyboardUp(ctx, s, tree, loc)
 			}
 		}
 		return nil, err
@@ -1666,6 +1666,48 @@ func keyboardOver(loc uitree.Locator, covered bool) error {
 		WithDetail("keyboard", true)
 }
 
+// keyboardSheetOver is keyboardOver for a keyboard whose window takes touches
+// all over the screen, not only on its keys.
+func keyboardSheetOver(loc uitree.Locator, covered bool) error {
+	const over = "the keyboard has something over the whole screen, such as a sheet of its own"
+	if covered {
+		return failedCheck(mobiumerr.ElementNotReachable, loc, checkReceivesEvents, over, "hide it first: "+hideKeyboard).
+			WithRemedy(hideKeyboardRemedy).
+			WithDetail("locator", loc.String()).
+			WithDetail("keyboard", true)
+	}
+	return mobiumerr.New(mobiumerr.NoSuchElement, "no element matches %s, and "+over+" — hide it and try again: "+hideKeyboard, loc).
+		WithRemedy(hideKeyboardRemedy).
+		WithDetail("locator", loc.String()).
+		WithDetail("keyboard", true)
+}
+
+// fillsScreen says whether r is nearly all of the screen t was read from. The
+// sheet in CHALLENGES 557 filled 94% of it, and the keys 37%.
+func fillsScreen(r uitree.Rect, t *uitree.Tree) bool {
+	screen := displayOf(t)
+	if screen.Empty() {
+		return false
+	}
+	// uiautomator's dump does not give the display, so under a dialog this is
+	// the dialog's window, which the keys are wider than.
+	screen = uitree.Rect{X2: max(screen.X2, r.X2), Y2: max(screen.Y2, r.Y2)}
+	return r.Width()*5 >= screen.Width()*4 && r.Height()*5 >= screen.Height()*4
+}
+
+// missWithKeyboardUp is the miss for loc on Android while the keyboard is up.
+func (h *Handlers) missWithKeyboardUp(ctx context.Context, s *session, t *uitree.Tree, loc uitree.Locator) error {
+	if kr, ok := mobiumdriver.AsKeyboardRegioner(s.driver); ok {
+		regions, _ := kr.KeyboardRegions(ctx)
+		for _, r := range regions {
+			if fillsScreen(r, t) {
+				return keyboardSheetOver(loc, false)
+			}
+		}
+	}
+	return keyboardOver(loc, false)
+}
+
 // nonEditableRoles are the roles that are certainly not a text field. Typing
 // into one was passed to the server, which answered UiAutomator2's "invalid
 // element state: Cannot set the element to 'hello'" — measured on a Pixel 8
@@ -2095,6 +2137,9 @@ func (h *Handlers) keyboardOverTarget(ctx context.Context, s *session, n *uitree
 			if lerr != nil {
 				loc = uitree.Locator{Kind: uitree.KindText, Value: target}
 			}
+			if fillsScreen(r, t) {
+				return keyboardSheetOver(loc, true)
+			}
 			return keyboardOver(loc, true)
 		}
 	}
@@ -2427,7 +2472,7 @@ func (h *Handlers) resolveNodeOnce(ctx context.Context, s *session, target strin
 			android := tree == nil || tree.Root == nil || !uitree.IsIOS(tree.Root)
 			if kb, ok := mobiumdriver.AsKeyboard(s.driver); ok && android && mobiumerr.CodeOf(resolveErr) == mobiumerr.NoSuchElement && !isNearMiss(resolveErr) {
 				if shown, kerr := kb.KeyboardShown(ctx); kerr == nil && shown {
-					return nil, nil, keyboardOver(loc, false)
+					return nil, nil, h.missWithKeyboardUp(ctx, s, tree, loc)
 				}
 			}
 			// The search moved the list, so the miss says how far, and the

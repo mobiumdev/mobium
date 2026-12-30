@@ -295,7 +295,7 @@ func contextsOn(ctx context.Context, adb *device.ADB, s Socket, wait time.Durati
 	if err != nil {
 		return "", nil, err
 	}
-	defer adb.RemoveForward(ctx, port)
+	defer adb.RemoveForward(context.WithoutCancel(ctx), port)
 	// Not the context the forward is removed with, which must outlive it.
 	ask, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
@@ -391,7 +391,7 @@ func CloseTarget(ctx context.Context, adb *device.ADB, socket, targetID string) 
 	if err != nil {
 		return err
 	}
-	defer adb.RemoveForward(ctx, port)
+	defer adb.RemoveForward(context.WithoutCancel(ctx), port)
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
