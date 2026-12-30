@@ -423,12 +423,19 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
 	}
 	// heard is every utterance in the log so far; anything else is new.
 	heard := map[[3]int64]bool{}
-	lastFocus := ""
+	last := []device.Spoken{}
 	for _, sp := range spoken {
 		heard[sp.Key()] = true
 		if sp.Focus {
-			lastFocus = sp.Text
+			last = []device.Spoken{sp}
 		}
+	}
+	lastFocus := ""
+	if len(last) > 0 {
+		if err := adb.WholeSentences(ctx, last); err != nil {
+			return nil, err
+		}
+		lastFocus = last[0].Text
 	}
 	view := &SpeechView{Device: s.dev.Serial, ScreenReader: "TalkBack", Steps: []SpeechStep{}}
 	tree, err := s.driver.Snapshot(ctx)
@@ -473,7 +480,11 @@ func (h *Handlers) talkBackSpeech(ctx context.Context, s *session, target string
 				if !heard[sp.Key()] {
 					heard[sp.Key()] = true
 					if sp.Focus && said == "" {
-						said = sp.Text
+						one := []device.Spoken{sp}
+						if err := adb.WholeSentences(ctx, one); err != nil {
+							return "", nil, err
+						}
+						said = one[0].Text
 					}
 				}
 			}
@@ -807,6 +818,9 @@ func (h *Handlers) speechListen(ctx context.Context, s *session, action string) 
 		}
 		if time.Since(last) < listenQuiet {
 			view.StillTalking = true
+		}
+		if err := adb.WholeSentences(ctx, said); err != nil {
+			return nil, err
 		}
 		tree, err := s.driver.Snapshot(ctx)
 		if err != nil {

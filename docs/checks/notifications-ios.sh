@@ -19,6 +19,7 @@
 # A real iPhone's Notification Center is its owner's, so on a phone the
 # check asserts only that it is refused, with the reason, and reads nothing.
 # Needs MobiumApp installed and allowed to notify on the simulator.
+# Its Dialog Demo asks; if a no was already given, reinstall it first.
 set -e
 DEV="$1"
 if [ -z "$DEV" ]; then echo "usage: $0 <udid>" >&2; exit 2; fi

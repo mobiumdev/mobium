@@ -68,3 +68,32 @@ func TestTalkBackHeardKnowsTheLastWord(t *testing.T) {
 		t.Errorf("a word line was read as an utterance: %d utterances", len(spoken))
 	}
 }
+
+// As TalkBack 16 logged one sentence on the Android 16 emulator: planned
+// whole, then said in two fragments, the second 0.6 s after the first.
+const (
+	talkBack16Plan = `         1798617767.396  3422  3422 D talkback: Pipeline: execute() feedback=Feedback{eventId=type:EVENT_TYPE_ACCESSIBILITY subtype:TYPE_VIEW_ACCESSIBILITY_FOCUSED displayId:0 time:502475, failovers=[Part= speech= action=SPEAK  text="Save button. Button"  options= earcons=[2132017175]  queueMode=INTERRUPT/FLUSH_ALL    hint= null    ]}
+`
+	talkBack16First = `         1798617767.403  3422  3422 V talkback: SpeechControllerImpl: Speaking fragment text="Save button", utteranceId=talkback_20, TtsSpan=null, locale=en_US, event=type:EVENT_TYPE_ACCESSIBILITY subtype:TYPE_VIEW_ACCESSIBILITY_FOCUSED displayId:0 time:502475
+`
+	talkBack16Second = `         1798617768.022  3422  3422 V talkback: SpeechControllerImpl: Speaking fragment text="Button", utteranceId=talkback_20, TtsSpan=null, locale=null, event=type:EVENT_TYPE_ACCESSIBILITY subtype:TYPE_VIEW_ACCESSIBILITY_FOCUSED displayId:0 time:502475
+`
+)
+
+func TestASentenceIsWholeFromItsFirstFragment(t *testing.T) {
+	other := strings.Replace(talkBack16Plan, "time:502475", "time:499999", 1)
+	for _, c := range []struct{ name, spoken, plan, want string }{
+		{"first fragment", talkBack16First, talkBack16Plan, "Save button. Button"},
+		{"both", talkBack16First + talkBack16Second, talkBack16Plan, "Save button. Button"},
+		{"planned for another event", talkBack16First, other, "Save button"},
+		{"no plan logged", talkBack16First + talkBack16Second, "", "Save button Button"},
+	} {
+		got, err := parseTalkBackSpoken([]byte(c.spoken))
+		if err != nil || len(got) != 1 {
+			t.Fatalf("%s: %+v, %v; want one utterance", c.name, got, err)
+		}
+		if err := completeSentences(got, []byte(c.plan)); err != nil || got[0].Text != c.want {
+			t.Errorf("%s: %q, %v; want %q", c.name, got[0].Text, err, c.want)
+		}
+	}
+}
