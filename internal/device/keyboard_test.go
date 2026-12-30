@@ -37,7 +37,8 @@ func TestKeyboardShownStopsAtItsLine(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the stand-in adb is a shell script")
 	}
-	const rest = "head -c 1000000 /dev/zero && touch \"$0.read\""
+	// Text, as a dump is: GNU grep may answer "binary file matches" for zeros.
+	const rest = "yes | head -c 1000000 && touch \"$0.read\""
 	for _, c := range []struct {
 		name, dump string
 		up, fails  bool
