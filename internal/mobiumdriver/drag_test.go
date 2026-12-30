@@ -72,18 +72,26 @@ func TestDoubleTapActionsPressTwiceWithoutMoving(t *testing.T) {
 	}
 }
 
+var dragChains = map[string]func(x1, y1, x2, y2 int, hold, move time.Duration) []map[string]interface{}{
+	"uiautomator2": dragHoldActions, "wda": wdaDragActions,
+}
+
 // A drag holds at both ends, and the first hold is the one that picks
 // anything up: Android's long-press timeout is 500ms by default and a
 // drag-to-reorder list arms on it, so a chain that starts traveling sooner
 // scrolls the list and reports success.
 func TestDragHoldsAtBothEnds(t *testing.T) {
-	chain := dragHoldActions(100, 200, 700, 900, 700*time.Millisecond, 800*time.Millisecond)
+	for driver, build := range dragChains {
+		t.Run(driver, func(t *testing.T) {
+			holdsAtBothEnds(t, build(100, 200, 700, 900, 700*time.Millisecond, 800*time.Millisecond))
+		})
+	}
+}
+
+func holdsAtBothEnds(t *testing.T, chain []map[string]interface{}) {
 
 	if chain[1]["type"] != "pointerDown" {
 		t.Fatalf("second action is %v, want pointerDown", chain[1]["type"])
-	}
-	if chain[2]["type"] != "pause" {
-		t.Fatalf("nothing is held after the press: %v", chain[2]["type"])
 	}
 	if got := chain[2]["duration"].(int64); got != 700 {
 		t.Errorf("opening hold is %dms, want 700", got)
@@ -93,8 +101,22 @@ func TestDragHoldsAtBothEnds(t *testing.T) {
 	if last["type"] != "pointerUp" {
 		t.Errorf("chain ends with %v, want pointerUp", last["type"])
 	}
-	if penult["type"] != "pause" {
-		t.Errorf("the finger lifts in the same frame as it arrives: %v", penult["type"])
+	if penult["type"] != "pause" || penult["duration"] != int64(700) {
+		t.Errorf("the finger lifts after %v, want a 700ms pause", penult)
+	}
+}
+
+func TestWDADragStepCountIsBounded(t *testing.T) {
+	for x2, want := range map[int]int{10: 5, 1000: 20, 100000: 40} {
+		n := -2 // the move to the start and the opening hold are not steps
+		for _, a := range wdaDragActions(0, 0, x2, 0, time.Second, time.Second) {
+			if a["type"] == "pointerMove" {
+				n++
+			}
+		}
+		if n != want {
+			t.Errorf("a %dpx drag makes %d steps, want %d", x2, n, want)
+		}
 	}
 }
 
@@ -103,7 +125,14 @@ func TestDragHoldsAtBothEnds(t *testing.T) {
 // server's business, and a drop target that highlights on hover needs them to
 // exist — so they are sent rather than hoped for.
 func TestDragStepsAndLandsExactlyOnTheTarget(t *testing.T) {
-	chain := dragHoldActions(100, 200, 700, 900, 700*time.Millisecond, 800*time.Millisecond)
+	for driver, build := range dragChains {
+		t.Run(driver, func(t *testing.T) {
+			landsOnTheTarget(t, build(100, 200, 700, 900, 700*time.Millisecond, 800*time.Millisecond))
+		})
+	}
+}
+
+func landsOnTheTarget(t *testing.T, chain []map[string]interface{}) {
 
 	var moves []map[string]interface{}
 	for _, a := range chain {
@@ -127,23 +156,19 @@ func TestDragStepsAndLandsExactlyOnTheTarget(t *testing.T) {
 	}
 }
 
-// A short drag still needs enough events to be a hover, and a long one must
-// not turn into an unbounded payload.
-func TestDragStepCountIsBounded(t *testing.T) {
-	count := func(x2, y2 int) int {
-		n := 0
-		for _, a := range dragHoldActions(0, 0, x2, y2, time.Second, time.Second) {
+// A quick drag still needs enough events to be a hover, and a slow one keeps
+// them coming.
+func TestDragStepCountFollowsTheTravelTime(t *testing.T) {
+	for travel, want := range map[time.Duration]int{100 * time.Millisecond: 5, 800 * time.Millisecond: 20, 4 * time.Second: 100} {
+		n := -1 // the move to the start is not a step
+		for _, a := range dragHoldActions(0, 0, 10, 0, time.Second, travel) {
 			if a["type"] == "pointerMove" {
 				n++
 			}
 		}
-		return n - 1 // the move to the start is not a step
-	}
-	if got := count(10, 0); got < 5 {
-		t.Errorf("a 10px drag makes %d steps, want at least 5", got)
-	}
-	if got := count(100000, 0); got > 40 {
-		t.Errorf("a very long drag makes %d steps, want at most 40", got)
+		if n != want {
+			t.Errorf("a %s travel makes %d steps, want %d", travel, n, want)
+		}
 	}
 }
 

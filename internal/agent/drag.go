@@ -90,7 +90,7 @@ func (h *Handlers) dragOn(ctx context.Context, s *session, args map[string]inter
 			return nil, err
 		}
 		delete(h.refs, s.dev.Serial)
-		return Result(fmt.Sprintf("dragged (%d,%d) to (%d,%d), holding %s at each end — "+
+		return Result(fmt.Sprintf("dragged (%d,%d) to (%d,%d), asked to hold %s at each end — "+
 			"the gesture was delivered; whether anything was picked up or accepted is "+
 			"the app's own state, so map the screen again to see it",
 			x1, y1, x2, y2, hold),
@@ -126,7 +126,7 @@ func (h *Handlers) dragOn(ctx context.Context, s *session, args map[string]inter
 		}
 		delete(h.refs, s.dev.Serial)
 		return Result(fmt.Sprintf("dragged %s at (%d,%d) onto %s at (%d,%d) in %s, "+
-			"holding %s at each end — the gesture was delivered; whether the drop "+
+			"asked to hold %s at each end — the gesture was delivered; whether the drop "+
 			"was accepted is the page's own state, so map again to see it",
 			from, ax, ay, to, bx, by, s.webCtx, hold),
 			DragView{From: from, To: to, X1: ax, Y1: ay, X2: bx, Y2: by,
@@ -168,7 +168,7 @@ func (h *Handlers) dragOn(ctx context.Context, s *session, args map[string]inter
 	// displaced.
 	delete(h.refs, s.dev.Serial)
 
-	return Result(fmt.Sprintf("dragged %s at (%d,%d) onto %s at (%d,%d), holding %s at "+
+	return Result(fmt.Sprintf("dragged %s at (%d,%d) onto %s at (%d,%d), asked to hold %s at "+
 		"each end — the gesture was delivered; whether the drop was accepted is the "+
 		"app's own state, so map the screen again to see it",
 		from, sx, sy, to, dx, dy, hold),
@@ -186,7 +186,8 @@ type DragView struct {
 	Y2   int    `json:"y2"`
 	// HoldMS is reported because it is the argument most likely to be wrong:
 	// a drag that picks nothing up is usually one that did not hold long
-	// enough, and a number in the answer is what makes that adjustable.
+	// enough, and a number in the answer is what makes that adjustable. Both
+	// times are the ones asked for: no driver says what it delivered.
 	HoldMS     int `json:"hold_ms"`
 	DurationMS int `json:"duration_ms"`
 }
