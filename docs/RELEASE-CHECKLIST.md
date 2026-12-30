@@ -71,7 +71,19 @@ the other checks that run on a phone passed or refused correctly, except:
 - **Not run:** `siri.sh`, `pocketcasts-ios.sh`, and what needs Xcode 27.1
   (location, text size).
 
-Still to run: the Pixel, Windows, and the end-to-end items on it.
+**The Pixel half, 2026-12-30**, on a Pixel 8 Pro, Android 17: 37 checks, no new
+defect. `calculator.sh` met a tip Calculator 10 shows once, and `autowait.sh`
+took a piece of confetti that had gone for one still falling; both are fixed. The
+owner's settings read back as found.
+
+- **Give each check its own session.** Run under one `MOBIUM_SESSION`, the checks
+  after `gestures.sh` kept its `--driver uiautomator`, and `slider.sh` and
+  `range-slider.sh` failed: that driver reads no slider's value.
+- **Not run:** `clock-timer.sh`, which can cancel the owner's alarms,
+  `assistant.sh`, whose requests go to the owner's account, `twa.sh`,
+  `graybox-biometric.sh`, and the checks that leave tabs in the owner's Chrome.
+
+Still to run: Windows.
 
 **The first full run: 2026-09-25**, on a Pixel 7 AVD (API 35), an iPhone 17 Pro
 simulator (iOS 26.5) and an iPhone 15 Plus (iOS 26.6.2): 29 minutes by the

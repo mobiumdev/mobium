@@ -181,7 +181,8 @@ e.sort(key=lambda x: x["bounds"]["y1"]); print(e[0]["label"].replace(" ","") if 
   [ -n "$piece" ] || fail "no piece of exposed confetti was on screen to aim at, in $looks looks"
   out=$($M tap "testid=$piece" 2>&1) && fail "a piece that never holds still was tapped: $out"
   echo "$out" | grep -q "still moving" && break
-  echo "$out" | grep -q "no element matches testid=$piece" || fail "the refusal did not say it was moving: $out"
+  # Gone, or gone with confetti20 to 29 left for confetti2 to match.
+  echo "$out" | grep -qE "no element matches testid=$piece|testid=$piece matches [0-9]+ elements" || fail "the refusal did not say it was moving: $out"
   [ $tries -lt 3 ] || fail "three pieces in a row left the screen before the verdict: $out"
   sleep 10
 done

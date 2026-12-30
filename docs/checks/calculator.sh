@@ -42,6 +42,8 @@ step() { # step <label> <expected formula>
 echo "--- $DEV"
 $M terminate com.google.android.calculator >/dev/null
 $M launch com.google.android.calculator >/dev/null
+# Calculator 10 shows a tip about converting units once, over the keys.
+if ! $M wait "label=all clear" --timeout 5s >/dev/null 2>&1; then $M tap "text=Done" >/dev/null 2>&1 || true; fi
 $M wait "label=all clear" --timeout 15s >/dev/null
 $M tap "label=all clear" >/dev/null
 
