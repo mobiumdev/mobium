@@ -13,6 +13,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -417,6 +418,7 @@ func TestAnUnstatedDeveloperModeIsNotCalledOff(t *testing.T) {
 // is no answer about any app: not "not installed", and nothing to uninstall
 // by. CHALLENGES 538.
 func TestAnEmptyPhoneAppListIsAnError(t *testing.T) {
+	phoneAnswers(t, nil, errors.New("no phone"))
 	const id = "dev.mobium.mobiumapp"
 	d, calls := fakeDevicectl(t, `  *"info apps"*) echo '{"info":{"outcome":"success"},"result":{"apps":[]}}' ;;`)
 	ctx := context.Background()
@@ -440,5 +442,45 @@ func TestAnEmptyPhoneAppListIsAnError(t *testing.T) {
 	}
 	if err := d.UninstallApp(ctx, id); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
 		t.Errorf("an app that is not on the list: %v", err)
+	}
+}
+
+func phoneAnswers(t *testing.T, apps []map[string]any, err error) {
+	t.Helper()
+	was := lockdownApps
+	lockdownApps = func(context.Context, string) ([]map[string]any, error) { return apps, err }
+	t.Cleanup(func() { lockdownApps = was })
+}
+
+// With Xcode 26.5, devicectl lists no apps for a phone on iOS 27.2.1, and the
+// phone's installation service lists them all. CHALLENGES 568.
+func TestAnEmptyAppListIsAskedOfThePhone(t *testing.T) {
+	const dir = "/private/var/containers/Bundle/Application/0000/"
+	phoneAnswers(t, lookupApps(map[string]any{"Status": "Complete", "LookupResult": map[string]any{
+		"dev.mobium.mobiumapp":  map[string]any{"ApplicationType": "User", "CFBundleDisplayName": "MobiumApp", "CFBundleShortVersionString": "1.0.0", "Path": dir + "MobiumApp.app"},
+		"com.apple.Preferences": map[string]any{"ApplicationType": "System", "CFBundleName": "Settings"},
+		"com.apple.hidden":      map[string]any{"ApplicationType": "System", "SBAppTags": []any{"hidden"}},
+	}}), nil)
+	d, calls := fakeDevicectl(t, `  *"info apps"*) echo '{"info":{"outcome":"success"},"result":{"apps":[]}}' ;;
+  *"info processes"*) echo '{"info":{"outcome":"success"},"result":{"runningProcesses":[{"processIdentifier":7,"executable":"file://`+dir+`MobiumApp.app/MobiumApp"}]}}' ;;`)
+	ctx := context.Background()
+	user, err := d.ListApps(ctx, false)
+	if err != nil || len(user) != 1 || user[0] != (InstalledApp{ID: "dev.mobium.mobiumapp", Name: "MobiumApp", Version: "1.0.0"}) {
+		t.Errorf("the user's apps = %+v, %v", user, err)
+	}
+	all, err := d.ListApps(ctx, true)
+	if err != nil || len(all) != 2 {
+		t.Errorf("with Apple's, without the hidden one = %+v, %v", all, err)
+	}
+	if pid, err := d.AppPID(ctx, "dev.mobium.mobiumapp"); err != nil || pid != 7 {
+		t.Errorf("AppPID = %d, %v", pid, err)
+	}
+	if err := d.UninstallApp(ctx, "com.example.not.installed"); mobiumerr.CodeOf(err) != mobiumerr.InvalidArgument {
+		t.Errorf("an app that is not there: %v", err)
+	}
+	for _, c := range calls() {
+		if strings.Contains(c, "uninstall") {
+			t.Errorf("uninstalled an app that is not there: %s", c)
+		}
 	}
 }
