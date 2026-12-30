@@ -37,6 +37,10 @@ type SessionView struct {
 	// Discarded names what end threw away unsaved: a screen recording, an
 	// audio capture. CHALLENGES 388.
 	Discarded []string `json:"discarded,omitempty"`
+	// PutBack names what end restored as the session found it, and NotPutBack
+	// what it could not, with why. CHALLENGES 563.
+	PutBack    []string `json:"put_back,omitempty"`
+	NotPutBack []string `json:"not_put_back,omitempty"`
 	// Lacks is what start's device cannot do, by capability name, with why:
 	// what a test runner reads to skip a test that needs one.
 	Lacks map[string]string `json:"lacks,omitempty"`
@@ -244,7 +248,7 @@ func (h *Handlers) sessionEnd(args map[string]interface{}) (*ToolsCallResult, er
 	view := SessionView{Action: "end", Device: s.dev.Serial, Platform: sessionPlatform(s), Driver: string(s.backend), Ended: true}
 	closed, stopped := h.stopLaunched(s)
 	view.ClosedTabs = closed
-	restored := h.restoreNetwork(s)
+	h.restoreNetwork(s)
 	// What the end discards, said with it: the capture went without a word,
 	// and only a later status told anyone. CHALLENGES 283.
 	discarded := s.discards()
@@ -256,12 +260,16 @@ func (h *Handlers) sessionEnd(args map[string]interface{}) (*ToolsCallResult, er
 	delete(h.lastMaps, s.dev.Serial)
 	delete(h.dialogRules, s.dev.Serial)
 	view.Sessions = h.openSessions()
-	text := fmt.Sprintf("session ended on %s; anything it changed for the session is put back", view.Device)
+	view.PutBack, view.NotPutBack = s.putBack, s.notPutBack
+	text := "session ended on " + view.Device
+	if len(s.putBack) > 0 {
+		text += "; put back: " + strings.Join(s.putBack, ", ")
+	}
+	if len(s.notPutBack) > 0 {
+		text += "; NOT put back: " + strings.Join(s.notPutBack, ", ")
+	}
 	if closed > 0 {
 		text += fmt.Sprintf("; closed the %d tab(s) it opened", closed)
-	}
-	if restored {
-		text += "; the network is as it was before app_network changed it"
 	}
 	text += discardedText(discarded)
 	switch {

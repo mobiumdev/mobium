@@ -63,7 +63,7 @@ accessibility settings — and stops the app it launched:
 
 ```
 $ mobium session end
-session ended on emulator-5554; anything it changed for the session is put back; dev.mobium.mobiumapp, which the session launched, was stopped
+session ended on emulator-5554; dev.mobium.mobiumapp, which the session launched, was stopped
 ```
 
 A session is not required: any command opens one on first use. Starting one

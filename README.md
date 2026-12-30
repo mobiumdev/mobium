@@ -387,7 +387,8 @@ err = dev.Tap(ctx, el.Ref)
 ```
 
 `start` opens the session on the device and launches the app fresh; `quit`
-ends it and puts back anything it changed for the session. On the command line they are `mobium session start` and
+ends it and puts back what it changed for the session, such as accessibility
+settings and network conditions. On the command line they are `mobium session start` and
 `mobium session end`.
 
 Every client spawns `mobium pipe`, which forwards to the shared daemon: a

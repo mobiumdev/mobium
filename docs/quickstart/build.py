@@ -66,7 +66,7 @@ CLIENTS = [
         "notes": [
             "The server holds one session per device for as long as it runs. An agent's "
             "client ends it by closing the server's stdin when the agent exits, which "
-            "also puts back anything the session changed.",
+            "also puts back the session's accessibility settings and network conditions.",
             "A tool that fails answers with `isError` and a code in "
             "`structuredContent`, never a JSON-RPC error: the agent reads the "
             "explanation and decides what to do. [The MCP guide](../guides/mcp.md) "

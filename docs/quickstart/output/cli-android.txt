@@ -8,4 +8,4 @@ session started on emulator-5556 (android, uiautomator2); com.android.settings w
 tapped @e4 at (540, 713)
 text=Airplane mode is visible after 1.156s — @e5 Airplane mode (switch, unchecked)
 saved /tmp/quickstart/quickstart-android.png (131411 bytes)
-session ended on emulator-5556; anything it changed for the session is put back; com.android.settings, which the session launched, was stopped
+session ended on emulator-5556; com.android.settings, which the session launched, was stopped

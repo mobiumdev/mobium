@@ -148,7 +148,7 @@ waiting for the UiAutomator2 server to start...
 → app_screenshot {"path": "quickstart-android.png"}
   saved quickstart-android.png
 → app_session {"action": "end"}
-  session ended on emulator-5556; anything it changed for the session is put back; com.android.settings, which the session launched, was stopped
+  session ended on emulator-5556; com.android.settings, which the session launched, was stopped
 ```
 
 | After start | After the tap |
@@ -181,7 +181,7 @@ the simulator is on its home screen: a new session starts WebDriverAgent, whose 
 → app_screenshot {"path": "quickstart-ios.png"}
   saved quickstart-ios.png
 → app_session {"action": "end"}
-  session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; anything it changed for the session is put back; com.apple.Preferences, which the session launched, was stopped
+  session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; com.apple.Preferences, which the session launched, was stopped
 ```
 
 | After start | After the tap |
@@ -192,7 +192,7 @@ The first start on a device is slow: it installs the UiAutomator2 server on Andr
 
 ## Notes
 
-- The server holds one session per device for as long as it runs. An agent's client ends it by closing the server's stdin when the agent exits, which also puts back anything the session changed.
+- The server holds one session per device for as long as it runs. An agent's client ends it by closing the server's stdin when the agent exits, which also puts back the session's accessibility settings and network conditions.
 - A tool that fails answers with `isError` and a code in `structuredContent`, never a JSON-RPC error: the agent reads the explanation and decides what to do. [The MCP guide](../guides/mcp.md) shows an agent at work, the handshake, every kind of answer, and sharing a device with the command line.
 - With more than one device of the session's platform running — two Android devices, or two among the booted simulators and attached iPhones — `start` refuses to guess and lists them. One Android device and one iOS device are not ambiguous: the platform picks. Name one with `MOBIUM_DEVICE=<serial or UDID>`, which the example passes on as the device.
 

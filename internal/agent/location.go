@@ -263,7 +263,7 @@ func (s *session) clearPhoneLocation() {
 	if ctrl, ok := mobiumdriver.AsGeolocation(s.driver); ok {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_ = ctrl.ClearLocation(ctx) // a device that has gone is a device nothing more can be done to
+		s.restored("location", ctrl.ClearLocation(ctx))
 	}
 }
 

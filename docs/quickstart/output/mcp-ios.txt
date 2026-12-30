@@ -15,4 +15,4 @@ the simulator is on its home screen: a new session starts WebDriverAgent, whose 
 → app_screenshot {"path": "quickstart-ios.png"}
   saved quickstart-ios.png
 → app_session {"action": "end"}
-  session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; anything it changed for the session is put back; com.apple.Preferences, which the session launched, was stopped
+  session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; com.apple.Preferences, which the session launched, was stopped

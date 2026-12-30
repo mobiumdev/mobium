@@ -98,9 +98,11 @@ func (s *session) restoreAppearance() {
 	if ctrl, ok := mobiumdriver.AsAppearance(s.driver); ok {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		if now, err := ctrl.Appearance(ctx); err != nil || now != s.appearanceFound {
-			_ = ctrl.SetAppearance(ctx, s.appearanceFound) // a device that has gone is a device nothing more can be done to
+		now, err := ctrl.Appearance(ctx)
+		if err != nil || now != s.appearanceFound {
+			err = ctrl.SetAppearance(ctx, s.appearanceFound)
 		}
+		s.restored("appearance", err)
 	}
 	s.appearanceFound = ""
 }

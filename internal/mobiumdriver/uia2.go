@@ -80,7 +80,9 @@ var carSystemBars = []string{"com.android.systemui"}
 
 // NewUIA2 prepares a driver. Nothing touches the device until Start.
 func NewUIA2(adb *device.ADB) *UIA2 {
-	return &UIA2{adb: adb, w3c: newW3CClient(requestTimeout)}
+	u := &UIA2{adb: adb, w3c: newW3CClient(requestTimeout)}
+	u.w3c.lost = adb.Lost
+	return u
 }
 
 func (u *UIA2) Name() string { return "android/uiautomator2" }

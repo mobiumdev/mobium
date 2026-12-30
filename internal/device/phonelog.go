@@ -194,7 +194,7 @@ func (p *PhoneLog) add(e phoneLogEntry) {
 	}
 	p.entries = append(p.entries, e)
 	if p.gray != nil {
-		p.gray.Feed(e.Message, now)
+		p.gray.Feed(e.Message, e.PID, now)
 	}
 }
 

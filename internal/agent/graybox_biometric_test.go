@@ -33,7 +33,7 @@ func (d *bioPhone) LaunchGrayBox(ctx context.Context, app string) error { return
 func (d *bioPhone) GrayBox() *device.GrayBox                            { return d.gray }
 
 func (d *bioPhone) say(line string) {
-	d.gray.Feed("MOBIUM-GRAYBOX "+line+" t=1", time.Now())
+	d.gray.Feed("MOBIUM-GRAYBOX "+line+" t=1", 1, time.Now())
 }
 
 // ask is the app's sign-in calling GrayBox.authenticate.

@@ -370,7 +370,7 @@ func TestNotAnsweringADBNamesTheDevice(t *testing.T) {
 		"emulator-5554":  "`mobium shutdown emulator-5554`, which ends a frozen emulator too",
 		"1A2B3C4D5E6F7G": "`adb -s 1A2B3C4D5E6F7G shell true`",
 	} {
-		e, _ := mobiumerr.As(notAnsweringADB(serial, cause))
+		e, _ := mobiumerr.As(device.NotAnsweringADB(serial, cause))
 		if e == nil || e.Code != mobiumerr.DeviceNotReady || strings.Contains(e.Error(), "--driver") || !strings.Contains(e.Remedy, want) {
 			t.Errorf("%s: %v (remedy %q)", serial, e, e.Remedy)
 		}

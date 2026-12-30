@@ -1795,7 +1795,8 @@ func GetToolSchemas() []Tool {
 				"argument to read. Dark mode renders every screen differently and is where " +
 				"contrast and hard-coded colors break, so it is worth checking a flow in " +
 				"both. Android also accepts \"auto\"; iOS does not and says so. On a real iPhone " +
-				"it is set through Xcode 27.1's devicectl and put back when the session ends. " +
+				"it is set through Xcode 27.1's devicectl and put back when the session ends; on a simulator " +
+				"and Android it stays as set. " +
 				"Changing it invalidates the refs from the previous screen.",
 			InputSchema: map[string]interface{}{
 				"type": "object",
