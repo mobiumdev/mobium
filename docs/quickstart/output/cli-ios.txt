@@ -9,4 +9,4 @@ session started on B2580DC0-1C76-4B2E-ADD3-802A58033078 (ios, wda); com.apple.Pr
 tapped @e4 at (603, 1219)
 label=About,role=button is visible after 447ms — @e2 About (button)
 saved /tmp/quickstart/quickstart-ios.png (309298 bytes)
-session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; anything it changed for the session is put back; com.apple.Preferences, which the session launched, was stopped
+session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; com.apple.Preferences, which the session launched, was stopped

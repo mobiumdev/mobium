@@ -65,6 +65,9 @@ func commandTimeout(args []string) time.Duration {
 	if len(args) > 0 && args[0] == "install" {
 		return InstallTimeout
 	}
+	if len(args) > 0 && args[0] == "bootstatus" {
+		return emulatorBootTimeout // simctl's wait for a whole boot (CHALLENGES 566)
+	}
 	return defaultTimeout
 }
 
@@ -248,10 +251,61 @@ func unreachable(serial, stderr string) error {
 		return nil
 	}
 	remedy := "reconnect it and check `adb devices`, then retry"
-	if networkSerial(serial) {
+	if strings.HasPrefix(serial, "emulator-") {
+		remedy = "check `adb devices`; if it has quit, start it again with `mobium boot <its AVD>`, then retry"
+	} else if networkSerial(serial) {
 		remedy = reconnect(serial)
 	}
 	return mobiumerr.New(mobiumerr.DeviceNotReady, "%s cannot be reached: %s — %s", serial, m[1], remedy).WithRemedy(remedy)
+}
+
+// NotAnsweringADB is a device that did not answer adb in time: frozen, hung
+// or overloaded. Every Android driver goes through adb, so the remedy is the
+// device, never another driver.
+func NotAnsweringADB(serial string, cause error) error {
+	remedy := fmt.Sprintf("check it answers: `adb -s %s shell true`; a phone may need unlocking, its cable, "+
+		"or a restart", serial)
+	if strings.HasPrefix(serial, "emulator-") {
+		remedy = fmt.Sprintf("restart it: `mobium shutdown %s`, which ends a frozen emulator too, then "+
+			"`mobium boot <its AVD>`", serial)
+	}
+	return mobiumerr.New(mobiumerr.DeviceNotReady, "%s is not answering adb (%v) — frozen, hung or "+
+		"overloaded; every Android driver goes through adb, so another one cannot help", serial, cause).
+		WithRemedy(remedy)
+}
+
+// lostWindow is how long Lost goes on asking a device adb cannot find: an adb
+// server that was restarted lists nothing for a moment. lostAnswer bounds
+// one question to a device that may be frozen.
+const (
+	lostWindow = 3 * time.Second
+	lostAnswer = 5 * time.Second
+)
+
+// Lost says why the device cannot be reached through adb, or nil when it
+// answers.
+func (a *ADB) Lost(ctx context.Context) error {
+	for end := time.Now().Add(lostWindow); ; {
+		actx, cancel := context.WithTimeout(ctx, lostAnswer)
+		_, err := a.Shell(actx, "true")
+		cancel()
+		e, ok := mobiumerr.As(err)
+		switch {
+		case !ok || ctx.Err() != nil:
+			return nil
+		case e.Code == mobiumerr.Timeout:
+			return NotAnsweringADB(a.Serial, mobiumerr.New(mobiumerr.Timeout, "no answer in %s", lostAnswer))
+		case e.Code != mobiumerr.DeviceNotReady:
+			return nil
+		case time.Now().After(end):
+			return e
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
 }
 
 // networkSerial is whether a serial is a device reached by `adb connect`:

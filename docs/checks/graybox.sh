@@ -93,8 +93,8 @@ said=$($M tap testid=busyRowB)
 echo "$said" | grep -q "gray box: waited [0-9]* ms for the app to go idle (busy: quiet)" \
   || fail "a tap that waited out work did not say so: $said"
 row "report" "the tap says it waited, and for what"
-$M terminate "$APP" >/dev/null 2>&1 || true
 
+# MobiumApp is left running: its own lines answered for Settings.
 case "$DEV" in
   *-*-*-*-*) SETTINGS=com.apple.Preferences ;;
   emulator-*) SETTINGS=com.android.settings ;;
@@ -108,4 +108,5 @@ if [ -n "$SETTINGS" ]; then
 else
   echo "    (a phone: the app-without-the-library case runs on a simulator or an emulator)"
 fi
+$M terminate "$APP" >/dev/null 2>&1 || true
 echo "graybox.sh: ok"

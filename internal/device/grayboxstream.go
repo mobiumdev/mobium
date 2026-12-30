@@ -49,9 +49,10 @@ func (s *Simctl) StreamGrayBox(g *GrayBox) (stop func(), err error) {
 			}
 			var e struct {
 				Message string `json:"eventMessage"`
+				PID     int    `json:"processID"`
 			}
 			if json.Unmarshal(sc.Bytes(), &e) == nil {
-				g.Feed(e.Message, time.Now())
+				g.Feed(e.Message, e.PID, time.Now())
 			}
 		}
 		if first {
@@ -132,13 +133,15 @@ func (a *ADB) followGrayBox(ctx context.Context, g *GrayBox, since *string) stri
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
 		line := sc.Text()
-		if f := strings.Fields(line); len(f) > 0 {
+		pid := 0
+		if f := strings.Fields(line); len(f) > 1 {
+			pid, _ = strconv.Atoi(f[1])
 			if t, perr := strconv.ParseFloat(f[0], 64); perr == nil {
 				// Just past this line, so a restart does not read it twice.
 				*since = strconv.FormatFloat(t+0.0005, 'f', 3, 64)
 			}
 		}
-		g.Feed(line, time.Now())
+		g.Feed(line, pid, time.Now())
 	}
 	err = cmd.Wait()
 	if err != nil {

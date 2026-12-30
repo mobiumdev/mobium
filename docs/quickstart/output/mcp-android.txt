@@ -14,4 +14,4 @@ waiting for the UiAutomator2 server to start...
 → app_screenshot {"path": "quickstart-android.png"}
   saved quickstart-android.png
 → app_session {"action": "end"}
-  session ended on emulator-5556; anything it changed for the session is put back; com.android.settings, which the session launched, was stopped
+  session ended on emulator-5556; com.android.settings, which the session launched, was stopped

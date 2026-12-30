@@ -151,7 +151,7 @@ Every client does the same three things:
 - **Everything between** uses that session: `map` lists what is on screen,
   each element with a ref such as `@e5`, and `tap`, `type`, `wait` and the rest
   act on refs or on locators such as `text=Airplane mode`.
-- **Quit** ends the session on the device and puts back anything it changed
+- **Quit** ends the session on the device and puts back what it changed
   for the session, such as accessibility settings. Python's `with`, Java's
   try-with-resources and .NET's `using` quit for you when the block ends, even
   after an error; a second quit does nothing.

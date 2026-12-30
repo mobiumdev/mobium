@@ -31,6 +31,9 @@ $M shutdown "$AVD" >/dev/null 2>&1 || true
 out=$($M --json boot "$AVD")
 serial=$(echo "$out" | json 'd["device"]')
 [ "$(echo "$out" | json 'd["already"]')" = False ] || fail "$AVD was already running before it was booted"
+# Before any call of mobium's, which would wait for the storage itself.
+state=$(adb -s "$serial" shell dumpsys user | sed -n 's/.*Started users state: //p')
+case "$state" in *RUNNING_LOCKED*|*UNLOCKING*) fail "booted, and no app can start yet: $state" ;; esac
 app=$($M --device "$serial" current 2>&1) || fail "the first call after boot failed: $app"
 row "boot" "$AVD as $serial, $(echo "$out" | json 'd.get("took","")'); the first call answered"
 again=$($M --json boot "$AVD")

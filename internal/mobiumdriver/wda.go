@@ -101,6 +101,9 @@ type WDA struct {
 // until Start.
 func NewWDA(sim *device.Simctl) *WDA {
 	w := &WDA{sim: sim, w3c: newW3CClient(requestTimeout), scale: 1}
+	if sim != nil {
+		w.w3c.lost = func(ctx context.Context) error { return device.LostSimulator(ctx, sim.UDID) }
+	}
 	if sim != nil && sim.TV {
 		w.w3c.noTouch = errTVNoTouch
 	} else {
@@ -123,6 +126,9 @@ var errTVNoTouch = mobiumerr.New(mobiumerr.Unsupported, "an Apple TV has no touc
 func NewWDAPhone(phone *device.Devicectl) *WDA {
 	w := &WDA{phone: phone, w3c: newW3CClient(requestTimeout), scale: 1}
 	w.w3c.touchGuard = w.voiceOverGuard
+	if phone != nil {
+		w.w3c.lost = func(ctx context.Context) error { return device.LostPhone(ctx, phone.Phone.UDID) }
+	}
 	return w
 }
 

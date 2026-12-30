@@ -73,7 +73,7 @@ session started on emulator-5556 (android, uiautomator2); com.android.settings w
 tapped @e4 at (540, 713)
 text=Airplane mode is visible after 1.156s — @e5 Airplane mode (switch, unchecked)
 saved /tmp/quickstart/quickstart-android.png (131411 bytes)
-session ended on emulator-5556; anything it changed for the session is put back; com.android.settings, which the session launched, was stopped
+session ended on emulator-5556; com.android.settings, which the session launched, was stopped
 ```
 
 | After start | After the tap |
@@ -100,7 +100,7 @@ session started on B2580DC0-1C76-4B2E-ADD3-802A58033078 (ios, wda); com.apple.Pr
 tapped @e4 at (603, 1219)
 label=About,role=button is visible after 447ms — @e2 About (button)
 saved /tmp/quickstart/quickstart-ios.png (309298 bytes)
-session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; anything it changed for the session is put back; com.apple.Preferences, which the session launched, was stopped
+session ended on B2580DC0-1C76-4B2E-ADD3-802A58033078; com.apple.Preferences, which the session launched, was stopped
 ```
 
 | After start | After the tap |

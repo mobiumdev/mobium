@@ -123,7 +123,7 @@ $M session start >/dev/null
 $M network --latency 200 --download 800 >/dev/null
 $M network --offline >/dev/null
 r=$($M session end)
-echo "$r" | grep -q 'network is as it was' || fail "the session's end did not say it put the network back: $r"
+echo "$r" | grep -q '; put back: .*network conditions' || fail "the session's end did not say it put the network back: $r"
 [ "$($A shell cmd connectivity airplane-mode | tr -d '\r')" = disabled ] || fail "airplane mode is still on"
 [ "$($A shell tc qdisc show | grep -c 'netem\|tbf')" = 0 ] || fail "shaping is left on the device"
 [ "$(connects)" = yes ] || fail "after the session, the device cannot connect"

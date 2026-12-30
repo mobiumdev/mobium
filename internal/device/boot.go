@@ -20,9 +20,9 @@ import (
 // Android has booted, and `simctl shutdown` returns while the simulator is
 // still going down.
 
-// emulatorBootTimeout bounds a cold boot of an emulator, inside the
-// daemon's own limit on a call (240s), so a slow boot is answered as one
-// rather than cut off.
+// emulatorBootTimeout bounds a cold boot of an emulator, or a simulator's,
+// inside the daemon's own limit on a call (240s), so a slow boot is answered
+// as one rather than cut off.
 var emulatorBootTimeout = 210 * time.Second
 
 // goneTimeout bounds waiting for a device to be gone after it was told to go.
@@ -84,23 +84,31 @@ func RunningAVD(ctx context.Context, avd string) string {
 	return ""
 }
 
-// emulatorAVD asks a running emulator which AVD it is. Its console answers
-// "<name>" then "OK".
+// emulatorAVD asks a running emulator which AVD it is.
 func emulatorAVD(ctx context.Context, serial string) string {
-	adb, err := FindADB()
+	a, err := New(serial)
 	if err != nil {
 		return ""
 	}
-	out, err := exec.CommandContext(ctx, adb, "-s", serial, "emu", "avd", "name").Output()
-	if err != nil {
-		return ""
-	}
-	for _, l := range strings.Split(string(out), "\n") {
-		if l = strings.TrimSpace(l); l != "" && l != "OK" {
-			return l
+	return a.avdName(ctx)
+}
+
+// avdName asks the emulator's console, which answers "<name>" then "OK", and
+// Android when the console is silent: with its token file emptied by another
+// tool, every boot timed out on an emulator that was up. CHALLENGES 565.
+func (a *ADB) avdName(ctx context.Context) string {
+	if out, err := a.Run(ctx, "emu", "avd", "name"); err == nil {
+		for _, l := range strings.Split(string(out), "\n") {
+			if l = strings.TrimSpace(l); l != "" && l != "OK" {
+				return l
+			}
 		}
 	}
-	return ""
+	out, err := a.Shell(ctx, "getprop", "ro.boot.qemu.avd_name")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 // Booted is a virtual device a boot answered with.
@@ -173,6 +181,7 @@ func BootEmulator(ctx context.Context, avd string, window bool, log string) (Boo
 	ctx, cancel := context.WithTimeout(ctx, emulatorBootTimeout)
 	defer cancel()
 	serial := ""
+	var focused time.Time
 	for {
 		select {
 		case err := <-exited:
@@ -200,8 +209,20 @@ func BootEmulator(ctx context.Context, avd string, window bool, log string) (Boo
 		if a, err := New(serial); err == nil {
 			if out, err := a.Shell(ctx, "getprop", "sys.boot_completed"); err == nil && strings.TrimSpace(string(out)) == "1" &&
 				windowFocused(ctx, a) {
+				if focused.IsZero() {
+					focused = time.Now()
+				}
+				// The launcher has focus before any app can start, so an
+				// install right after was refused. CHALLENGES 564.
+				note := ""
+				if a.storageStillUnlocking(ctx) {
+					if time.Since(focused) < storageSelfUnlockWait {
+						continue
+					}
+					note = "Android has not unlocked its storage, so no app can start yet"
+				}
 				return Booted{Serial: serial, Name: avd, Platform: "android",
-					Took: time.Since(start).Round(time.Second).String()}, nil
+					Took: time.Since(start).Round(time.Second).String(), Note: note}, nil
 			}
 		}
 	}

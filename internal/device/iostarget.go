@@ -109,6 +109,37 @@ func SelectIOS(ctx context.Context, ref string) (*IOSTarget, error) {
 	}
 }
 
+// LostSimulator says why a simulator that was being driven cannot be any
+// longer, or nil when it can, or when simctl does not say.
+func LostSimulator(ctx context.Context, udid string) error {
+	sims, err := Simulators(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, s := range sims {
+		if s.UDID == udid && s.Booted() {
+			return nil
+		}
+	}
+	return mobiumerr.New(mobiumerr.DeviceNotReady, "the simulator %s is not booted", udid).
+		WithRemedy("start it again with `mobium boot " + udid + "`")
+}
+
+// LostPhone is LostSimulator for an iPhone, which devicectl lists while it
+// is paired, connected or not.
+func LostPhone(ctx context.Context, udid string) error {
+	phones, err := Phones(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, p := range phones {
+		if p.UDID == udid {
+			return p.Usable()
+		}
+	}
+	return nil
+}
+
 // finishTarget locates the toolchain for the chosen device.
 func finishTarget(t *IOSTarget) (*IOSTarget, error) {
 	if t.Phone != nil {

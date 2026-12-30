@@ -46,7 +46,11 @@ type GrayBox struct {
 	mu      sync.Mutex
 	changed chan struct{}
 	on      bool
-	busy    int
+	// pid is the process whose `on` was heard since the launch, 0 until
+	// then. Another app's library may be on as well: one launched before,
+	// still running behind this one. CHALLENGES 561.
+	pid  int
+	busy int
 	// tags counts what the app said it is busy with, by tag, so a wait
 	// that runs out can name it.
 	tags map[string]int
@@ -111,7 +115,7 @@ func NewGrayBox() *GrayBox {
 func (g *GrayBox) Reset() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.on, g.busy, g.tags, g.lift, g.said, g.away = false, 0, map[string]int{}, time.Time{}, time.Time{}, false
+	g.on, g.pid, g.busy, g.tags, g.lift, g.said, g.away = false, 0, 0, map[string]int{}, time.Time{}, time.Time{}, false
 	g.answers = map[string]HookAnswer{}
 	g.bioAsking = ""
 	g.notify()
@@ -122,9 +126,11 @@ func (g *GrayBox) notify() {
 	g.changed = make(chan struct{})
 }
 
-// Feed takes one log message, received at at. Anything that is not a
-// gray-box line is ignored.
-func (g *GrayBox) Feed(msg string, at time.Time) {
+// Feed takes one log message the process pid wrote, received at at. Anything
+// that is not a gray-box line is ignored, and so is any line of a process
+// that has not said `on` since the launch: the library says it first, once
+// for each process.
+func (g *GrayBox) Feed(msg string, pid int, at time.Time) {
 	i := strings.Index(msg, GrayBoxPrefix)
 	if i < 0 {
 		return
@@ -136,6 +142,11 @@ func (g *GrayBox) Feed(msg string, at time.Time) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if fields[0] == "on" {
+		g.pid = pid
+	} else if !g.on || pid != g.pid {
+		return
+	}
 	switch {
 	case fields[0] == "hook" && len(fields) >= 3 && strings.HasPrefix(fields[1], "id="):
 		// hook id=<id> ok <json> | hook id=<id> error <text>, then the

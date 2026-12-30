@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"math"
@@ -32,6 +33,11 @@ type w3cClient struct {
 	// attaches — a second mobium process, or another tool — silently invalidates
 	// ours. Recovering beats failing every later command.
 	reopen func(context.Context) error
+
+	// lost, when set, is asked after a request that got no answer, and says
+	// why the device cannot be driven, or nil when it is still there.
+	// CHALLENGES 562.
+	lost func(context.Context) error
 
 	// noTouch, when set, is what every touch is refused with: a device with
 	// no touch screen, where a pointer action would be an event the
@@ -81,7 +87,7 @@ func (c *w3cClient) ready(ctx context.Context) bool {
 			Ready bool `json:"ready"`
 		} `json:"value"`
 	}
-	if err := c.do(ctx, http.MethodGet, "/status", nil, &status); err != nil {
+	if err := c.attempt(ctx, http.MethodGet, "/status", nil, &status); err != nil {
 		return false
 	}
 	return status.Value.Ready
@@ -127,7 +133,7 @@ func (c *w3cClient) closeSession(ctx context.Context) {
 	if sid == "" {
 		return
 	}
-	c.do(ctx, http.MethodDelete, "/session/"+sid, nil, nil)
+	_ = c.attempt(ctx, http.MethodDelete, "/session/"+sid, nil, nil)
 	c.mu.Lock()
 	c.sessionID = ""
 	c.mu.Unlock()
@@ -671,9 +677,39 @@ func staleSession(err error) bool {
 		strings.Contains(msg, "no such session")
 }
 
-// do performs one request, re-establishing the session once if the server has
-// forgotten it, and retrying the request against the new one.
+// unanswered is a request the server gave no whole answer to.
+type unanswered struct{ error }
+
+func (e unanswered) Unwrap() error { return e.error }
+
+// do performs one request, and when it got no answer says whether the device
+// is what went. It never marks the failure as one that reached nothing
+// (device.ReachedKey): a tap may have landed before the device was lost, and
+// a caller told otherwise would tap again.
 func (c *w3cClient) do(ctx context.Context, method, path string, body, out interface{}) error {
+	err := c.attempt(ctx, method, path, body, out)
+	var u unanswered
+	if !errors.As(err, &u) || ctx.Err() != nil {
+		return err
+	}
+	if c.lost != nil {
+		if e, ok := mobiumerr.As(c.lost(ctx)); ok {
+			why, remedy, done := e.Message, e.Remedy, ""
+			if method != http.MethodGet && path != "/session" {
+				done = ", which may have been done"
+				why = strings.ReplaceAll(why, ", then retry", "")
+				remedy = strings.ReplaceAll(remedy, ", then retry", "") + "; read the screen before doing it again"
+			}
+			return mobiumerr.New(mobiumerr.DeviceNotReady, "the device was lost during the call%s: %s (%w)",
+				done, why, err).WithRemedy(strings.TrimPrefix(remedy, "; "))
+		}
+	}
+	return mobiumerr.New(mobiumerr.DeviceServer, "%w", err)
+}
+
+// attempt performs one request, re-establishing the session once if the
+// server has forgotten it, and retrying the request against the new one.
+func (c *w3cClient) attempt(ctx context.Context, method, path string, body, out interface{}) error {
 	err := c.doOnce(ctx, method, path, body, out)
 	if !staleSession(err) || c.reopen == nil {
 		return err
@@ -723,13 +759,13 @@ func (c *w3cClient) doOnce(ctx context.Context, method, path string, body, out i
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s %s: %w", method, path, err)
+		return unanswered{fmt.Errorf("%s %s: %w", method, path, err)}
 	}
 	defer resp.Body.Close()
 
 	var raw json.RawMessage
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
-		return fmt.Errorf("%s %s: %w", method, path, err)
+		return unanswered{fmt.Errorf("%s %s: %w", method, path, err)}
 	}
 
 	// Both servers report failures inside a 200 as often as with a status

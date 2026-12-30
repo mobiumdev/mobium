@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -134,8 +135,13 @@ func changedMark(s *session, name, value string) string {
 func (s *session) restoreAccessibility() {
 	ctx, cancel := context.WithTimeout(context.Background(), axRestoreTimeout)
 	defer cancel()
-	for name, undo := range s.axUndo {
-		_ = undo(ctx) // a device that has gone is a device nothing more can be done to
+	names := make([]string, 0, len(s.axUndo))
+	for name := range s.axUndo {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		s.restored(name, s.axUndo[name](ctx))
 		delete(s.axUndo, name)
 	}
 }
@@ -149,7 +155,7 @@ func (s *session) restoreOrientation() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	_ = s.orientUndo(ctx) // a device that has gone is a device nothing more can be done to
+	s.restored("orientation", s.orientUndo(ctx))
 	s.orientUndo = nil
 }
 

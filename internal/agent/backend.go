@@ -12,6 +12,7 @@ import (
 
 	"github.com/mobiumdev/mobium/internal/device"
 	"github.com/mobiumdev/mobium/internal/mobiumdriver"
+	"github.com/mobiumdev/mobium/internal/uitree"
 	"github.com/mobiumdev/mobium/internal/webview"
 )
 
@@ -200,6 +201,9 @@ type session struct {
 
 	// closeWhy is why the session is closing, for what it discards to say.
 	closeWhy string
+	// putBack and notPutBack name what the session's end restored, and what
+	// it tried to and could not, with why. CHALLENGES 563.
+	putBack, notPutBack []string
 
 	// trace is a session trace in progress (app_trace), or nil. Ending the
 	// session discards it, as it does a recording.
@@ -226,6 +230,15 @@ func (s *session) closeWeb() {
 	}
 	s.webCtx = ""
 	s.webApp, s.webAppID = "", ""
+}
+
+// restored notes what putting one thing back came to.
+func (s *session) restored(what string, err error) {
+	if err != nil {
+		s.notPutBack = append(s.notPutBack, fmt.Sprintf("%s (%s)", what, uitree.OneLine(err.Error())))
+		return
+	}
+	s.putBack = append(s.putBack, what)
 }
 
 // whyClosed says why the session is closing, for what it discards to say.
@@ -436,7 +449,7 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 			// emulator timed out on `adb shell` and was told to try the
 			// other driver. CHALLENGES 285.
 			if e, ok := mobiumerr.As(err); ok && e.Code == mobiumerr.Timeout && e.Details[device.ADBTimeoutKey] != nil {
-				return nil, notAnsweringADB(dev.Serial, err)
+				return nil, device.NotAnsweringADB(dev.Serial, err)
 			}
 			return nil, fmt.Errorf("%w\n\nTo run without the UiAutomator2 server, "+
 				"use --driver uiautomator (slower, and it cannot type).", err)
@@ -446,21 +459,6 @@ func (h *Handlers) resolveSession(ctx context.Context, args map[string]interface
 
 	h.adopt(dev.Serial, s)
 	return s, nil
-}
-
-// notAnsweringADB is a device that did not answer adb in time: frozen, hung
-// or overloaded. Every Android driver goes through adb, so the remedy is the
-// device, never another driver.
-func notAnsweringADB(serial string, cause error) error {
-	remedy := fmt.Sprintf("check it answers: `adb -s %s shell true`; a phone may need unlocking, its cable, "+
-		"or a restart", serial)
-	if strings.HasPrefix(serial, "emulator-") {
-		remedy = fmt.Sprintf("restart it: `mobium shutdown %s`, which ends a frozen emulator too, then "+
-			"`mobium boot <its AVD>`", serial)
-	}
-	return mobiumerr.New(mobiumerr.DeviceNotReady, "%s is not answering adb (%v) — frozen, hung or "+
-		"overloaded; every Android driver goes through adb, so another one cannot help", serial, cause).
-		WithRemedy(remedy)
 }
 
 // openSessionFor is the session a call naming no driver belongs to: the one
@@ -803,6 +801,9 @@ func (h *Handlers) retire(key string, s *session, why string) {
 	}
 	s.closeWhy = why
 	s.close()
+	if len(s.notPutBack) > 0 && h.progress != nil {
+		h.progress("the session before this one could not put back " + strings.Join(s.notPutBack, ", "))
+	}
 	delete(h.sessions, key)
 }
 

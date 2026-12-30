@@ -428,6 +428,50 @@ func userState(dump []byte) string {
 // mobium's PIN is checked: it was unlocked when read 2 s after.
 const storageUnlockWait = 5 * time.Second
 
+// storageSelfUnlockWait bounds the wait for an emulator with no screen lock
+// to unlock its storage by itself: 2 to 18 s after its launcher had focus, on
+// the Android 16 emulator with four processors down to one.
+const storageSelfUnlockWait = 60 * time.Second
+
+// awaitStorageUnlocked waits up to limit for the user's storage to be
+// unlocked, and reports whether it was.
+func (a *ADB) awaitStorageUnlocked(ctx context.Context, limit time.Duration) (bool, error) {
+	for deadline := time.Now().Add(limit); time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+		out, err := a.Shell(ctx, "dumpsys", "user")
+		if err != nil {
+			return false, err
+		}
+		if userState(out) == "RUNNING_UNLOCKED" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// storageStillUnlocking reports whether no app can start yet though nobody
+// has anything to enter: the storage is locked, and there is no screen lock,
+// or it is mobium's PIN, which ScreenLock enters by asking (CHALLENGES 502).
+func (a *ADB) storageStillUnlocking(ctx context.Context) bool {
+	out, err := a.Shell(ctx, "dumpsys", "user")
+	if err != nil {
+		return true
+	}
+	switch userState(out) {
+	case "RUNNING_UNLOCKING":
+		return true
+	case "BOOTING", "RUNNING_LOCKED":
+	default:
+		return false
+	}
+	lock, err := a.ScreenLock(ctx)
+	return err != nil || lock != LockOther
+}
+
 // EnsureStorageUnlocked makes sure the user's storage has been unlocked
 // since the device booted. Until it has, no app can start, the UiAutomator2
 // server included (CHALLENGES 502). On an emulator with mobium's PIN it
@@ -439,7 +483,17 @@ func (a *ADB) EnsureStorageUnlocked(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if state := userState(out); state != "RUNNING_LOCKED" && state != "BOOTING" {
+	switch userState(out) {
+	case "RUNNING_LOCKED", "BOOTING":
+	case "RUNNING_UNLOCKING":
+		// Already entered, or nothing to enter, on a phone too.
+		unlocked, err := a.awaitStorageUnlocked(ctx, storageSelfUnlockWait)
+		if err != nil || unlocked {
+			return false, err
+		}
+		return false, mobiumerr.New(mobiumerr.DeviceNotReady, "the device's storage was still unlocking after %s, "+
+			"so no app can start", storageSelfUnlockWait).WithRemedy("restart the device")
+	default:
 		return false, nil
 	}
 	remedy := "unlock the device once with its PIN, pattern or password, then run the command again"
@@ -448,20 +502,21 @@ func (a *ADB) EnsureStorageUnlocked(ctx context.Context) (bool, error) {
 		if err != nil {
 			return false, err
 		}
+		if lock == LockNone {
+			// Nothing for anyone to enter: Android is still starting, and
+			// unlocks by itself. CHALLENGES 564.
+			unlocked, err := a.awaitStorageUnlocked(ctx, storageSelfUnlockWait)
+			if err != nil || unlocked {
+				return false, err
+			}
+			return false, mobiumerr.New(mobiumerr.DeviceNotReady, "the emulator has no screen lock, and %s on its "+
+				"storage is still locked, so no app can start: Android has not finished starting", storageSelfUnlockWait).
+				WithRemedy("restart it: `mobium shutdown " + a.Serial + "`, then `mobium boot <its AVD>`")
+		}
 		if lock == LockMobium {
-			for deadline := time.Now().Add(storageUnlockWait); time.Now().Before(deadline); {
-				select {
-				case <-ctx.Done():
-					return false, ctx.Err()
-				case <-time.After(200 * time.Millisecond):
-				}
-				out, err := a.Shell(ctx, "dumpsys", "user")
-				if err != nil {
-					return false, err
-				}
-				if userState(out) == "RUNNING_UNLOCKED" {
-					return true, nil
-				}
+			unlocked, err := a.awaitStorageUnlocked(ctx, storageUnlockWait)
+			if err != nil || unlocked {
+				return unlocked, err
 			}
 			return false, mobiumerr.New(mobiumerr.NotConfirmed, "checked mobium's PIN %s on the emulator, and after %s "+
 				"its storage is still locked", MobiumPIN, storageUnlockWait)

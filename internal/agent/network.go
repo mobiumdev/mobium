@@ -321,7 +321,7 @@ const networkRestoreTimeout = 40 * time.Second
 // restoreNetwork puts back what app_network changed on the session's device:
 // no shaping, airplane mode and the proxy as they were before the first
 // change, and none of Mobium's reverses. Best effort, as the rest of a
-// session's end is; it says whether it did.
+// session's end is; it says whether it did, and notes why when it could not.
 func (h *Handlers) restoreNetwork(s *session) bool {
 	base, changed := h.netBaseline[s.dev.Serial]
 	if !changed {
@@ -332,29 +332,34 @@ func (h *Handlers) restoreNetwork(s *session) bool {
 	if !ok {
 		return false
 	}
+	failed := func(err error) bool {
+		s.restored("network conditions", err)
+		return false
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), networkRestoreTimeout)
 	defer cancel()
 	now, err := n.NetworkConditions(ctx)
 	if err != nil {
-		return false
+		return failed(err)
 	}
 	if now.Airplane != base.airplane {
 		if err := n.SetOffline(ctx, base.airplane); err != nil {
-			return false
+			return failed(err)
 		}
 	}
 	if now.Shaped() {
 		if _, err := n.Shape(ctx, 0, 0, 0); err != nil {
-			return false
+			return failed(err)
 		}
 	}
 	if now.Proxy != base.proxy {
 		if err := n.SetProxy(ctx, base.proxy); err != nil {
-			return false
+			return failed(err)
 		}
 	}
 	if err := dropReverses(ctx, n, &base, ""); err != nil {
-		return false
+		return failed(err)
 	}
+	s.restored("network conditions", nil)
 	return true
 }
