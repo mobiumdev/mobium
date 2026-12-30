@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 414 of 568 were found only by
+serious defects in this project have come from: 415 of 569 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -61,7 +61,17 @@ checks that failed for their own reasons. Everything passed in the end except:
 - **`crashes.sh` on the simulator:** 9 of 10. Once the app's log lacked the line
   that it died, and the cause is not known.
 
-Still to run: the phones, Windows, and the end-to-end items on a real device.
+**The iPhone half, 2026-12-30**, on an iPhone 15 Plus, iOS 27.2.1, with Xcode
+26.5. It found CHALLENGES 568 and 569, and three checks out of date
+(`kiwix-ios.sh`, `voiceover.sh`, `siri.sh`). "A real iPhone" below, all five, and
+the other checks that run on a phone passed or refused correctly, except:
+
+- **`hit-test.sh`:** Xcode 26 cannot stop an app on iOS 27 (CHALLENGES 343).
+- **A lead:** `alert accept --text` left the prompt up once in 8, and said so.
+- **Not run:** `siri.sh`, `pocketcasts-ios.sh`, and what needs Xcode 27.1
+  (location, text size).
+
+Still to run: the Pixel, Windows, and the end-to-end items on it.
 
 **The first full run: 2026-09-25**, on a Pixel 7 AVD (API 35), an iPhone 17 Pro
 simulator (iOS 26.5) and an iPhone 15 Plus (iOS 26.6.2): 29 minutes by the

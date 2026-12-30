@@ -2,10 +2,14 @@ package mobiumdriver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 )
@@ -172,5 +176,45 @@ func TestTheSessionUndoPutsTheRotationBack(t *testing.T) {
 	}
 	if err := undo(context.Background()); err != nil || f.askLocked || f.asked != 0 {
 		t.Errorf("after the undo: %v %d, err %v; want following the sensor at 0", f.askLocked, f.asked, err)
+	}
+}
+
+// A turn does not wait for the app to be still, and the waits are put back
+// after it, for a turn that failed too. CHALLENGES 569.
+func TestATurnDoesNotWaitForAStillApp(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
+		idle, cool, turnedAt := 10.0, 2.0, -1.0
+		srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			rw.Header().Set("Content-Type", "application/json")
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/rotation"):
+				turnedAt = idle + cool
+				rw.WriteHeader(status)
+				fmt.Fprint(rw, `{"value":null}`)
+			case r.Method == http.MethodPost:
+				var body struct{ Settings map[string]float64 }
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				idle, cool = body.Settings["waitForIdleTimeout"], body.Settings["animationCoolOffTimeout"]
+				fmt.Fprint(rw, `{"value":{}}`)
+			default:
+				fmt.Fprintf(rw, `{"value":{"waitForIdleTimeout":%v,"animationCoolOffTimeout":%v}}`, idle, cool)
+			}
+		}))
+		c := newW3CClient(5 * time.Second)
+		c.setBase(srv.URL)
+		c.sessionID = "S1"
+		err := (&WDA{w3c: c}).sendRotation(context.Background(), 270)
+		srv.Close()
+		if (err == nil) != (status == http.StatusOK) {
+			t.Errorf("%d: %v", status, err)
+		}
+		if turnedAt != 0.5 {
+			t.Errorf("%d: turned under a wait of %v s", status, turnedAt)
+		}
+		if idle != 10 || cool != 2 {
+			t.Errorf("%d: the waits were left at %v and %v", status, idle, cool)
+		}
 	}
 }

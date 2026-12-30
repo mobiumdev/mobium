@@ -66,10 +66,10 @@ row "taken back" "$TURNS opened upright after the refusal"
 # A session puts the orientation back as it found it, lock and all
 # (CHALLENGES 308): turned here, and back once the session ends.
 $M orientation landscape >/dev/null || fail "$TURNS did not turn for the session check"
-$M session end >/dev/null
+ended=$($M session end 2>&1)
 sleep 1
 after=$($M orientation)
-[ "${after%% *}" = "${before%% *}" ] || fail "after the session: $after, before it: $before"
+[ "${after%% *}" = "${before%% *}" ] || fail "after the session: $after, before it: $before; the session said: $ended"
 if [ "$PLATFORM" = android ]; then
   [ "$after" = "$before" ] || fail "after the session the lock is not as it was: $after, before it: $before"
 fi
