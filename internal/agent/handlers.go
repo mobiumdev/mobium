@@ -1686,7 +1686,13 @@ func keyboardSheetOver(loc uitree.Locator, covered bool) error {
 // sheet in CHALLENGES 557 filled 94% of it, and the keys 37%.
 func fillsScreen(r uitree.Rect, t *uitree.Tree) bool {
 	screen := displayOf(t)
-	return !screen.Empty() && r.Width()*5 >= screen.Width()*4 && r.Height()*5 >= screen.Height()*4
+	if screen.Empty() {
+		return false
+	}
+	// uiautomator's dump does not give the display, so under a dialog this is
+	// the dialog's window, which the keys are wider than.
+	screen = uitree.Rect{X2: max(screen.X2, r.X2), Y2: max(screen.Y2, r.Y2)}
+	return r.Width()*5 >= screen.Width()*4 && r.Height()*5 >= screen.Height()*4
 }
 
 // missWithKeyboardUp is the miss for loc on Android while the keyboard is up.

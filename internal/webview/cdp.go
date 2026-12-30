@@ -39,7 +39,7 @@ func Attach(ctx context.Context, adb *device.ADB, c Context) (*Session, error) {
 	// only its path is reusable; the host must point at the port just opened.
 	target, err := url.Parse(c.WSURL)
 	if err != nil {
-		adb.RemoveForward(ctx, port)
+		adb.RemoveForward(context.WithoutCancel(ctx), port)
 		return nil, fmt.Errorf("parse debugger url %q: %w", c.WSURL, err)
 	}
 	target.Host = "127.0.0.1:" + strconv.Itoa(port)
@@ -52,7 +52,7 @@ func Attach(ctx context.Context, adb *device.ADB, c Context) (*Session, error) {
 		if resp != nil {
 			resp.Body.Close()
 		}
-		adb.RemoveForward(ctx, port)
+		adb.RemoveForward(context.WithoutCancel(ctx), port)
 		return nil, fmt.Errorf("attach to %s: %w", c.ID, err)
 	}
 	return &Session{adb: adb, conn: conn, port: port}, nil
