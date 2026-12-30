@@ -493,12 +493,13 @@ func (t *Tree) Map() []Entry {
 	})
 
 	var out []Entry
+	names := newDeriver(t)
 	for i, n := range collapseByBounds(actionable) {
 		e := Entry{
 			Ref:      fmt.Sprintf("@e%d", i+1),
 			Label:    n.label,
 			Role:     roleOf(n.node),
-			Locator:  Derive(n.node, t),
+			Locator:  names.derive(n.node),
 			Bounds:   n.node.Bounds,
 			Selected: n.node.Selected,
 			Focused:  n.node.Focused,
