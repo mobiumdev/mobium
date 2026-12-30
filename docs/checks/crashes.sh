@@ -115,7 +115,7 @@ if [ "$PLATFORM" = iphone ]; then
   $M tap testid=logLineBtn >/dev/null
   n=$($M text testid=loggedCount | sed 's/[^0-9]//g')
   sleep 1
-  $M logs --source device --app "$APP" --lines 5000 | grep -q "mobium-log-control #$n" \
+  $M logs --source device --app "$APP" --lines 1000 | grep -q "mobium-log-control #$n" \
     || fail "the app logged 'mobium-log-control #$n' and the captured log does not have it"
   echo "    logs           the app's own line is in the log, filtered to it     ok"
 fi
