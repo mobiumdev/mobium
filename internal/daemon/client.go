@@ -17,6 +17,9 @@ import (
 // Vars, not consts, so tests can shrink them.
 var (
 	dialTimeout = 2 * time.Second
+
+	// readTimeout is how long the daemon may say nothing. While a call runs
+	// it says every workingEvery that it is.
 	readTimeout = 120 * time.Second
 
 	// progressGrace is the new read deadline set each time the daemon reports
@@ -27,6 +30,10 @@ var (
 // OnProgress is called, when set, for each progress notification the daemon
 // sends during a call. The CLI uses it to explain a long first run.
 var OnProgress func(string)
+
+// StopRemedy says how to end a call that is stuck. A remote node's daemon is
+// not the one the command here would stop.
+var StopRemedy = "`mobium daemon stop` ends a call that is stuck"
 
 // ToolError is an error the daemon itself reported. It means the daemon was
 // reached and answered, so a caller must not mistake it for the daemon being
@@ -257,13 +264,20 @@ func sendRequest(method string, params json.RawMessage) (*agent.Response, error)
 	// moves the ceiling.
 	reader := bufio.NewReader(conn)
 	var line []byte
+	started, told := time.Now(), false
 	for {
 		line, err = reader.ReadBytes('\n')
 		if err != nil && len(line) == 0 {
-			if err == io.EOF {
-				return nil, mobiumerr.New(mobiumerr.Internal, "daemon closed the connection without responding")
+			// Never as a connection error: the daemon has the request, and a
+			// caller that started another and sent it again acted twice
+			// (CHALLENGES 559).
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				return nil, mobiumerr.New(mobiumerr.Internal, "the daemon said nothing for %s, and may have done what was asked", readTimeout).
+					WithRemedy("look at the screen before running the command again; " + StopRemedy)
 			}
-			return nil, fmt.Errorf("read response: %w", err)
+			return nil, mobiumerr.New(mobiumerr.Internal, "the daemon went away before it answered, and may have done what was asked: %v", err).
+				WithRemedy("look at the screen before running the command again")
 		}
 		if err != nil {
 			break // partial final line; let the parse below report it
@@ -282,7 +296,14 @@ func sendRequest(method string, params json.RawMessage) (*agent.Response, error)
 			} `json:"params"`
 		}
 		if json.Unmarshal(line, &msg) == nil && msg.Method != "" && len(msg.ID) == 0 {
-			if msg.Method == progressMethod {
+			switch msg.Method {
+			case workingMethod:
+				conn.SetReadDeadline(time.Now().Add(readTimeout))
+				if !told && OnProgress != nil && time.Since(started) > readTimeout {
+					told = true
+					OnProgress("still running after " + readTimeout.String() + "; " + StopRemedy)
+				}
+			case progressMethod:
 				conn.SetReadDeadline(time.Now().Add(progressGrace))
 				if OnProgress != nil {
 					OnProgress(msg.Params.Message)

@@ -16,9 +16,7 @@ import (
 const MaxBatchSteps = 100
 
 // batchKeepalive is how long a batch runs without saying anything before it
-// sends a progress note. The daemon's client gives up on a call that is
-// silent for two minutes, which one slow step can nearly reach on its own;
-// a short batch stays quiet.
+// sends a progress note, which the CLI prints. A short batch stays quiet.
 const batchKeepalive = 60 * time.Second
 
 // BatchView is the result of app_batch: every step that ran, in order.

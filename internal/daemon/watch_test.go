@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"net"
 	"testing"
 	"time"
@@ -12,7 +13,7 @@ import (
 func TestWatchClientCancelsWhenTheClientGoes(t *testing.T) {
 	server, client := net.Pipe()
 	defer server.Close()
-	ctx, cancel := watchClient(server)
+	ctx, cancel := watchClient(context.Background(), server)
 	defer cancel()
 
 	select {
