@@ -129,7 +129,9 @@ func TestAVDNameWhenTheConsoleIsSilent(t *testing.T) {
 // Only a listing that worked and says so makes a simulator or an iPhone lost:
 // one that failed says nothing of it. CHALLENGES 562.
 func TestLostSimulatorNeedsAListingThatSaysSo(t *testing.T) {
-	skipWithoutShell(t)
+	if runtime.GOOS != "darwin" {
+		t.Skip("simctl is looked for on a Mac only")
+	}
 	const udid = "AAAAAAAA-0000-0000-0000-000000000001"
 	for _, c := range []struct {
 		name, script string
