@@ -9,6 +9,7 @@
 | [favicon.svg](favicon.svg) | The mark at tab size |
 | [mobium-logo.png](mobium-logo.png) | The original: glyph over the wordmark, on white, 1254² |
 | [mobium-logo-variants.png](mobium-logo-variants.png) | The original's three settings — light, dark, app icon |
+| [mobium-mark-3d.png](mobium-mark-3d.png) | The glyph in glossy 3D, on transparent, 1600×1618: for large, decorative use, such as the top of mobium.ai |
 | [mobium-banner.gif](mobium-banner.gif) | The repository README's banner: the mark's four shapes come out of a fog one by one, then the name and two lines of text; loops, 8 s, 1000×250 |
 | [mobium-banner.mp4](mobium-banner.mp4) | The same at full size, 1584×396 (a LinkedIn cover's size), 30 fps, no audio |
 | [mobium-banner.png](mobium-banner.png) | Its last frame as a still, 1584×396, for anywhere a cover cannot move |
@@ -137,6 +138,13 @@ under the SIL Open Font License. The ground is the dark one, `#141826`.
 
 On a LinkedIn profile the photo covers the cover's lower left, which is why the
 lockup sits right of center.
+
+## The 3D mark
+
+`mobium-mark-3d.png` is a raster, not derived from the SVG: its shapes are
+rounder and its colors shaded, so the palette above does not describe it. It
+was enlarged from a glyph about 690px wide and may look soft in large print.
+Small sizes SHOULD use `mobium-mark.svg`, which stays the master.
 
 ## Motto
 
