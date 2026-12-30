@@ -720,19 +720,21 @@ func isList(n *Node) bool {
 // a row's own parts — a title and its button — differ in one or the other.
 // It catches a list nothing names as one, such as a Compose column.
 func otherRow(p, anchor, target *Node) bool {
-	var ab, tb *Node
-	for _, c := range p.Children {
-		if anchor.Within(c) {
-			ab = c
-		}
-		if target.Within(c) {
-			tb = c
-		}
-	}
-	if ab == nil || tb == nil || ab == tb {
+	a, b := childToward(p, anchor), childToward(p, target)
+	if a == nil || b == nil || a == b {
 		return false
 	}
-	return ab.Class == tb.Class && abs(ab.Bounds.Width()-tb.Bounds.Width()) <= 2 && ab.Bounds.Width() > 0
+	return a.Class == b.Class && abs(a.Bounds.Width()-b.Bounds.Width()) <= 2 && a.Bounds.Width() > 0
+}
+
+// childToward is the child of p that holds n, or nil when n is p.
+func childToward(p, n *Node) *Node {
+	for ; n != nil && n != p; n = n.Parent {
+		if n.Parent == p {
+			return n
+		}
+	}
+	return nil
 }
 
 func anyWithin(ns []*Node, p *Node) bool {
@@ -977,7 +979,7 @@ func wrapsTarget(n *Node, nodes []*Node) bool {
 		return false
 	}
 	for _, m := range nodes {
-		if m != n && targetShaped(m) && isAncestor(n, m) {
+		if m != n && isAncestor(n, m) && targetShaped(m) {
 			return true
 		}
 	}
@@ -996,7 +998,7 @@ func contentOfTarget(n *Node, nodes []*Node) bool {
 		return false
 	}
 	for _, m := range nodes {
-		if m != n && targetShaped(m) && isAncestor(m, n) {
+		if m != n && isAncestor(m, n) && targetShaped(m) {
 			return true
 		}
 	}
@@ -1014,7 +1016,7 @@ func titleOfTarget(n *Node, nodes []*Node) bool {
 		return false
 	}
 	for _, m := range nodes {
-		if m != n && targetShaped(m) && isAncestor(m, n) {
+		if m != n && isAncestor(m, n) && targetShaped(m) {
 			return true
 		}
 	}
@@ -1051,7 +1053,9 @@ func containsAny(n *Node, nodes []*Node) bool {
 // The order is deliberate: a resource-id survives copy changes and relayouts,
 // an accessibility label survives relayouts, visible text survives neither
 // reliably, and a sibling path survives nothing — but always resolves.
-func Derive(n *Node, t *Tree) Locator {
+func Derive(n *Node, t *Tree) Locator { return newDeriver(t).derive(n) }
+
+func (d *deriver) derive(n *Node) Locator {
 	candidates := []Locator{}
 	if n.TestID != "" {
 		candidates = append(candidates, Locator{Kind: KindTestID, Value: n.TestID, Exact: true})
@@ -1063,7 +1067,7 @@ func Derive(n *Node, t *Tree) Locator {
 		candidates = append(candidates, Locator{Kind: KindText, Value: n.words(), Exact: true})
 	}
 	for _, c := range candidates {
-		if len(c.Resolve(t)) == 1 {
+		if len(d.resolve(c)) == 1 {
 			return c
 		}
 	}
@@ -1076,12 +1080,12 @@ func Derive(n *Node, t *Tree) Locator {
 			}
 			q := c
 			q.Role = role
-			if len(q.Resolve(t)) == 1 {
+			if len(d.resolve(q)) == 1 {
 				return q
 			}
 		}
 	}
-	if loc, ok := anchored(n, t); ok {
+	if loc, ok := d.anchored(n); ok {
 		return loc
 	}
 	return Locator{Kind: KindPath, Value: n.Path, Exact: true}
@@ -1094,26 +1098,25 @@ func Derive(n *Node, t *Tree) Locator {
 // in the next (CHALLENGES 480). A heading that ends in a value, "Font
 // Scaling: 1.5", anchors on what comes before the colon, so a fill does not
 // lose it. Never past the list that holds n.
-func anchored(n *Node, t *Tree) (Locator, bool) {
+func (d *deriver) anchored(n *Node) (Locator, bool) {
 	role := RoleOf(n)
 	if role == "" {
 		return Locator{}, false
 	}
-	for p := n.Parent; p != nil; p = p.Parent {
+	var tried *Node
+	for p := n.Parent; p != nil; tried, p = p, p.Parent {
 		var found Locator
 		ok := false
 		var walk func(m *Node)
 		walk = func(m *Node) {
-			if ok || m == n {
+			if ok || m == n || m == tried {
 				return
 			}
 			if kind, words := anchorWords(m); words != "" {
 				loc := Locator{Kind: KindRole, Value: role, Within: &Locator{Kind: kind, Value: words}}
-				if back, err := ParseLocator(loc.String()); err == nil {
-					if r := back.Resolve(t); len(r) == 1 && r[0] == n {
-						found, ok = loc, true
-						return
-					}
+				if r := d.reread(loc); len(r) == 1 && r[0] == n {
+					found, ok = loc, true
+					return
 				}
 			}
 			for _, c := range m.Children {
