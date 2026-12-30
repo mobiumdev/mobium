@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/mobiumdev/mobium/security/advisories/new
     about: Privately, through GitHub. Please do not open a public issue for it.
   - name: Documentation
-    url: https://mobiumdev.github.io/
+    url: https://mobium.dev/
     about: Quick start, guides and a reference for every tool.
