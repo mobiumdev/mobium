@@ -122,7 +122,7 @@ The handshake, as sent and answered:
     },
     "serverInfo": {
       "name": "mobium",
-      "version": "0.2.0-dev"
+      "version": "0.3.0-dev"
     },
     "instructions": "Most tools take device and driver, both optional. …"
   }

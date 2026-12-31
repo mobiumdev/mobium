@@ -55,7 +55,7 @@ jobs:
       # gets one that cannot be mistaken for a release.
       - name: Version
         run: |
-          # Releases only: v0.2.0, and no suffix.
+          # Releases only: v0.3.0, and no suffix.
           if [ "${GITHUB_REF_TYPE}" = tag ] && ! echo "$GITHUB_REF_NAME" | grep -qxE 'v[0-9]+\.[0-9]+\.[0-9]+'; then
             echo "$GITHUB_REF_NAME is not v<major>.<minor>.<patch>"; exit 1
           fi

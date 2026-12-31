@@ -70,7 +70,7 @@ func ReleaseBinary(ctx context.Context) (string, error) {
 }
 
 func releaseBinary(ctx context.Context, version, goos, goarch string) (string, error) {
-	// Go stamps a build from a checkout with build metadata (v0.2.0+dirty)
+	// Go stamps a build from a checkout with build metadata (v0.3.0+dirty)
 	// or a pseudo-version: neither is a release.
 	if version == "" || strings.Contains(version, "+") || pseudoVersion.MatchString(version) {
 		return "", fmt.Errorf("this Go client was not fetched at a release tag, so there is no release binary to match it: "+
@@ -154,7 +154,7 @@ func releaseBinary(ctx context.Context, version, goos, goarch string) (string, e
 }
 
 // archiveName is the release asset for a platform, as the release
-// workflow names it: mobium_0.2.0_darwin_arm64.tar.gz, …_windows_amd64.zip.
+// workflow names it: mobium_0.3.0_darwin_arm64.tar.gz, …_windows_amd64.zip.
 func archiveName(version, goos, goarch string) (name, ext string, err error) {
 	switch goos {
 	case "darwin", "linux":

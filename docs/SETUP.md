@@ -50,7 +50,7 @@ binary, the license and its notices, and the README, and `SHA256SUMS` over
 all of them. The binary is static — nothing else to install with it.
 
 ```sh
-v=0.2.0; os=darwin; arch=arm64      # the release you want; os linux, arch amd64 (Windows: the .zip)
+v=0.3.0; os=darwin; arch=arm64      # the release you want; os linux, arch amd64 (Windows: the .zip)
 base=https://github.com/mobiumdev/mobium/releases/download/v$v
 curl -LO "$base/mobium_${v}_${os}_${arch}.tar.gz" -LO "$base/SHA256SUMS"
 shasum -a 256 -c --ignore-missing SHA256SUMS   # must say OK
@@ -70,7 +70,7 @@ checksum.
 declared supported ([WINDOWS.md](WINDOWS.md)):
 
 ```powershell
-$v = "0.2.0"; $arch = "amd64"   # or arm64
+$v = "0.3.0"; $arch = "amd64"   # or arm64
 $base = "https://github.com/mobiumdev/mobium/releases/download/v$v"
 Invoke-WebRequest "$base/mobium_${v}_windows_$arch.zip" -OutFile "mobium_${v}_windows_$arch.zip"
 Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS
