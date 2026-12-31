@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 415 of 569 were found only by
+serious defects in this project have come from: 416 of 570 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -286,7 +286,7 @@ and the devices it runs on.
       and `pwa.sh <emulator-serial | android-serial | simulator-udid>`, both
       with the network
 - [ ] Device state: `orientation.sh`, `network.sh <android-serial>`, `proxy.sh <android-serial>`,
-      `shake.sh`, and on iOS `locale-ios.sh`, `timezone-ios.sh`,
+      `shake.sh`, `console-silent.sh <emulator-serial>`, and on iOS `locale-ios.sh`, `timezone-ios.sh`,
       `notifications-ios.sh` and `audit.sh`
 - [ ] Recording: `record.sh`, `trace.sh` and `codegen.sh`
 - [ ] Audio: `audio.sh <emulator-serial>` and `audio-sim.sh <simulator-udid>`
