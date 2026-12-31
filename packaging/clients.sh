@@ -8,7 +8,7 @@
 #
 #   packaging/clients.sh <version> <out> <dist>
 #
-# <version> is the tag's, without its v: 0.2.0. <dist> is what
+# <version> is the tag's, without its v: 0.3.0. <dist> is what
 # `make dist VERSION=<version>` wrote. It works on a copy of the clients, so
 # the tree keeps its own versions. Needs python3 and node with npm.
 set -euo pipefail
