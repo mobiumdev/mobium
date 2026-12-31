@@ -21,6 +21,7 @@ type fakeSensor struct {
 	counts      device.Fingerprints
 	answer      func(finger int, c *device.Fingerprints)
 	touched     []int
+	touchErr    error
 	lock        string
 	cleared     bool
 	// promptUp is an app's prompt waiting; noRoot an image without su.
@@ -40,7 +41,7 @@ func (f *fakeSensor) FingerTouch(_ context.Context, finger int) error {
 	if f.answer != nil {
 		f.answer(finger, &f.counts)
 	}
-	return nil
+	return f.touchErr
 }
 func (f *fakeSensor) ScreenLock(context.Context) (string, error) { return f.lock, nil }
 func (f *fakeSensor) SetMobiumPIN(context.Context) error         { f.lock = device.LockMobium; return nil }
@@ -137,6 +138,26 @@ func TestFingerprintNobodyAskedIsRefused(t *testing.T) {
 
 // Nothing enrolled cannot match, and is refused before touching; a stranger
 // accepted means a finger enrolled by hand, and is not called a non-match.
+// A silent console is judged by the service's counters. CHALLENGES 570.
+func TestAFingerIsCountedWhenTheConsoleIsSilent(t *testing.T) {
+	quickSettle(t)
+	silent := mobiumerr.New(mobiumerr.NotConfirmed, "%w", device.ErrConsoleSilent)
+	for _, felt := range []bool{true, false} {
+		f := &fakeSensor{emulator: true, touchErr: silent, promptUp: true, lock: device.LockMobium,
+			counts: device.Fingerprints{Enrolled: 1}}
+		if felt {
+			f.answer = enrolledOne
+		}
+		state, err := androidBiometric(context.Background(), nil, f, BioMatch)
+		if felt && (err != nil || state.Outcome != BioAccepted) {
+			t.Errorf("felt: %+v, %v", state, err)
+		}
+		if !felt && !errors.Is(err, device.ErrConsoleSilent) {
+			t.Errorf("not felt: %+v, %v", state, err)
+		}
+	}
+}
+
 func TestFingerprintMismatchedAnswers(t *testing.T) {
 	quickSettle(t)
 	ctx := context.Background()

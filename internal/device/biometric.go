@@ -3,6 +3,7 @@ package device
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -93,11 +94,14 @@ func (a *ADB) Fingerprints(ctx context.Context) (Fingerprints, error) {
 
 // FingerTouch puts a finger on the emulator's sensor and lifts it. The
 // console takes a finger by number; enrolling records which ones touched, and
-// a number never enrolled is a finger the sensor does not recognize.
+// a number never enrolled is a finger the sensor does not recognize. On an
+// ErrConsoleSilent the finger was held and lifted all the same, and the
+// service's counters say whether it was felt.
 func (a *ADB) FingerTouch(ctx context.Context, finger int) error {
 	id := fmt.Sprint(finger)
-	if err := a.emuConsole(ctx, "finger", "touch", id); err != nil {
-		return err
+	silent := a.emuConsole(ctx, "finger", "touch", id)
+	if silent != nil && !errors.Is(silent, ErrConsoleSilent) {
+		return silent
 	}
 	// Held for as long as a touch takes: lifted at once, the enrolling screen
 	// counted some touches and not others.
@@ -105,7 +109,10 @@ func (a *ADB) FingerTouch(ctx context.Context, finger int) error {
 	case <-time.After(300 * time.Millisecond):
 	case <-ctx.Done():
 	}
-	return a.emuConsole(context.WithoutCancel(ctx), "finger", "remove", id)
+	if err := a.emuConsole(context.WithoutCancel(ctx), "finger", "remove", id); silent == nil {
+		return err
+	}
+	return silent
 }
 
 // MobiumPIN is the screen lock mobium sets on an emulator that has none,

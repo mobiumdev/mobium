@@ -7,7 +7,7 @@ the source.
 
 The pattern across them is the reason the document exists: **almost nothing
 here was found by reading code or by a test written from imagination.** Of
-569 defects, 415 were found only by running against a real device. Fifty-three
+570 defects, 416 were found only by running against a real device. Fifty-three
 more — 255, 280, 282, 327, 329, 353, 355, 356, 359, 371, 375, 380, 382, 384, 386, 387, 388, 406, 430, 434, 436, 437, 439, 443, 457, 459, 460, 464, 466, 467, 470, 472, 474, 475, 476, 478, 479, 482, 483, 485, 490, 493, 494, 498, 506, 508, 510, 520, 537, 539, 545, 546 and 559 — were met while
 running against one, though the fault lay in a check, the host or Mobium's own
 design rather than in the platform. The other 101 — 4, 5, 6, 14, 23,

@@ -295,8 +295,9 @@ func touchOnce(ctx context.Context, adb fingerprintADB, state BiometricState, be
 	if !match {
 		finger = strangerFinger
 	}
-	if err := adb.FingerTouch(ctx, finger); err != nil {
-		return state, before, err
+	silent := adb.FingerTouch(ctx, finger)
+	if silent != nil && !errors.Is(silent, device.ErrConsoleSilent) {
+		return state, before, silent
 	}
 	deadline := time.Now().Add(fingerSettle)
 	for {
@@ -335,6 +336,9 @@ func touchOnce(ctx context.Context, adb fingerprintADB, state BiometricState, be
 				"match nor a failure")
 		}
 		if time.Now().After(deadline) {
+			if silent != nil {
+				return state, after, silent
+			}
 			return state, after, mobiumerr.New(mobiumerr.DeviceNotReady, "touched the sensor and nothing was asking "+
 				"for a fingerprint — no prompt and no lock screen counted the touch; open the app's "+
 				"fingerprint prompt first, and present the finger while it is up").
@@ -465,7 +469,8 @@ func enrollFingerprint(ctx context.Context, d Driver, adb fingerprintADB, before
 			}
 			time.Sleep(700 * time.Millisecond)
 		default:
-			if err := adb.FingerTouch(ctx, enrolledFinger); err != nil {
+			// A silent console is no failure: the count of prints ends this loop.
+			if err := adb.FingerTouch(ctx, enrolledFinger); err != nil && !errors.Is(err, device.ErrConsoleSilent) {
 				return state, err
 			}
 			time.Sleep(300 * time.Millisecond)

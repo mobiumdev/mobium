@@ -6,6 +6,7 @@ package device
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"github.com/mobiumdev/mobium/internal/mobiumerr"
 	"math"
@@ -1756,7 +1757,9 @@ func (a *ADB) CallState(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// emuConsole runs one emulator console command, refusing on real hardware.
+// emuConsole runs one emulator console command, refusing on real hardware. A
+// silent console is an ErrConsoleSilent: the command may have run all the same,
+// so the caller asks Android (CHALLENGES 570).
 func (a *ADB) emuConsole(ctx context.Context, args ...string) error {
 	out, diag, err := a.run(ctx, append([]string{"emu"}, args...)...)
 	if err != nil {
@@ -1764,7 +1767,7 @@ func (a *ADB) emuConsole(ctx context.Context, args ...string) error {
 	}
 	text := strings.TrimSpace(string(out) + " " + string(diag))
 	if text == "" {
-		return consoleSilent(args)
+		return consoleSilent(mobiumerr.NotConfirmed, args)
 	}
 	// The console answers "OK" or "KO: <reason>", and exits 0 either way.
 	if strings.Contains(text, "KO") {
@@ -1784,13 +1787,19 @@ func (a *ADB) Call(ctx context.Context, action, number string) error {
 	if verb == "" {
 		return mobiumerr.New(mobiumerr.InvalidArgument, "unknown call action %q (want \"ring\", \"accept\" or \"hang\")", action)
 	}
-	if err := a.emuConsole(ctx, "gsm", verb, number); err != nil {
+	want := map[string]int{"ring": 1, "accept": 2, "hang": 0}[action]
+	before, err := a.CallState(ctx)
+	if err != nil {
 		return err
+	}
+	silent := a.emuConsole(ctx, "gsm", verb, number)
+	// A state that was already the wanted one proves nothing about a silent command.
+	if silent != nil && (!errors.Is(silent, ErrConsoleSilent) || before == want) {
+		return silent
 	}
 
 	// Confirmed against the telephony state rather than the console's "OK",
 	// which only means the command was understood.
-	want := map[string]int{"ring": 1, "accept": 2, "hang": 0}[action]
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		got, err := a.CallState(ctx)
@@ -1801,6 +1810,9 @@ func (a *ADB) Call(ctx context.Context, action, number string) error {
 			return nil
 		}
 		if time.Now().After(deadline) {
+			if silent != nil {
+				return silent
+			}
 			return mobiumerr.New(mobiumerr.NotConfirmed, "asked to %s a call and the device reports call state %d, not %d",
 				action, got, want)
 		}
@@ -1812,9 +1824,39 @@ func (a *ADB) Call(ctx context.Context, action, number string) error {
 	}
 }
 
-// SendSMS delivers a simulated text message. Emulator only.
+// SendSMS delivers a simulated text message. Emulator only. With the console's
+// token file empty the console will not answer, so the inbox does.
 func (a *ADB) SendSMS(ctx context.Context, from, text string) error {
-	return a.emuConsole(ctx, "sms", "send", from, text)
+	if emptyConsoleToken() == "" {
+		return a.emuConsole(ctx, "sms", "send", from, text)
+	}
+	before, countErr := a.textsHeld(ctx, text)
+	err := a.emuConsole(ctx, "sms", "send", from, text)
+	if countErr != nil || !errors.Is(err, ErrConsoleSilent) {
+		return err
+	}
+	for deadline := time.Now().Add(smsArrives); time.Now().Before(deadline); {
+		if now, countErr := a.textsHeld(ctx, text); countErr == nil && now > before {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	return err
+}
+
+var smsArrives = 5 * time.Second
+
+// textsHeld counts the inbox's messages that say text.
+func (a *ADB) textsHeld(ctx context.Context, text string) (int, error) {
+	out, err := a.Shell(ctx, "content", "query", "--uri", "content://sms/inbox", "--projection", "body")
+	if err != nil {
+		return 0, err
+	}
+	return strings.Count(string(out), " body="+text), nil
 }
 
 // Timezone reports the device's timezone.
@@ -2220,23 +2262,33 @@ func parseUIAutomationHolders(ps string) []Process {
 	return found
 }
 
-// consoleSilent is the refusal for an emulator console that answered
-// nothing. The console always answers, "OK" or "KO", so silence means the
-// command never reached it — and exit 0 says nothing. Measured: with
-// ~/.emulator_console_auth_token emptied by another tool while the emulator
-// had one, `adb emu` sent each command without authenticating and read no
-// answer, every time, exit 0 (CHALLENGES 186). The emulator writes a fresh
-// token when the file is missing at its start.
-func consoleSilent(args []string) error {
-	msg := "the emulator console gave no answer to `adb emu %s` — the command did not reach it"
-	remedy := "restart the emulator"
-	if home, err := os.UserHomeDir(); err == nil {
-		tok := filepath.Join(home, ".emulator_console_auth_token")
-		if fi, err := os.Stat(tok); err == nil && fi.Size() == 0 {
-			msg += "; " + tok + " is empty, which leaves adb unable to authenticate to it — delete that file " +
-				"and restart the emulator, which writes a new token"
-			remedy = "delete " + tok + " and restart the emulator"
-		}
+// ErrConsoleSilent marks an emulator console command that got no answer.
+var ErrConsoleSilent = mobiumerr.New(mobiumerr.NotConfirmed, "the emulator console gave no answer")
+
+// consoleSilent says that the console answered nothing, where it always
+// answers "OK" or "KO". That is no proof the command did not run: with
+// ~/.emulator_console_auth_token emptied, as Appium leaves it, adb reads no
+// answer and exits 0, and the emulator runs the command (CHALLENGES 186, 570).
+func consoleSilent(code mobiumerr.Code, args []string) error {
+	msg, remedy := "%w to `adb emu %s`, so whether it ran is not known", "restart the emulator"
+	if tok := emptyConsoleToken(); tok != "" {
+		msg += "; " + tok + " is empty, which leaves adb unable to read an answer — delete that file and " +
+			"restart the emulator, which writes a new token"
+		remedy = "delete " + tok + " and restart the emulator"
 	}
-	return mobiumerr.New(mobiumerr.DeviceNotReady, msg, strings.Join(args, " ")).WithRemedy(remedy)
+	return mobiumerr.New(code, msg, ErrConsoleSilent, strings.Join(args, " ")).WithRemedy(remedy)
+}
+
+// emptyConsoleToken is the console's token file when it is there and empty,
+// and "" otherwise.
+func emptyConsoleToken() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	tok := filepath.Join(home, ".emulator_console_auth_token")
+	if fi, err := os.Stat(tok); err != nil || fi.Size() != 0 {
+		return ""
+	}
+	return tok
 }
