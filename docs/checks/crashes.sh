@@ -144,7 +144,7 @@ else
     '__attribute__((constructor)) static void boom(void) {' \
     '  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ abort(); });' \
     '}' > "${lib%.dylib}.c"
-  xcrun -sdk iphonesimulator clang -dynamiclib -arch arm64 -mios-simulator-version-min=17.0 \
+  xcrun -sdk iphonesimulator clang -dynamiclib -arch "$(uname -m)" -mios-simulator-version-min=17.0 \
     -o "$lib" "${lib%.dylib}.c"
   SIMCTL_CHILD_DYLD_INSERT_LIBRARIES="$lib" xcrun simctl launch --terminate-running-process "$DEV" "$APP" >/dev/null
 fi

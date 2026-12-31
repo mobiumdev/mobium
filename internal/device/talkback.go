@@ -155,7 +155,8 @@ type Spoken struct {
 	At  int64
 	PID int
 	ID  int
-	// Text is what was said, the fragments of one utterance joined.
+	// Text is what was said, the fragments logged so far joined. WholeSentences
+	// adds the rest.
 	Text string
 	// Focus says a move of the cursor caused it, rather than an
 	// announcement or a change on the screen.
@@ -164,6 +165,8 @@ type Spoken struct {
 	// TYPE_WINDOW_CONTENT_CHANGED for a live region — or "" when it logged
 	// none ("TalkBack on").
 	Event string
+	// event is TalkBack's whole description of it, its time included.
+	event string
 }
 
 // Key tells one utterance from every other.
@@ -242,9 +245,69 @@ func parseTalkBackHeard(out []byte) ([]Spoken, int64, error) {
 			spoken[n-1].Focus = spoken[n-1].Focus || focus
 			continue
 		}
-		spoken = append(spoken, Spoken{At: sec*1000 + ms, PID: pid, ID: id, Text: m[4], Focus: focus, Event: event})
+		spoken = append(spoken, Spoken{At: sec*1000 + ms, PID: pid, ID: id, Text: m[4], Focus: focus, Event: event, event: m[6]})
 	}
 	return spoken, lastWord, sc.Err()
+}
+
+// planRe reads the line TalkBack logs before it speaks: the event, then the
+// whole sentence.
+var planRe = regexp.MustCompile(`execute\(\) feedback=Feedback\{eventId=(type:.*?), failovers=\[Part= speech= ` +
+	`action=SPEAK\s+text="(.*?)"\s\s`)
+
+// planLead is how long before its first fragment a sentence may have been
+// planned: a polite one waits behind what is being said.
+const planLead = 20 * time.Second
+
+// WholeSentences completes what was said. TalkBack 16 logs a fragment only as
+// it begins to say it, "Button" 0.6 to 1 s after "Back", so fragments read at
+// once are the start of a sentence (CHALLENGES 567). It logs the whole one
+// before it speaks. That is a read of its own, of the last seconds only:
+// matched by the read that waits for speech, it made that twice as slow, and
+// listening then stopped before an announcement.
+func (a *ADB) WholeSentences(ctx context.Context, said []Spoken) error {
+	if len(said) == 0 {
+		return nil
+	}
+	from := said[0].At
+	for _, s := range said {
+		from = min(from, s.At)
+	}
+	from -= planLead.Milliseconds()
+	out, err := a.Shell(ctx, "logcat", "-d", "-v", "epoch", "-T", fmt.Sprintf("%d.%03d", from/1000, from%1000),
+		"-e", shellQuote("action=SPEAK "))
+	if err != nil {
+		return err
+	}
+	return completeSentences(said, out)
+}
+
+func completeSentences(said []Spoken, log []byte) error {
+	planned := map[string][]string{}
+	sc := bufio.NewScanner(bytes.NewReader(log))
+	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+	for sc.Scan() {
+		if p := planRe.FindStringSubmatch(sc.Text()); p != nil {
+			planned[p[1]] = append(planned[p[1]], p[2])
+		}
+	}
+	for i, s := range said {
+		for _, p := range planned[s.event] {
+			if s.Text != "" && sameStart(p, s.Text) {
+				said[i].Text = p
+				break
+			}
+		}
+	}
+	return sc.Err()
+}
+
+// sameStart says the plan begins with the fragments, which are joined by a
+// space where the plan has ". ".
+func sameStart(plan, fragments string) bool {
+	words := func(s string) string { return strings.Join(strings.Fields(strings.ReplaceAll(s, ".", " ")), " ") }
+	w, f := words(plan), words(fragments)
+	return w == f || strings.HasPrefix(w, f+" ")
 }
 
 // ErrTalkBackQuiet refuses reading TalkBack's speech while its log output

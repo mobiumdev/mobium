@@ -90,7 +90,7 @@ func (w *WDA) SetOrientation(ctx context.Context, mode string) error {
 		// read until it shows, so a refused turn is asked for once and taken
 		// back once.
 		if !sent {
-			setErr = w.sendRotation(ctx, mode, z)
+			setErr = w.sendRotation(ctx, z)
 			sent = setErr == nil
 		}
 		got, _, readErr = w.Orientation(ctx)
@@ -113,7 +113,7 @@ func (w *WDA) SetOrientation(ctx context.Context, mode string) error {
 	// everything after it until the phone was turned by hand. So the request
 	// is taken back, to where the app stayed, before the refusal.
 	if back, ok := iosRotationZ[got]; ok {
-		_ = w.sendRotation(ctx, got, back)
+		_ = w.sendRotation(ctx, back)
 	}
 	cause := "an app that supports only some orientations, which cannot be turned from outside"
 	remedy := "use an app that turns, or turn the device by hand"
@@ -131,24 +131,37 @@ func (w *WDA) SetOrientation(ctx context.Context, mode string) error {
 		WithDetail("orientation", got)
 }
 
-// phoneOrientations are devicectl's names for each turn. Its landscapeLeft
-// is UIKit's, the home side on the right: WebDriverAgent's 270.
-var phoneOrientations = map[string]string{
-	OrientationPortrait:         "portrait",
-	OrientationLandscape:        "landscapeLeft",
-	OrientationPortraitReverse:  "portraitUpsideDown",
-	OrientationLandscapeReverse: "landscapeRight",
-}
-
-// sendRotation asks for a turn: through devicectl on a phone whose Xcode has
-// `device orientation set` (CHALLENGES 453), and otherwise through
-// WebDriverAgent's rotation endpoint.
-func (w *WDA) sendRotation(ctx context.Context, mode string, z int) error {
-	if w.phone != nil && w.phone.Supports(ctx, "orientation", "set") {
-		return w.phone.SetOrientation(ctx, phoneOrientations[mode])
-	}
+// sendRotation asks for a turn, on a phone too: devicectl's `device
+// orientation set` took longer with each one, up to 29 s. CHALLENGES 569.
+func (w *WDA) sendRotation(ctx context.Context, z int) error {
+	defer w.withoutIdleWaits(ctx)()
 	return w.w3c.do(ctx, http.MethodPost, w.w3c.sessionPath("/rotation"),
 		map[string]interface{}{"x": 0, "y": 0, "z": z}, nil)
+}
+
+// withoutIdleWaits shortens WebDriverAgent's waits for the app to be still,
+// and returns what puts them back. In an app that never is, they held each
+// turn 12 s, and the turn is read back here anyway. CHALLENGES 569.
+func (w *WDA) withoutIdleWaits(ctx context.Context) func() {
+	const idle, coolOff = "waitForIdleTimeout", "animationCoolOffTimeout"
+	path := w.w3c.sessionPath("/appium/settings")
+	var got struct {
+		Value map[string]interface{} `json:"value"`
+	}
+	if err := w.w3c.do(ctx, http.MethodGet, path, nil, &got); err != nil || got.Value[idle] == nil || got.Value[coolOff] == nil {
+		return func() {}
+	}
+	set := func(ctx context.Context, idleFor, coolFor interface{}) {
+		_ = w.w3c.do(ctx, http.MethodPost, path, map[string]interface{}{
+			"settings": map[string]interface{}{idle: idleFor, coolOff: coolFor},
+		}, nil)
+	}
+	set(ctx, 0.5, 0)
+	return func() {
+		back, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		set(back, got.Value[idle], got.Value[coolOff])
+	}
 }
 
 // SaveOrientation keeps the device's orientation as it is and returns the

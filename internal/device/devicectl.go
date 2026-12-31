@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -549,7 +550,7 @@ func (d *Devicectl) ListApps(ctx context.Context, includeSystem bool) ([]Install
 // allApps is devicectl's list of every app on the phone, Apple's included.
 // Such a list is never empty, so an empty one, which devicectl has given with
 // "success", is a list it could not read and not a phone without apps
-// (CHALLENGES 538).
+// (CHALLENGES 538). The phone's own installation service is asked then (568).
 func (d *Devicectl) allApps(ctx context.Context) (json.RawMessage, error) {
 	raw, err := d.run(ctx, "device", "info", "apps", "--device", d.Phone.UDID, "--include-all-apps")
 	if err != nil {
@@ -560,12 +561,54 @@ func (d *Devicectl) allApps(ctx context.Context) (json.RawMessage, error) {
 		return nil, fmt.Errorf("parse devicectl app list: %w", err)
 	}
 	if len(list.Apps) == 0 {
+		if apps, err := lockdownApps(ctx, d.Phone.UDID); err == nil && len(apps) > 0 {
+			return json.Marshal(map[string]any{"apps": apps})
+		}
 		return nil, mobiumerr.New(mobiumerr.DeviceServer, "could not read the apps on %s: devicectl reported success and listed none, not even Apple's own",
 			d.Phone.Label()).
 			WithRemedy("this says nothing about which apps are installed; `xcrun devicectl device info apps --include-all-apps --device <udid>` " +
 				"shows devicectl's own answer, and another version of Xcode may give the list")
 	}
 	return raw, nil
+}
+
+// lockdownApps is a variable so a test can answer for the phone.
+var lockdownApps = func(ctx context.Context, udid string) ([]map[string]any, error) {
+	conn, err := LockdownService(ctx, udid, "com.apple.mobile.installation_proxy")
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	m, err := lockdownCall(conn, map[string]any{"Command": "Lookup", "ClientOptions": map[string]any{
+		"ApplicationType": "Any",
+		"ReturnAttributes": []any{"CFBundleIdentifier", "CFBundleDisplayName", "CFBundleName",
+			"CFBundleShortVersionString", "ApplicationType", "SBAppTags", "Path"},
+	}})
+	if err != nil {
+		return nil, err
+	}
+	return lookupApps(m), nil
+}
+
+// lookupApps puts the installation service's answer in devicectl's words.
+func lookupApps(reply map[string]any) []map[string]any {
+	found, _ := reply["LookupResult"].(map[string]any)
+	var apps []map[string]any
+	for id, v := range found {
+		a, _ := v.(map[string]any)
+		text := func(k string) string { s, _ := a[k].(string); return s }
+		name := text("CFBundleDisplayName")
+		if name == "" {
+			name = text("CFBundleName")
+		}
+		tags, _ := a["SBAppTags"].([]any)
+		apps = append(apps, map[string]any{
+			"bundleIdentifier": id, "name": name, "version": text("CFBundleShortVersionString"),
+			"defaultApp": text("ApplicationType") != "User", "hidden": slices.Contains(tags, any("hidden")),
+			"url": "file://" + text("Path"),
+		})
+	}
+	return apps
 }
 
 func parsePhoneApps(raw json.RawMessage, includeSystem bool) ([]InstalledApp, error) {

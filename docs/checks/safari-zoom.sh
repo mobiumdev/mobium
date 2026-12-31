@@ -12,6 +12,10 @@
 #
 #   docs/checks/safari-zoom.sh <ios-simulator>
 #
+# Run it on a Pro Max: on an iPhone 17 Pro the zoom puts the button off the
+# screen and cuts every line of text, so there is nothing to place the page
+# by, and the tap is refused.
+#
 # The page is the check's own, served on the Mac's loopback, which a
 # simulator reaches and a real iPhone does not. Needs python3 on the Mac.
 set -e

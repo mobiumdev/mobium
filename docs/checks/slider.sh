@@ -66,7 +66,7 @@ balance() { state | sed -n 's/.*balance: \([0-9.]*\),.*/\1/p'; }
 map=$($M map)
 VOL=$(echo "$map" | awk '/ Volume \(slider, / { print $1; exit }')
 BAL=$(echo "$map" | awk '/ Balance \(slider, / { print $1; exit }')
-[ -n "$VOL" ] && [ -n "$BAL" ] || fail "the sliders do not map as sliders by their names"
+[ -n "$VOL" ] && [ -n "$BAL" ] || fail "the sliders do not map as sliders by their names: $map"
 echo "$map" | grep -qE '^@e[0-9]+ [0-9.%]+ \(button\)' && fail "a slider maps as a button named by its value"
 row "map" "Volume and Balance, each a slider with its value"
 

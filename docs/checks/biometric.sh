@@ -240,8 +240,11 @@ else
   attempt=$((attempt + 1)); out=$(pair)
   # Android 15's prompt ends as lockout when the finger meets the cooldown;
   # Android 17's goes over to the PIN pad.
-  echo "$out" | grep -q "waited\|PIN pad\|locked out" || $M text | grep -q "failed (lockout)" ||
-    fail "no cooldown after three strangers: $out"
+  i=0
+  until echo "$out" | grep -q "waited\|PIN pad\|locked out" || $M text | grep -q "#$attempt: failed (lockout)"; do
+    i=$((i + 1)); [ $i -lt 10 ] || fail "no cooldown after three strangers: $out; the app: $($M text | grep outcome)"
+    sleep 0.5
+  done
   sleep 11; to_app
   row "cooldown" "after three strangers, the finger a second after a fourth met a cooldown"
   signin

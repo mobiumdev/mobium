@@ -2,7 +2,6 @@ package mobiumdriver
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -190,138 +189,79 @@ func TestAPhoneTextSizeOnAnOlderXcode(t *testing.T) {
 	}
 }
 
-// The orientation cases keep devicectl's name for the turn in the state
-// file, which the WebDriverAgent below reads as the app's rotation; the
-// rotation lock is on.
-const fakeOrientation = `  *"orientation set"*) set -- $*; echo "$7" > "$STATE"; ok '{}' ;;
-  *"orientation get"*) ok '{"deviceOrientation":"portrait","deviceOrientationNonFlat":"portrait","deviceIsOrientationLocked":true}' ;;
-`
-
-// phoneRotation is WebDriverAgent in front of an app that turns as the
-// phone's devicectl was told, when allowed lists the turn.
-func phoneRotation(t *testing.T, w *WDA, state string, allowed ...string) {
-	t.Helper()
-	z := map[string]int{"portrait": 0, "landscapeLeft": 270, "portraitUpsideDown": 180, "landscapeRight": 90}
-	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		rw.Header().Set("Content-Type", "application/json")
-		if r.Method == http.MethodPost {
-			t.Errorf("WebDriverAgent was asked to turn the phone: %s", r.URL.Path)
-			rw.Write([]byte(`{"value":null}`))
-			return
-		}
-		b, _ := os.ReadFile(state)
-		name, deg := strings.TrimSpace(string(b)), 0
-		for _, a := range allowed {
-			if a == name {
-				deg = z[name]
-			}
-		}
-		fmt.Fprintf(rw, `{"value":{"x":0,"y":0,"z":%d}}`, deg)
-	}))
-	t.Cleanup(srv.Close)
-	c := newW3CClient(5 * time.Second)
-	c.setBase(srv.URL)
-	c.sessionID = "S1"
-	w.w3c = c
-}
-
-func TestAPhoneTurnsThroughDevicectl(t *testing.T) {
-	w, calls, state := devicectlPhone(t, []string{"orientation set"}, fakeOrientation)
-	phoneRotation(t, w, state, "portrait", "landscapeLeft", "landscapeRight")
+// A phone turns through WebDriverAgent even when its devicectl has
+// `device orientation set`, which slowed with every turn. CHALLENGES 569.
+func TestAPhoneTurnsThroughWebDriverAgent(t *testing.T) {
+	w, calls, _ := devicectlPhone(t, []string{"orientation set"}, "")
+	d := fakeRotation(t, 0, 90, 270)
+	d.phone = w.phone
 	ctx := context.Background()
-
-	undo, err := w.SaveOrientation(ctx)
+	undo, err := d.SaveOrientation(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, mode := range []string{OrientationLandscape, OrientationLandscapeReverse} {
-		if err := w.SetOrientation(ctx, mode); err != nil {
+		if err := d.SetOrientation(ctx, mode); err != nil {
 			t.Fatalf("%s: %v", mode, err)
 		}
-		if got, _, _ := w.Orientation(ctx); got != mode {
+		if got, _, _ := d.Orientation(ctx); got != mode {
 			t.Errorf("after %s read %s", mode, got)
 		}
 	}
 	if err := undo(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got, _, _ := w.Orientation(ctx); got != OrientationPortrait {
+	if got, _, _ := d.Orientation(ctx); got != OrientationPortrait {
 		t.Errorf("the session's end left the phone %s", got)
 	}
-	var sets []string
-	for _, c := range calls() {
-		if strings.Contains(c, "orientation set") {
-			sets = append(sets, c)
-		}
-	}
-	want := []string{
-		"devicectl device orientation set --device 00008120-TEST landscapeLeft --json-output -",
-		"devicectl device orientation set --device 00008120-TEST landscapeRight --json-output -",
-		"devicectl device orientation set --device 00008120-TEST portrait --json-output -",
-	}
-	if strings.Join(sets, "\n") != strings.Join(want, "\n") {
-		t.Errorf("sets\n %q\nwant\n %q", sets, want)
+	if c := calls(); len(c) != 0 {
+		t.Errorf("devicectl was asked: %q", c)
 	}
 }
 
 // The session's end turns the phone back even when the app in front reads
-// the saved orientation already: on the iPhone 15 Plus, a session ended on
-// the home screen, portrait only, left the phone in landscapeLeft.
+// the saved orientation already: a session ended on the home screen,
+// portrait only, left the phone in landscape. CHALLENGES 453.
 func TestAPhoneIsTurnedBackUnderAPortraitOnlyApp(t *testing.T) {
-	w, calls, state := devicectlPhone(t, []string{"orientation set"}, fakeOrientation)
-	phoneRotation(t, w, state, "portrait", "landscapeLeft")
+	d := fakeRotation(t, 0, 270)
 	ctx := context.Background()
-	undo, err := w.SaveOrientation(ctx)
+	undo, err := d.SaveOrientation(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.SetOrientation(ctx, OrientationLandscape); err != nil {
+	if err := d.SetOrientation(ctx, OrientationLandscape); err != nil {
 		t.Fatal(err)
 	}
-	phoneRotation(t, w, state, "portrait") // the home screen comes to the front
-	if err := undo(ctx); err != nil {
-		t.Fatal(err)
-	}
-	c := calls()
-	if last := c[len(c)-1]; !strings.Contains(last, "orientation set --device 00008120-TEST portrait ") {
-		t.Errorf("the phone was not turned back: %q", c)
-	}
-	if b, _ := os.ReadFile(state); strings.TrimSpace(string(b)) != "portrait" {
-		t.Errorf("the phone was left %s", b)
+	sent := false
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "application/json")
+		sent = sent || r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/rotation")
+		rw.Write([]byte(`{"value":{"x":0,"y":0,"z":0}}`))
+	}))
+	t.Cleanup(srv.Close)
+	d.w3c.setBase(srv.URL) // the home screen comes to the front
+	if err := undo(ctx); err != nil || !sent {
+		t.Errorf("sent %v, %v", sent, err)
 	}
 }
 
-// A portrait-only app stays upright, and the request is taken back.
+// The phone's Rotation Lock refuses a turn as a portrait-only app does, and
+// nothing outside the phone reads it (CHALLENGES 453).
 func TestAPhonePortraitOnlyAppIsStillRefused(t *testing.T) {
-	w, calls, state := devicectlPhone(t, []string{"orientation set"}, fakeOrientation)
-	phoneRotation(t, w, state, "portrait")
+	w, _, _ := devicectlPhone(t, nil, "")
+	d := fakeRotation(t, 0)
+	d.phone = w.phone
 	old := orientationWait
 	orientationWait = 300 * time.Millisecond
 	t.Cleanup(func() { orientationWait = old })
 
-	err := w.SetOrientation(context.Background(), OrientationLandscape)
+	err := d.SetOrientation(context.Background(), OrientationLandscape)
 	if mobiumerr.CodeOf(err) != mobiumerr.NotConfirmed || !strings.Contains(err.Error(), "still portrait") {
 		t.Fatalf("a portrait-only app: %v", err)
 	}
-	// The phone's Rotation Lock refuses a turn the same way, and nothing
-	// outside the phone reads it (CHALLENGES 453).
 	if e, _ := mobiumerr.As(err); !strings.Contains(err.Error(), "Rotation Lock") ||
 		!strings.Contains(e.Remedy, "turn Rotation Lock off in Control Center") {
 		t.Errorf("the refusal does not name the phone's Rotation Lock: %v", err)
-	}
-	c := calls()
-	if last := c[len(c)-1]; !strings.Contains(last, "orientation set --device 00008120-TEST portrait ") {
-		t.Errorf("the request was not taken back: %q", c)
-	}
-}
-
-// Without the devicectl command a phone turns through WebDriverAgent.
-func TestAPhoneOnAnOlderXcodeTurnsAsBefore(t *testing.T) {
-	w, _, _ := devicectlPhone(t, nil, "")
-	d := fakeRotation(t, 0, 270)
-	d.phone = w.phone
-	if err := d.SetOrientation(context.Background(), OrientationLandscape); err != nil {
-		t.Errorf("turn through WebDriverAgent: %v", err)
 	}
 }
 

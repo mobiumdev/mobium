@@ -4,7 +4,7 @@
 [CI workflow](../.github/workflows/ci.yml) runs on every push — formatting,
 vet, both modules' tests, the four non-Go clients' own tests, and six
 cross-compile targets. This file is the rest, and the rest is where most
-serious defects in this project have come from: 412 of 566 were found only by
+serious defects in this project have come from: 415 of 569 were found only by
 running against a real device.
 
 Work through it before tagging a release, on three substrates: an Android
@@ -46,6 +46,44 @@ Pixel 8 Pro (Android 17), iOS 26.5 and iOS 27.0 simulators and an iPhone 15
 Plus (iOS 27.2.1). It found CHALLENGES 458–474, fixed in #383 before the
 release. Windows was not run: v0.1.0 ships Windows binaries without
 declaring Windows supported ([WINDOWS.md](WINDOWS.md)).
+
+**The emulator and simulator half, 2026-12-29 and 30**, on `9841b26`: an
+Android 16 emulator, an Android 15 one where noted, and iPhone 17 Pro and Pro
+Max simulators (iOS 26.5) on an Intel Mac. It found CHALLENGES 567, and four
+checks that failed for their own reasons. Everything passed in the end except:
+
+- **Not run, no app for them here:** `calculator.sh` and `assistant.sh` on
+  Android, which need Google Calculator, `flutter.sh`, and the third-party iOS
+  apps. Nor `twa.sh`, `test-ui.sh`, `test-grid.sh`, the TV, Wear OS and
+  Automotive checks, or the .NET client.
+- **`mobium-app.sh` needs the Android 15 emulator:** on the 16 one Google's
+  "Turn on" location dialog is up whether Mobium sets a position or not.
+- **`crashes.sh` on the simulator:** 9 of 10. Once the app's log lacked the line
+  that it died, and the cause is not known.
+
+**The iPhone half, 2026-12-30**, on an iPhone 15 Plus, iOS 27.2.1, with Xcode
+26.5. It found CHALLENGES 568 and 569, and three checks out of date
+(`kiwix-ios.sh`, `voiceover.sh`, `siri.sh`). "A real iPhone" below, all five, and
+the other checks that run on a phone passed or refused correctly, except:
+
+- **`hit-test.sh`:** Xcode 26 cannot stop an app on iOS 27 (CHALLENGES 343).
+- **A lead:** `alert accept --text` left the prompt up once in 8, and said so.
+- **Not run:** `siri.sh`, `pocketcasts-ios.sh`, and what needs Xcode 27.1
+  (location, text size).
+
+**The Pixel half, 2026-12-30**, on a Pixel 8 Pro, Android 17: 37 checks, no new
+defect. `calculator.sh` met a tip Calculator 10 shows once, and `autowait.sh`
+took a piece of confetti that had gone for one still falling; both are fixed. The
+owner's settings read back as found.
+
+- **Give each check its own session.** Run under one `MOBIUM_SESSION`, the checks
+  after `gestures.sh` kept its `--driver uiautomator`, and `slider.sh` and
+  `range-slider.sh` failed: that driver reads no slider's value.
+- **Not run:** `clock-timer.sh`, which can cancel the owner's alarms,
+  `assistant.sh`, whose requests go to the owner's account, `twa.sh`,
+  `graybox-biometric.sh`, and the checks that leave tabs in the owner's Chrome.
+
+Still to run: Windows.
 
 **The first full run: 2026-09-25**, on a Pixel 7 AVD (API 35), an iPhone 17 Pro
 simulator (iOS 26.5) and an iPhone 15 Plus (iOS 26.6.2): 29 minutes by the

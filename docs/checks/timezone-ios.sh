@@ -51,6 +51,17 @@ device=$($M timezone)
 at_exit '$M timezone "$device" >/dev/null 2>&1 || true'
 $M terminate $C >/dev/null 2>&1 || true
 $M launch $C >/dev/null
+# The first Calendar on a simulator asks for the location and to notify, over
+# the day view here and over the next check's app. A phone's are its owner's.
+case "$DEV" in
+  *-*-*-*-*)
+    for _ in 1 2 3 4 5; do
+      sleep 1
+      case "$($M alert 2>/dev/null)" in
+        *Calendar*"Don’t Allow"*) $M alert --button "Don’t Allow" >/dev/null ;;
+      esac
+    done ;;
+esac
 # Calendar opens in the view it was last left in. Only the day view has
 # hour rows, and changing the view is the owner's, so without them the
 # check says so rather than fails.

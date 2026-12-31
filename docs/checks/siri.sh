@@ -42,7 +42,7 @@ M="$ROOT/bin/mobium --device $DEV"
 echo "--- $DEV"
 
 out=$($M launch "$APP" 2>&1) || fail "MobiumApp did not launch: $out"
-tunnel=$(xcrun devicectl list devices --json-output /dev/stdout 2>/dev/null | python3 -c '
+tunnel=$(xcrun devicectl list devices --json-output - 2>/dev/null | python3 -c '
 import json, sys
 for d in json.load(sys.stdin)["result"]["devices"]:
     if d.get("hardwareProperties", {}).get("udid") == sys.argv[1]:

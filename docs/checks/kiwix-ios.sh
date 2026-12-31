@@ -86,7 +86,10 @@ echo "  the catalog"
 # A first launch with nothing to read opens the Library by itself; on a
 # phone it has read something, and the Library is opened by hand.
 [ -z "$PHONE" ] || $M tap "label=Library" >/dev/null
-$M wait "label=Categories" >/dev/null || fail "the Library did not come up"
+$M wait "label=Wikibooks" >/dev/null || fail "the Library did not come up"
+# Kiwix 3.20 calls its Categories tab Explore, and Opened Library.
+TAB=Categories OPENED=Opened
+if $M map | grep -q '^@e[0-9]* Explore (button'; then TAB=Explore OPENED=Library; fi
 $M tap "$(ref 'Wikipedia \(button')" >/dev/null
 $M wait "label=Astronomy by Wikipedia" >/dev/null || fail "the Wikipedia category did not load — is the network up?"
 lines=$($M map)
@@ -112,11 +115,11 @@ case "$out" in
   *) fail "label=Ray Charles was not refused as naming several cards: $out" ;;
 esac
 # Back to the categories: inside a category the Library's bar has no tabs.
-$M tap "$(ref 'Categories \(button\)')" >/dev/null
+$M tap "$(ref "$TAB \\(button")" >/dev/null
 
 echo "  the ZIM"
 if [ -n "$PHONE" ]; then
-  $M tap "$(ref 'Opened \(button')" >/dev/null
+  $M tap "$(ref "$OPENED \\(button")" >/dev/null
   card=$(ref 'Ray Charles, Wikipedia articles about Ray Charles, .*, mini, ')
   [ -n "$card" ] ||
     fail "the Ray Charles mini ZIM is not in Kiwix's library: download it in the app (Library, Wikipedia, Ray Charles) — a phone refuses an upload into an App Store app"
@@ -137,7 +140,7 @@ $M wait "label=Tabs Manager" >/dev/null || fail "the ZIM did not open"
 # links visible: map listed them, and a tap on one would have landed on a
 # Library card (256).
 $M tap "label=Library" >/dev/null
-$M wait "label=Categories" >/dev/null || fail "the Library did not come up over the page"
+$M wait "label=$TAB" >/dev/null || fail "the Library did not come up over the page"
 if $M map | grep -qE '^@e[0-9]+ .*\(link\)$'; then
   fail "map lists the page's links under the Library: $($M map | grep -E '\(link\)$' | head -2 | tr '\n' ' ')"
 fi

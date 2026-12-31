@@ -133,6 +133,12 @@ else
   # <time>, <size>". Labels carry a count and a time, so the refs come from
   # map, grepped and never printed. Browse is the tab bar's, the last one.
   ref() { $M map | grep "$1" | awk '{print $1}' | tail -1; }
+  # Its rows can come late, and Back out of its folder crashes Apple's
+  # picker (iOS 26.5, 3 of 3), so wait for one of them.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -z "$(ref "^@e[0-9]* $TOKEN, txt,\\|^@e[0-9]* MobiumApp, [0-9]* item\\|^@e[0-9]* Browse (button)")" ] || break
+    sleep 1
+  done
   if [ -z "$(ref "^@e[0-9]* $TOKEN, txt,")" ]; then
     if [ -z "$(ref '^@e[0-9]* MobiumApp, [0-9]* item')" ]; then
       tab=$(ref '^@e[0-9]* Browse (button)')
